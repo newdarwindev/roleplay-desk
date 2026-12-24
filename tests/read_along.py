@@ -46,6 +46,10 @@ def main():
                     interim = max(interim, view["partial_words"])
                 final = max(final, view["spoken_words"])
             if final >= 5:
+                # The display can commit the caption after the last audio reply
+                # and before this context read. Consume that same event from the
+                # current cursor before checking for exactly one final caption.
+                rows.extend(client.audio(b""))
                 break
             time.sleep(max(0, start + (i + len(chunk)) / 32000 - time.monotonic()))
         assert interim >= 1 and final >= 5, (interim, final)
