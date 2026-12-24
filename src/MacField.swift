@@ -90,8 +90,7 @@ final class MacField {
   private var mode = ""
 
   private func begin(mode: String) throws {
-    let system = AXUIElementCreateSystemWide()
-    guard let app = uiElement(attribute(system, kAXFocusedApplicationAttribute as CFString)),
+    guard let app = activeApplication(),
       let focused = uiElement(attribute(app, kAXFocusedUIElementAttribute as CFString))
     else { throw FieldError.message("Focus an editable text field") }
 
@@ -134,16 +133,53 @@ final class MacField {
     self.mode = mode
   }
 
+  // The system-wide AXFocusedApplication query can fail even with an active,
+  // accessible Chrome editor. Resolve the foreground process and require the
+  // same active application and focused control before any selection or edit.
+  private func activeApplication() -> AXUIElement? {
+    guard let application = NSWorkspace.shared.frontmostApplication, application.isActive else {
+      return nil
+    }
+    return AXUIElementCreateApplication(application.processIdentifier)
+  }
+
+  private func stillFocused(_ element: AXUIElement) -> Bool {
+    guard let owner, let active = activeApplication(), CFEqual(active, owner),
+      attribute(active, kAXFrontmostAttribute as CFString) as? Bool == true,
+      let focused = uiElement(attribute(active, kAXFocusedUIElementAttribute as CFString))
+    else { return false }
+    return CFEqual(focused, element)
+  }
+
+  private func selectionMatches(_ target: CFRange, in field: AXUIElement) -> Bool {
+    guard let actual = range(attribute(field, kAXSelectedTextRangeAttribute as CFString))
+    else { return false }
+    return actual.location == target.location && actual.length == target.length
+  }
+
+  // Chrome acknowledges writes before the renderer has updated its AX tree.
+  // Poll for the exact expected result. Never send the same change a second time.
+  private func waitForUpdate(in field: AXUIElement, until ready: () -> Bool) -> Bool {
+    let end = ProcessInfo.processInfo.systemUptime + 0.24
+    repeat {
+      guard stillFocused(field) else { return false }
+      if ready() { return true }
+      Thread.sleep(forTimeInterval: 0.008)
+    } while ProcessInfo.processInfo.systemUptime < end
+    return false
+  }
+
+  private func select(_ target: CFRange, in field: AXUIElement) -> Bool {
+    guard stillFocused(field) else { return false }
+    if selectionMatches(target, in: field) { return true }
+    guard setRange(target, on: field) else { return false }
+    return waitForUpdate(in: field) { selectionMatches(target, in: field) }
+  }
+
   private func applyNext() throws {
-    guard let field, let owner,
-      let activeApp = uiElement(
-        attribute(AXUIElementCreateSystemWide(), kAXFocusedApplicationAttribute as CFString)),
-      CFEqual(activeApp, owner),
-      let focused = uiElement(attribute(owner, kAXFocusedUIElementAttribute as CFString)),
-      CFEqual(focused, field), eligible(field),
+    guard let field, stillFocused(field), eligible(field),
       let value = attribute(field, kAXValueAttribute as CFString) as? String,
-      let selected = range(attribute(field, kAXSelectedTextRangeAttribute as CFString)),
-      selected.location == expectedSelection.location, selected.length == expectedSelection.length
+      selectionMatches(expectedSelection, in: field)
     else { throw FieldError.message("Field changed · copy again") }
 
     let nsValue = value as NSString
@@ -161,48 +197,62 @@ final class MacField {
     else { throw FieldError.message("Plan is invalid · copy again") }
     let targetStart = anchor + change.offset
     let current = CFRange(location: targetStart, length: change.length)
-    guard setRange(current, on: field),
-      eligible(field),
-      range(attribute(field, kAXSelectedTextRangeAttribute as CFString))?.location
-        == current.location,
-      range(attribute(field, kAXSelectedTextRangeAttribute as CFString))?.length == current.length,
-      let currentApp = uiElement(
-        attribute(AXUIElementCreateSystemWide(), kAXFocusedApplicationAttribute as CFString)),
-      CFEqual(currentApp, owner),
-      let currentFocus = uiElement(attribute(owner, kAXFocusedUIElementAttribute as CFString)),
-      CFEqual(currentFocus, field)
-    else { throw FieldError.message("Editor rejected the selection") }
-
-    guard
-      AXUIElementSetAttributeValue(
-        field, kAXSelectedTextAttribute as CFString, change.text as CFString) == .success,
-      let updated = attribute(field, kAXValueAttribute as CFString) as? String
-    else { throw FieldError.message("Editor rejected the change") }
-
     let updatedRegion = nsRegion.replacingCharacters(
       in: NSRange(location: change.offset, length: change.length), with: change.text)
-    let updatedValue = updated as NSString
-    let updatedRegionNS = updatedRegion as NSString
-    guard targetStart <= updatedValue.length,
-      updatedRegionNS.length <= updatedValue.length - anchor,
-      updatedValue.substring(with: NSRange(location: anchor, length: updatedRegionNS.length))
-        == updatedRegion
-    else { throw FieldError.message("Editor changed text · copy again") }
+    let expected = nsValue.replacingCharacters(
+      in: NSRange(location: targetStart, length: change.length), with: change.text)
 
-    let caret = plan.count == 1 ? anchor + updatedRegionNS.length : targetStart + nsChange.length
+    // Chromium reports AXSelectedText as writable but silently discards it.
+    // For its plain text controls use AXValue, only after rechecking the whole
+    // field and the original selection. Never retry with a second write method.
+    let browser = usesValueSetter(field)
+    if browser {
+      guard nsValue.length <= 65_536, (expected as NSString).length <= 65_536,
+        isSettable(field, kAXValueAttribute as CFString) == true
+      else { throw FieldError.message("Use a smaller editable browser field") }
+    } else if !select(current, in: field) {
+      throw FieldError.message("Editor rejected the selection")
+    }
+    let attributeName = browser ? kAXValueAttribute : kAXSelectedTextAttribute
+    let replacement = browser ? expected : change.text
+    guard stillFocused(field), eligible(field),
+      selectionMatches(browser ? expectedSelection : current, in: field),
+      let before = attribute(field, kAXValueAttribute as CFString) as? String,
+      before.utf8.elementsEqual(value.utf8), stillFocused(field)
+    else { throw FieldError.message("Field changed · copy again") }
     guard
-      let activeApp = uiElement(
-        attribute(AXUIElementCreateSystemWide(), kAXFocusedApplicationAttribute as CFString)),
-      CFEqual(activeApp, owner),
-      let currentFocus = uiElement(attribute(owner, kAXFocusedUIElementAttribute as CFString)),
-      CFEqual(currentFocus, field),
-      setRange(CFRange(location: caret, length: 0), on: field),
-      range(attribute(field, kAXSelectedTextRangeAttribute as CFString))?.location == caret,
-      range(attribute(field, kAXSelectedTextRangeAttribute as CFString))?.length == 0
-    else { throw FieldError.message("Editor rejected the caret") }
+      AXUIElementSetAttributeValue(field, attributeName as CFString, replacement as CFString)
+        == .success,
+      waitForUpdate(
+        in: field,
+        until: {
+          guard let actual = attribute(field, kAXValueAttribute as CFString) as? String else {
+            return false
+          }
+          return actual.utf8.elementsEqual(expected.utf8)
+        })
+    else { throw FieldError.message("Editor rejected the change · copy again") }
+
+    let caret =
+      plan.count == 1 ? anchor + (updatedRegion as NSString).length : targetStart + nsChange.length
+    guard select(CFRange(location: caret, length: 0), in: field) else {
+      throw FieldError.message("Editor rejected the caret")
+    }
     region = updatedRegion
     expectedSelection = CFRange(location: caret, length: 0)
     plan.removeFirst()
+  }
+
+  private func usesValueSetter(_ element: AXUIElement) -> Bool {
+    var pid: pid_t = 0
+    guard AXUIElementGetPid(element, &pid) == .success,
+      let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+    else { return false }
+    return [
+      "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.dev",
+      "com.google.Chrome.canary", "org.chromium.Chromium", "com.microsoft.edgemac",
+      "com.brave.Browser", "company.thebrowser.Browser", "com.vivaldi.Vivaldi",
+    ].contains(bundle)
   }
 
   private func eligible(_ element: AXUIElement) -> Bool {

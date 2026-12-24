@@ -49,6 +49,8 @@ scripts/desk health
 /usr/bin/python3 tests/latency.py build/reference.wav
 ~~~
 
+For the focused editor check, use a Mac with Google Chrome, Playwright and Accessibility enabled for the test host. Ask the operator to pause typing. Run `python tests/mac_editor.py --foreground`. Its temporary window checks actual input events for the two linked answers, selection inside Unicode text, password and read-only rejection. It closes its own browser and never uses the clipboard. Also verify the app's own Accessibility permission after installation.
+
 For a full export test, fetch the generated guide images and run the Mac check below. It uses fictional screens and two existing prompts in continuous 48 kHz and 44.1 kHz tracks. It verifies the full 15-minute export, the 13,500 decoded video frames and the position of both spoken samples in every minute. The test uses temporary files and never opens a device.
 
 ~~~sh
