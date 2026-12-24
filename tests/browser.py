@@ -1,12 +1,18 @@
 """Run the actual static mock and bundled audio in Chromium."""
 
+import json
+import shutil
 import sys
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path="/usr/bin/chromium", headless=True)
+    browser = pw.chromium.launch(
+        executable_path=shutil.which("chromium")
+        or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        headless=True,
+    )
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -52,7 +58,11 @@ with sync_playwright() as pw:
 
 # Exercise the one-turn website using the real question clip and a test-only controller.
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path="/usr/bin/chromium", headless=True)
+    browser = pw.chromium.launch(
+        executable_path=shutil.which("chromium")
+        or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        headless=True,
+    )
     page = browser.new_page()
     root = Path(__file__).resolve().parents[1] / "mock"
     phase = "idle"
@@ -64,7 +74,11 @@ with sync_playwright() as pw:
 
     def handle(route):
         name = route.request.url.split("/")[-1]
-        if name == "excerpt":
+        if name == "profile.json":
+            route.fulfill(json=json.loads((root / "questions.json").read_text())[0])
+        elif name == "played":
+            route.fulfill(json={"phase": "answer"})
+        elif name == "excerpt":
             route.fulfill(json={"highlight": "Reduced staged deployment time"})
         elif name == "advance":
             advances.append(name)
@@ -79,16 +93,19 @@ with sync_playwright() as pw:
             route.fulfill(json={"phase": phase, "mode": mode})
         elif name.endswith(".mp3"):
             played.append(name)
-            route.fulfill(path=root / "audio" / name, content_type="audio/mpeg")
+            route.fulfill(
+                path=root / "audio" / ("short" if name[0].isdigit() else "") / name,
+                content_type="audio/mpeg",
+            )
         else:
             route.fulfill(path=root / (name or "mic.html"))
 
     page.route("http://127.0.0.1:19999/**", handle)
     page.goto("http://127.0.0.1:19999/")
     page.click("#begin", timeout=4000)
-    expect(page.locator("#line")).to_contain_text("rolling back")
+    expect(page.locator("#line")).to_contain_text("precision measure")
     expect(page.locator("#speaker")).to_contain_text("SPEAK NOW", timeout=6500)
-    expect(page.locator("#line")).to_contain_text("check the data first")
+    expect(page.locator("#line")).to_contain_text("predicted positives")
     expect(page.locator("#begin")).to_be_disabled()
     assert starts == ["POST"]
     phase = "saving"
@@ -106,7 +123,7 @@ with sync_playwright() as pw:
     assert shown == ["POST", "POST"]
     assert starts == ["POST"]
     expect(page.locator("#begin")).to_be_hidden()
-    assert played == ["q2.mp3"]
+    assert played == ["001.mp3"]
     assert page.locator("#demo").count() == 0
 
     mode = "longer"
@@ -134,7 +151,7 @@ with sync_playwright() as pw:
     with page.expect_response("**/shown"):
         phase = "passed"
         expect(page.locator("#line")).to_have_text("Practice delivered")
-    assert played == ["q2.mp3", "vacancy.mp3", "resume.mp3"]
+    assert played == ["001.mp3", "vacancy.mp3", "resume.mp3"]
     assert starts == ["POST", "POST"]
     print(
         "One-turn mic check and two-turn résumé practice passed, including delivery and result recovery"

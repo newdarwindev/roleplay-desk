@@ -67,6 +67,27 @@ def store_events(output, events):
         print(json.dumps(event), file=output, flush=True)
 
 
+def recorder_load():
+    """Sample the recorder and its relay. No process names, arguments or paths are sent."""
+    ids = [os.getpid()]
+    if os.environ.get("ROLEPLAY_RECORDER_PID") == str(os.getppid()):
+        ids.append(os.getppid())
+    try:
+        data = subprocess.check_output(
+            ["/bin/ps", "-p", ",".join(map(str, ids)), "-o", "pcpu=,rss="],
+            env={"LC_ALL": "C"},
+            text=True,
+            timeout=0.5,
+        )
+        entries = [line.split() for line in data.splitlines() if line.strip()]
+        return {
+            "X-Cpu-Tenths": str(round(10 * sum(float(e[0]) for e in entries))),
+            "X-Rss-Kib": str(sum(int(e[1]) for e in entries)),
+        }
+    except (ValueError, OSError, subprocess.SubprocessError):
+        return {}
+
+
 def transmit(frames, directory):
     link = directory.parent / ".connection.json"
     client = None
@@ -74,14 +95,23 @@ def transmit(frames, directory):
         client = Client()
         state = client.start(directory.name)
         write_private(link, state)
+        delivery = directory.parent / ".delivery.json"
+        delivery.unlink(missing_ok=True)
+        measured = 0
         print("transport https", file=sys.stderr, flush=True)
         with (directory / "captions.jsonl").open("a") as output:
             try:
                 for batch in batches(frames):
+                    if sys.platform == "darwin" and time.monotonic() - measured >= 1:
+                        client.headers.update(recorder_load())
+                        measured = time.monotonic()
+                    client.headers["X-Dropped"] = str(getattr(frames, "dropped", 0))
                     store_events(output, client.audio(batch))
             finally:
                 result = client.stop()
                 store_events(output, result["events"])
+                if result.get("delivery"):
+                    write_private(delivery, result["delivery"])
                 if result.get("context"):
                     write_private(
                         directory.parent / ".last-context.json", result["context"]
@@ -110,6 +140,7 @@ def main(directory):
         if frames.full():
             frames.get_nowait()
             dropped += 1
+            frames.dropped = dropped
         frames.put_nowait(packet)
     print("dropped", dropped, file=sys.stderr)
     if frames.full():
@@ -117,13 +148,41 @@ def main(directory):
     frames.put_nowait(None)
     thread.join(25)
     if (directory / "original.mp4").exists():
-        subprocess.run(
-            [
-                sys.executable,
-                str(Path(__file__).with_name("compress.py")),
-                str(directory),
-            ],
-            check=True,
+
+        def mark(phase, size=0):
+            try:
+                receipt = json.loads((directory.parent / ".delivery.json").read_text())
+                if receipt["session"] == directory.name:
+                    reporter = Client(receipt["key"])
+                    try:
+                        reporter.report("encode", phase, size)
+                    finally:
+                        reporter.http.close()
+            except (
+                KeyError,
+                ValueError,
+                OSError,
+                Unavailable,
+                http.client.HTTPException,
+            ):
+                print("Encoding indicator unavailable", file=sys.stderr)
+
+        mark("busy")
+        try:
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(Path(__file__).with_name("compress.py")),
+                    str(directory),
+                ],
+                check=True,
+            )
+        except subprocess.SubprocessError:
+            mark("error")
+            raise
+        mark(
+            "done", (directory / ("Roleplay-" + directory.name + ".mp4")).stat().st_size
         )
 
 

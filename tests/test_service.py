@@ -150,6 +150,9 @@ class TransportTest(unittest.TestCase):
                     self.assertEqual(run("context")["response"]["text"], "First answer")
                     run("stream operator 2", "One\nTwo\n.\n")
                     self.assertEqual(run("context")["response"]["text"], "One\nTwo")
+                    code = "Example\n\n    a = 1"
+                    run("stream operator 2", code + "\n.\n")
+                    self.assertEqual(run("context")["response"]["text"], code)
                     with self.assertRaises(client.Unavailable):
                         run("answer operator 1", "Stale")
                     with self.assertRaises(ValueError):
@@ -174,3 +177,45 @@ class TransportTest(unittest.TestCase):
             )
             with self.assertRaises(ssl.SSLCertVerificationError):
                 bad.request("health")
+
+    def test_profile_telemetry_preview_and_delivery(self):
+        from scripts.preflight import PROFILE
+        from src import logbook, telemetry
+
+        self.session.start("session")
+        limit = time.monotonic() + 5
+        while time.monotonic() < limit and not self.session.audio(b""):
+            time.sleep(0.02)
+        data = PROFILE | {"mode": "short", "question_id": "001"}
+        self.assertTrue(self.session.request("profile", data)["saved"])
+        self.assertTrue(self.session.request("profile", data)["saved"])
+        with self.assertRaises(client.Unavailable):
+            self.session.request("profile", data | {"question_id": "099"})
+        self.session.report("screenshot", "busy")
+        with self.assertRaises(client.Unavailable):
+            self.session.request("preview", b"not a jpeg")
+        preview = b"\xff\xd8\xffpreview\xff\xd9"
+        self.assertEqual(self.session.request("preview", preview)["frame"], 1)
+        self.session.report("screenshot", "done", len(preview))
+        directory = telemetry.preview_path("session")
+        self.assertEqual((directory / "000001.jpg").read_bytes(), preview)
+        self.session.answer("2", "Standby", "ready")
+        context = self.session.request("context")
+        self.assertNotIn("candidate", context)
+        self.assertEqual(context["activity"]["screenshot"]["size"], len(preview))
+        result = self.session.stop()
+        self.assertFalse(directory.exists())
+        self.assertIn(
+            "Standby", [event["text"] for event in logbook.get("session")["turns"]]
+        )
+        post = self.connect(result["delivery"]["key"])
+        post.report("drive", "busy", 8000)
+        self.assertEqual(post.report("drive", "done")["size"], 8000)
+        with self.assertRaises(client.Unavailable):
+            post.request("context")
+        with self.assertRaises(client.Unavailable):
+            post.report("screen", "busy")
+        self.session.start("new-session")
+        with self.assertRaises(client.Unavailable):
+            post.report("slack", "done")
+        self.session.stop()

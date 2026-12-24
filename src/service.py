@@ -18,10 +18,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import desk
+    from . import desk, logbook, telemetry
     from .endpoint import read_frames
 else:
     import desk
+    import logbook
+    import telemetry
     from endpoint import read_frames
 
 CODE = Path(__file__).resolve().parent
@@ -59,6 +61,14 @@ class Take:
         require(not self.directory.exists(), 409, "Use a new session ID")
         self.directory.mkdir(mode=0o700, parents=True)
         self.child = worker(sid)
+        self.network = telemetry.Network(self.directory, self.child.pid)
+        telemetry.write(
+            self.directory / "processes.json",
+            {"service": os.getpid(), "speech": self.child.pid},
+        )
+        self.frames = 0
+        self.profile = None
+        self.saved = 0
         self.updated = time.monotonic()
         self.number = 0
         self.last = None
@@ -75,7 +85,7 @@ class Take:
         except (ValueError, OSError):
             pass
 
-    def audio(self, number, data):
+    def audio(self, number, data, headers):
         require(self.child.poll() is None, 503, "Recognizer exited")
         if number == self.number - 1 and data == self.last:
             return
@@ -89,6 +99,30 @@ class Take:
                 raise Error(503, "Recognizer busy") from None
         self.last = data
         self.number += 1
+        self.network.update(headers, len(data), self.number, self.pending.qsize())
+        if self.profile and time.monotonic() - self.saved > 8:
+            logbook.save(self.sid, self.directory)
+            self.saved = time.monotonic()
+
+    def preview(self, data):
+        require(
+            4 < len(data) <= MAX_BATCH
+            and data.startswith(b"\xff\xd8\xff")
+            and data.endswith(b"\xff\xd9"),
+            400,
+            "Expected JPEG preview",
+        )
+        directory = telemetry.preview_path(self.sid)
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.frames += 1
+        name = f"{self.frames:06d}"
+        tmp = directory / (name + ".part")
+        tmp.write_bytes(data)
+        tmp.replace(directory / (name + ".jpg"))
+        # Bounded temporary thumbnail history, never accessible over HTTP.
+        if self.frames > 60:
+            (directory / f"{self.frames - 60:06d}.jpg").unlink(missing_ok=True)
+        return {"frame": self.frames}
 
     def events(self, offset):
         require(offset >= 0, 400, "Bad cursor")
@@ -115,6 +149,11 @@ class Take:
             return self.child.wait()
         finally:
             self.writer.join(1)
+            self.network.update({}, 0, self.number, 0, ended=True)
+            (self.directory / "processes.json").unlink(missing_ok=True)
+            telemetry.clear_previews(self.sid)
+            if self.profile:
+                logbook.save(self.sid, self.directory, final=True)
 
 
 class Controller:
@@ -124,6 +163,7 @@ class Controller:
         self.worker = worker
         self.idle = idle
         self.panel = panel
+        self.delivery = None
 
     def expire(self, force=False):
         with self.lock:
@@ -159,6 +199,7 @@ class Controller:
                     if self.panel:
                         self.panel()
                     take = self.current = Take(sid, self.worker, nonce)
+                    self.delivery = None
                 else:
                     require(
                         sid == take.sid and hmac.compare_digest(nonce, take.request_id),
@@ -167,6 +208,29 @@ class Controller:
                     )
                 return {"session": sid, "key": take.key}
 
+            if path == "/v1/activity" and not take and self.delivery:
+                sid, key, expires = self.delivery
+                require(
+                    time.monotonic() < expires
+                    and desk.session() == sid
+                    and hmac.compare_digest(
+                        headers.get("Authorization", ""), "Bearer " + key
+                    ),
+                    403,
+                    "Delivery status unavailable",
+                )
+                data = json.loads(body)
+                require(
+                    data["job"] in ("encode", "review", "drive", "slack"),
+                    400,
+                    "Delivery only",
+                )
+                return telemetry.report(
+                    Path("sessions") / sid,
+                    data["job"],
+                    data["phase"],
+                    data.get("size", 0),
+                )
             require(
                 take is not None
                 and hmac.compare_digest(
@@ -178,7 +242,7 @@ class Controller:
             if path == "/v1/audio":
                 cursor = int(headers["X-Cursor"])
                 require(cursor >= 0, 400, "Bad cursor")
-                take.audio(int(headers["X-Sequence"]), body)
+                take.audio(int(headers["X-Sequence"]), body, headers)
                 take.updated = time.monotonic()
                 return take.events(cursor)
             if path == "/v1/stop":
@@ -190,11 +254,37 @@ class Controller:
                 result["exit"] = code
                 if desk.session() == take.sid:
                     result["context"] = desk.context()
+                    # Single-purpose status capability. No transcript, audio, or session access.
+                    key = secrets.token_urlsafe(32)
+                    self.delivery = (take.sid, key, time.monotonic() + 3600)
+                    result["delivery"] = {"session": take.sid, "key": key}
                 return result
 
             require(desk.session() == take.sid, 409, "Recognizer starting")
+            if path == "/v1/activity":
+                data = json.loads(body)
+                return telemetry.report(
+                    take.directory, data["job"], data["phase"], data.get("size", 0)
+                )
+            if path == "/v1/profile":
+                data = logbook.profile(json.loads(body))
+                if take.profile is None:
+                    take.profile = logbook.start(take.sid, data, take.network.start)
+                require(data == take.profile, 409, "Profile already assigned")
+                telemetry.report(take.directory, "resume", "done", len(body))
+                return {
+                    "session": take.sid,
+                    "mode": take.profile["mode"],
+                    "saved": True,
+                }
+            if path == "/v1/preview":
+                return take.preview(body)
             if path == "/v1/context":
-                return desk.context()
+                ctx = desk.context()
+                telemetry.report(
+                    take.directory, "context", "done", len(json.dumps(ctx).encode())
+                )
+                return ctx
             if path == "/v1/answer":
                 request = json.loads(body)
                 phase = request["phase"]
@@ -210,7 +300,15 @@ class Controller:
                 question = request["question"]
                 require(isinstance(question, str) and question, 400, "Missing question")
                 try:
-                    desk.publish(take.sid, question, text, phase)
+                    origin = request.get("origin", "codex")
+                    require(origin in ("codex", "mock"), 400, "Unknown answer source")
+                    desk.publish(take.sid, question, text, phase, origin)
+                    if phase == "ready" and take.profile:
+                        logbook.answer(take.directory, question, text, origin)
+                        logbook.save(take.sid, take.directory)
+                    telemetry.report(
+                        take.directory, "response", "done", len(text.encode())
+                    )
                 except ValueError as exc:
                     raise Error(409, str(exc)) from exc
                 return {"phase": phase}
@@ -267,6 +365,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Invalid request"})
         except (OSError, subprocess.SubprocessError):
             self.close_connection = True
+            self.send_json(503, {"error": "Display or recognizer unavailable"})
 
 
 class Server(ThreadingHTTPServer):
@@ -304,6 +403,10 @@ def show_panel():
 
 def main():
     os.umask(0o077)
+    logbook.recover()
+    previous = desk.session()
+    if previous and SID.fullmatch(previous):
+        telemetry.clear_previews(previous)
     interface = ipaddress.ip_interface(sys.argv[1])
     if (
         not interface.ip.is_private

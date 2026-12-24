@@ -183,11 +183,12 @@ async function init() {
     return follow(status);
   const profile = await (await fetch("profile.json")).json();
   if (status.phase !== "idle") throw Error("Already used");
+  ui("mode").textContent = profile.topic.toUpperCase() + " / " + profile.id;
   ui("state").textContent = "READY";
   button.disabled = false;
   button.onclick = async () => {
     button.disabled = true;
-    const audio = new Audio("audio/q2.mp3");
+    const audio = new Audio("audio/short/" + profile.id + ".mp3");
     try {
       ui("speaker").textContent = "PREPARING";
       show("STARTING", "Connecting to Strix…", "Wait for the question.");
@@ -206,6 +207,11 @@ async function init() {
         audio.play().catch(reject);
       });
       bars.classList.remove("playing");
+      ui("speaker").textContent = "CHECKING THE ANSWER";
+      ui("hint").textContent =
+        "Waiting for speech recognition and the Strix display…";
+      if ((await api("played")).phase !== "answer")
+        throw Error("Answer unavailable");
       ui("speaker").textContent = "YOUR TURN · SPEAK NOW";
       show(
         "RECORDING",

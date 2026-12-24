@@ -32,6 +32,7 @@ def context():
     rows = []
     status = "Standing by"
     question = ""
+    started = stopped = None
     if current and events.exists():
         for line in events.read_text().splitlines():
             try:
@@ -40,6 +41,10 @@ def context():
                 continue
             if row["role"] == "STATUS":
                 status = row["text"]
+                if started is None:
+                    started = row["at"]
+                if status == "Session ended":
+                    stopped = row["at"]
             else:
                 if row["role"] == "INTERVIEWER":
                     question = str(row["at"])
@@ -54,6 +59,11 @@ def context():
         "recent": rows[-8:],
         "response": response,
         "audio": read_json(root / "audio.json"),
+        "activity": read_json(root / "activity.json"),
+        "network": read_json(root / "network.json"),
+        "display": read_json(root / "display.json"),
+        "started": started,
+        "stopped": stopped,
     }
 
 
@@ -70,13 +80,33 @@ def check(expected, question=None):
     return state["question_at"]
 
 
-def publish(expected, question, message, phase):
+def publish(expected, question, message, phase, origin="codex"):
     check(expected, question)
     root = Path("sessions") / expected
     tmp = root / f".draft-{os.getpid()}"
+    prev = read_json(root / "response.json")
+    if (
+        prev.get("question") != question
+        or phase == "waiting"
+        or prev.get("phase") == "ready"
+    ):
+        prev = {}
+    now = time.time()
+    first = prev.get("first") or (now if message else None)
     tmp.write_text(
         json.dumps(
-            {"question": question, "phase": phase, "text": message, "at": time.time()}
+            {
+                "question": question,
+                "phase": phase,
+                "text": message,
+                "at": now,
+                "origin": origin,
+                "start": prev.get("start", now),
+                "first": first,
+                "first_chars": prev.get("first_chars") or len(message),
+                "updates": prev.get("updates", 0)
+                + int(message != prev.get("text", "")),
+            }
         )
     )
     tmp.replace(root / "response.json")
@@ -98,8 +128,8 @@ def stream(expected, question, lines):
                 raise ValueError("No answer received")
             publish(expected, question, "\n".join(parts), "ready")
             return
-        if line.strip():
-            parts.append(line.strip())
+        if parts or line.strip():
+            parts.append(line.rstrip("\r\n"))
             publish(expected, question, "\n".join(parts), "streaming")
     publish(expected, question, "\n".join(parts), "interrupted")
     raise ValueError("Stream closed before final period")

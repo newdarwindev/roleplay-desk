@@ -1,13 +1,22 @@
 #!/bin/bash
 # Manual session controls for the local operator.
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 base="$HOME/Movies/Roleplay Desk"
+mkdir -p -m 700 "$base"
+app="$HOME/Applications/Roleplay Desk.app"
+bundle="$(cd "$(dirname "$0")/../../.." && pwd)"
+if [[ -f "$bundle/Contents/MacOS/RoleplayDesk" ]]; then
+  app="$bundle"
+elif [[ ! -d "$app" && -d "/Applications/Roleplay Desk.app" ]]; then
+  app="/Applications/Roleplay Desk.app"
+fi
 case "${1:-status}" in
   preflight|longer|confirm|result|real) exec /usr/bin/python3 "$(dirname "$0")/preflight.py" "$@" ;;
-  start|stop|check|snapshot|quit)
+  start|stop|check|quit)
     if ! pgrep -x RoleplayDesk >/dev/null; then
       case "$1" in
-        start|check) open "$HOME/Applications/Roleplay Desk.app" ;;
+        start|check) open "$app" ;;
         *) echo "Desk is closed" >&2; exit 1 ;;
       esac
     fi
@@ -22,8 +31,8 @@ case "${1:-status}" in
     echo "$file"
     tail -n 12 -f "$file"
     ;;
-  health|context|answer|stream)
+  health|context|answer|example|stream|snapshot|profile|activity)
     exec /usr/bin/python3 "$(dirname "$0")/client.py" "$@"
     ;;
-  *) echo "desk preflight {drive [slack]|local} | longer | confirm CHECK_ID | result CHECK_ID | real CHECK_ID | start | stop | check | snapshot | quit | status | listen | health | context | answer SESSION [QUESTION_AT] | stream SESSION QUESTION_AT" >&2; exit 2 ;;
+  *) echo "desk preflight {drive [slack]|local} | longer | confirm CHECK_ID | result CHECK_ID | real CHECK_ID | start | stop | check | snapshot | activity SESSION JOB PHASE [BYTES] | quit | status | listen | health | context | answer SESSION [QUESTION_AT] | stream SESSION QUESTION_AT" >&2; exit 2 ;;
 esac

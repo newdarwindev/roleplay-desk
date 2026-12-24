@@ -6,7 +6,9 @@ import os
 import secrets
 import socket
 import ssl
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -71,12 +73,14 @@ class Client:
         self.key = key
         self.cursor = 0
         self.number = 0
+        self.headers = {"X-Retries": "0"}
 
     def request(self, path, data=None):
         headers = {
             "X-Roleplay": "1",
             "X-Sequence": str(self.number),
             "X-Cursor": str(self.cursor),
+            **self.headers,
         }
         if self.key:
             headers["Authorization"] = "Bearer " + self.key
@@ -87,6 +91,7 @@ class Client:
             data = json.dumps(data or {}).encode()
         for attempt in range(3):
             try:
+                start = time.monotonic()
                 if path == "health":
                     self.http.request("GET", "/v1/health")
                 else:
@@ -95,6 +100,7 @@ class Client:
                 result = json.loads(response.read())
                 if response.status != 200:
                     raise Unavailable(result.get("error", "HTTP request failed"))
+                self.headers["X-Rtt-Ms"] = str(round(1000 * (time.monotonic() - start)))
                 return result
             except (ssl.SSLCertVerificationError, Unavailable):
                 self.http.close()
@@ -103,6 +109,7 @@ class Client:
                 self.http.close()
                 if attempt == 2 or path == "stop":
                     raise
+                self.headers["X-Retries"] = str(int(self.headers["X-Retries"]) + 1)
                 print("reconnecting", file=sys.stderr, flush=True)
                 time.sleep(0.2 * (attempt + 1))
 
@@ -131,10 +138,61 @@ class Client:
             self.key = ""
             self.http.close()
 
-    def answer(self, question, text, phase):
+    def report(self, job, phase, size=0):
+        return self.request("activity", {"job": job, "phase": phase, "size": size})
+
+    def answer(self, question, text, phase, origin="codex"):
         return self.request(
-            "answer", {"question": question, "text": text, "phase": phase}
+            "answer",
+            {"question": question, "text": text, "phase": phase, "origin": origin},
         )
+
+
+def snapshot(client, state, home):
+    """Fetch a fresh still from the menu bar app. Only its preview goes to the panel."""
+    path = home / state["session"] / "latest.png"
+    previous = path.stat().st_mtime_ns if path.exists() else None
+    client.report("screenshot", "busy")
+    try:
+        temp = home / (".command-" + str(os.getpid()))
+        temp.write_text("snapshot\n")
+        temp.replace(home / "command")
+        deadline = time.monotonic() + 6
+        while not path.is_file() or previous == path.stat().st_mtime_ns:
+            if time.monotonic() > deadline:
+                raise ValueError("No fresh screenshot from this recording")
+            time.sleep(0.05)
+        with tempfile.TemporaryDirectory() as tmp:
+            small = Path(tmp) / "preview.jpg"
+            for width in (900, 640, 420):
+                subprocess.run(
+                    [
+                        "/usr/bin/sips",
+                        "-Z",
+                        str(width),
+                        "-s",
+                        "format",
+                        "jpeg",
+                        "-s",
+                        "formatOptions",
+                        "66",
+                        str(path),
+                        "--out",
+                        str(small),
+                    ],
+                    check=True,
+                    stdout=subprocess.DEVNULL,
+                    timeout=5,
+                )
+                if small.stat().st_size <= 128 * 1024:
+                    break
+            data = small.read_bytes()
+        result = client.request("preview", data)
+        client.report("screenshot", "done", len(data))
+        return {"file": str(path), "frame": result["frame"], "preview_bytes": len(data)}
+    except Exception:
+        client.report("screenshot", "error")
+        raise
 
 
 def operate(args, lines, home=MAIN):
@@ -153,24 +211,37 @@ def operate(args, lines, home=MAIN):
             "recent": [],
             "question_at": "",
         }
+    if action == "activity" and not connection.is_file():
+        connection = home / ".delivery.json"
     state = json.loads(connection.read_text())
     client = Client(state["key"])
     if action == "context":
         return client.request("context")
+    if action == "snapshot":
+        return snapshot(client, state, home)
     if state["session"] != args[1]:
         raise ValueError("Session changed")
+    if action == "profile":
+        return client.request("profile", json.load(lines))
+    if action == "activity":
+        return client.report(args[2], args[3], int(args[4]) if len(args) > 4 else 0)
     if len(args) < 3 and action == "stream":
         raise ValueError("Missing question timestamp")
     question = args[2] if len(args) > 2 else client.request("context")["question_at"]
-    if action == "answer":
-        return client.answer(question, lines.read().strip(), "ready")
+    if action in ("answer", "example"):
+        return client.answer(
+            question,
+            lines.read().strip(),
+            "ready",
+            "mock" if action == "example" else "codex",
+        )
     parts = []
     client.answer(question, "", "waiting")
     for line in lines:
         if line.strip() == ".":
             return client.answer(question, "\n".join(parts), "ready")
-        if line.strip():
-            parts.append(line.strip())
+        if parts or line.strip():
+            parts.append(line.rstrip("\r\n"))
             client.answer(question, "\n".join(parts), "streaming")
     client.answer(question, "\n".join(parts), "interrupted")
     raise ValueError("Stream ended early")

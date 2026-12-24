@@ -14,6 +14,10 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from scripts.questions import BANK, choose, heard, question, response
+from src.profile_schema import profile
+
 MOCK = ROOT / "mock"
 HOME = Path.home() / "Movies/Roleplay Desk"
 DESK = ROOT / "scripts/desk"
@@ -85,43 +89,26 @@ def rows(folder):
     ]
 
 
-def question(events):
-    prompts = [e for e in events if e["role"] == "INTERVIEWER"]
+def send_profile(sid, data):
+    result = json.loads(command("profile", sid, content=json.dumps(data)))
     require(
-        len(prompts) <= 1 and not any(e["role"] == "SAMPLE" for e in events),
-        "Unexpected second question or scripted reply",
+        result.get("saved")
+        and result["mode"] == data["mode"]
+        and result["session"] == sid,
+        "Structured profile missing on Strix",
     )
-    if not prompts:
-        return None
-    q = prompts[0]
-    require(
-        q.get("source") == 0
-        and re.search(r"roll(?:ing)? back", q["text"], re.IGNORECASE),
-        "Missing browser rollback question",
-    )
-    return q
-
-
-def heard(events):
-    q = question(events)
-    if not q:
-        return False
-    reply = " ".join(
-        e["text"].lower()
-        for e in events
-        if e["role"] == "YOU" and e.get("source") == 1 and e["at"] > q["at"]
-    )
-    return bool(re.search(r"\bcheck\b.{0,24}\bdata\b.{0,15}\bfirst\b", reply))
 
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def verify_capture(folder, *, longer=False):
+def verify_capture(folder, *, longer=False, item=BANK[0]):
     events = rows(folder)
     require(
-        (longer or heard(events)) and events and events[-1]["text"] == "Session ended",
+        (longer or heard(events, item))
+        and events
+        and events[-1]["text"] == "Session ended",
         "Mic response or shutdown missing",
     )
     log = (folder / "relay.log").read_text().splitlines()
@@ -248,6 +235,7 @@ def confirm(sid, proof):
 
 def real(sid, data):
     validate_context(data)
+    meta = profile(dict(data, mode="real"))
     site = urlparse(data.get("site", ""))
     require(
         data.get("user_opened") is True
@@ -272,13 +260,30 @@ def real(sid, data):
     with (path.parent / "used").open("x") as claim:
         active = start()
         claim.write(active)
+        try:
+            wait_for(
+                lambda: any(
+                    e["role"] == "STATUS" and e["text"].startswith("Listening")
+                    for e in rows(HOME / active)
+                ),
+                18,
+                "Speech not ready",
+            )
+            send_profile(active, meta)
+        except Exception:
+            if state() == ("REC", active):
+                command("stop")
+            raise
     print("REC", active)
 
 
 class Check:
-    def __init__(self, targets):
+    def __init__(self, targets, tag=None):
         validate_context(PROFILE, fictional=True)
         self.mode = "short"
+        self.item = choose(tag)
+        self.meta = profile(dict(PROFILE, mode=self.mode, question_id=self.item["id"]))
+        self.played = threading.Event()
         self.targets = targets
         self.phase = "idle"
         self.sid = None
@@ -295,17 +300,38 @@ class Check:
         return wait_for(tick, seconds, reason)
 
     def interview(self):
-        q = self.poll(question, 10, "Browser question missing")
-        command("answer", self.sid, str(q["at"]), content=PROFILE["answer"])
-        ctx = json.loads(command("context"))
-        require(
-            ctx["session"] == self.sid
-            and ctx["question_at"] == str(q["at"])
-            and ctx["response"].get("text") == PROFILE["answer"]
-            and ctx["response"].get("phase") == "ready",
-            "Strix response not visible",
+        self.poll(
+            lambda _: self.played.is_set(), 18, "Question playback did not finish"
         )
-        self.poll(heard, 10, "Live reply not recognized")
+        q = self.poll(
+            lambda events: question(events, self.item),
+            8,
+            "Selected browser question missing",
+        )
+        text = response(self.item)
+        key = str(q["at"])
+        command("example", self.sid, key, content=text)
+
+        def displayed(_):
+            ctx = json.loads(command("context"))
+            panel = ctx.get("display", {})
+            return (
+                ctx["session"] == self.sid
+                and ctx["question_at"] == key
+                and ctx["response"].get("text") == text
+                and ctx["response"].get("phase") == "ready"
+                and panel.get("question") == key
+                and panel.get("phase") == "ready"
+                and panel.get("detail")
+                == ("math" if self.item["detail"].startswith("$") else "code")
+                and panel.get("profile") is True
+            )
+
+        self.poll(displayed, 7, "Answer, profile or illustration not visible on Strix")
+        self.phase = "answer"
+        self.poll(
+            lambda events: heard(events, self.item), 14, "Live reply not recognized"
+        )
 
     def run(self):
         try:
@@ -321,6 +347,7 @@ class Check:
                     12,
                     "STT not ready",
                 )
+                send_profile(self.sid, self.meta)
                 self.phase = "listening"
                 self.interview()
                 self.phase = "saving"
@@ -329,13 +356,16 @@ class Check:
                     command("stop")
             video = folder / f"Roleplay-{self.sid}.mp4"
             wait_for(video.exists, 45, "Export timeout")
-            checksum = verify_capture(folder, longer=self.mode == "longer")
+            checksum = verify_capture(
+                folder, longer=self.mode == "longer", item=self.item
+            )
             save(
                 folder / "check.json",
                 {
                     "session": self.sid,
                     "phase": "captured",
                     "mode": self.mode,
+                    "question_id": self.item["id"] if self.mode == "short" else None,
                     "transport": "https",
                     "targets": self.targets,
                     "sha256": checksum,
@@ -383,6 +413,13 @@ class Longer(Check):
         )
         self.highlight = highlight
         self.mode = "longer"
+        self.meta = profile(
+            {
+                "mode": self.mode,
+                "candidate": data.get("candidate"),
+                "vacancy": PROFILE["vacancy"],
+            }
+        )
         self.turn = 0
         self.offset = 0
 
@@ -431,7 +468,7 @@ class Longer(Check):
 def existing_result(sid):
     _, record = receipt(sid)
     require(record["phase"] in ("captured", "passed"), "No reviewable check")
-    check = Check(record["targets"])
+    check = Check(record["targets"], record.get("question_id"))
     check.mode = record.get("mode", "short")
     check.sid = sid
     check.phase = "captured"
@@ -467,14 +504,24 @@ def web_server(check):
             ):
                 return self.send(json.dumps({"highlight": check.highlight}).encode())
             name = "mic.html" if self.path == "/" else self.path[1:]
+            if name == "profile.json" and check.mode == "short":
+                return self.send(
+                    json.dumps(
+                        {
+                            k: check.item[k]
+                            for k in ("id", "topic", "answer", "question")
+                        }
+                    ).encode()
+                )
             if name not in (
                 "mic.html",
                 "mic.js",
                 "style.css",
-                "profile.json",
-                "audio/q2.mp3",
-                "audio/vacancy.mp3",
-                "audio/resume.mp3",
+                *(
+                    ("audio/vacancy.mp3", "audio/resume.mp3")
+                    if check.mode == "longer"
+                    else ("audio/short/" + check.item["id"] + ".mp3",)
+                ),
             ):
                 return self.send_error(404)
             self.send((MOCK / name).read_bytes(), mimetypes.guess_type(name)[0])
@@ -493,6 +540,13 @@ def web_server(check):
                     check.phase = "starting"
                     threading.Thread(target=check.run).start()
                 wait_for(lambda: check.phase != "starting", 26, "Startup timeout")
+            elif (
+                self.path == "/played"
+                and check.mode == "short"
+                and check.phase == "listening"
+            ):
+                check.played.set()
+                wait_for(lambda: check.phase != "listening", 24, "Answer timeout")
             elif self.path == "/advance" and isinstance(check, Longer):
                 with check.lock:
                     try:
@@ -541,12 +595,18 @@ if __name__ == "__main__":
     try:
         action = sys.argv[1]
         if action == "preflight":
-            targets = sorted(set(sys.argv[2:]))
+            args = sys.argv[2:]
+            tag = None
+            if "--question" in args:
+                idx = args.index("--question")
+                tag = args[idx + 1]
+                del args[idx : idx + 2]
+            targets = sorted(set(args))
             require(
                 targets in (["drive"], ["drive", "slack"], ["local"]),
                 "Specify drive, drive slack or local",
             )
-            serve(Check(targets))
+            serve(Check(targets, tag))
         elif action == "longer":
             serve(Longer(json.load(sys.stdin)))
         elif action == "result":

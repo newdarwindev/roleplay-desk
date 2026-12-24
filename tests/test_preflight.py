@@ -9,13 +9,35 @@ from urllib.request import Request, urlopen
 
 from scripts import preflight as gate
 
+ITEM = gate.BANK[0]
+CANDIDATE = {
+    "filename": "test-fixture.txt",
+    "fictional": False,
+    "name": "Fixture Candidate",
+    "title": "Developer",
+    "contacts": [],
+    "experience": [
+        {
+            "company": "Fixture Lab",
+            "title": "Developer",
+            "start": "2024",
+            "end": "Present",
+        }
+    ],
+}
+VACANCY = {
+    "fictional": False,
+    "company": "Test employer",
+    "title": "Engineer",
+    "summary": "Build analytical data pipelines.",
+}
 QUESTION = {
     "role": "INTERVIEWER",
     "source": 0,
     "at": 4,
-    "text": gate.PROFILE["question"],
+    "text": ITEM["question"],
 }
-REPLY = {"role": "YOU", "source": 1, "at": 9, "text": gate.PROFILE["answer"]}
+REPLY = {"role": "YOU", "source": 1, "at": 9, "text": ITEM["answer"]}
 SID = "20261224-000000-001"
 
 
@@ -75,6 +97,8 @@ class PreflightTest(unittest.TestCase):
                 "targets": record["targets"],
                 "site": "https://interview.example.org/start",
                 "user_opened": True,
+                "candidate": CANDIDATE,
+                "vacancy": VACANCY,
             }
             with self.assertRaises(ValueError):
                 gate.real(SID, ctx)
@@ -115,7 +139,16 @@ class PreflightTest(unittest.TestCase):
                 gate.real(SID, ctx)
             clip.write_bytes(b"test")
             launch.assert_not_called()
-            gate.real(SID, ctx)
+            with (
+                patch.object(
+                    gate, "rows", return_value=[{"role": "STATUS", "text": "Listening"}]
+                ),
+                patch.object(gate, "send_profile") as delivered,
+            ):
+                gate.real(SID, ctx)
+                delivered.assert_called_once_with(
+                    "test", {"mode": "real", "candidate": CANDIDATE, "vacancy": VACANCY}
+                )
             with self.assertRaises(FileExistsError):
                 gate.real(SID, ctx)
             launch.assert_called_once()
@@ -158,7 +191,8 @@ class ControllerTest(unittest.TestCase):
         self.new_take = gate.start
         stub("start", return_value=SID)
         self.command = stub("command", side_effect=self.handle)
-        self.check = gate.Check(["drive", "slack"])
+        self.check = gate.Check(["drive", "slack"], "001")
+        self.check.played.set()
 
     def write_rows(self, *turns):
         status = {"role": "STATUS", "text": "Listening · CUDA"}
@@ -166,12 +200,20 @@ class ControllerTest(unittest.TestCase):
         self.events.write_text("".join(json.dumps(row) + "\n" for row in events))
 
     def handle(self, action, *args, **kwargs):
+        if action == "profile":
+            return json.dumps({"session": SID, "mode": "short", "saved": True})
         if action == "context":
             return json.dumps(
                 {
                     "session": SID,
                     "question_at": "4",
-                    "response": {"phase": "ready", "text": gate.PROFILE["answer"]},
+                    "response": {"phase": "ready", "text": gate.response(ITEM)},
+                    "display": {
+                        "question": "4",
+                        "phase": "ready",
+                        "detail": "math",
+                        "profile": True,
+                    },
                 }
             )
 
@@ -194,7 +236,8 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(
             self.command.call_args_list,
             [
-                call("answer", SID, "4", content=gate.PROFILE["answer"]),
+                call("profile", SID, content=json.dumps(self.check.meta)),
+                call("example", SID, "4", content=gate.response(ITEM)),
                 call("context"),
                 call("stop"),
             ],
@@ -219,7 +262,7 @@ class ControllerTest(unittest.TestCase):
         self.write_rows(QUESTION, REPLY | {"role": "SAMPLE", "source": 0})
         self.check.run()
         self.assertEqual(self.check.status(), "failed")
-        self.command.assert_called_once_with("stop")
+        self.command.assert_called_with("stop")
         self.assertFalse(self.record.exists())
 
     def test_bad_relay_or_absent_track(self):
@@ -256,6 +299,7 @@ class ControllerTest(unittest.TestCase):
                 "transport": "https",
                 "mode": "short",
                 "targets": ["local"],
+                "question_id": "001",
                 "sha256": gate.digest(self.clip),
             },
         )
@@ -280,7 +324,7 @@ class ControllerTest(unittest.TestCase):
                     "/style.css",
                     "/mic.js",
                     "/profile.json",
-                    "/audio/q2.mp3",
+                    "/audio/short/001.mp3",
                 ):
                     self.assertTrue(fetch(path))
                 with self.assertRaises(HTTPError) as exc:
@@ -323,6 +367,7 @@ class ControllerTest(unittest.TestCase):
             "fictional": False,
             "resume": "Test fixture. Improved the staging deployment process on a test service.",
             "highlight": "Improved the staging deployment process",
+            "candidate": CANDIDATE,
         }
         for bad in (
             gate.PROFILE,

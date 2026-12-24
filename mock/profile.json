@@ -1,7 +1,32 @@
 {
   "fictional": true,
-  "job_description": "Backend engineer at Northwind Practice Lab. Own service reliability, diagnose latency regressions and roll out database changes safely.",
-  "resume": "Sam Lee, fictional backend engineer. Built a tracing dashboard for a Python service and tested rollback compatibility against PostgreSQL snapshots.",
-  "question": "How would you make sure that rolling back is safe for customers?",
-  "answer": "I'd check the data first."
+  "job_description": "Backend engineer at Northwind Practice Lab. Own ML service reliability, evaluate model quality and roll out database changes safely.",
+  "resume": "Sam Lee, fictional backend engineer. Built a tracing dashboard for a Python service, tested rollback compatibility against PostgreSQL snapshots and measured model precision and recall.",
+  "candidate": {
+    "fictional": true,
+    "filename": "profile.json",
+    "name": "Sam Lee",
+    "title": "Backend engineer",
+    "contacts": ["sam.lee@example.org"],
+    "experience": [
+      {
+        "company": "Harbor Data Lab",
+        "title": "Backend engineer",
+        "start": "2023-06",
+        "end": "Present"
+      },
+      {
+        "company": "Lake Research",
+        "title": "Software engineer",
+        "start": "2021-01",
+        "end": "2023-05"
+      }
+    ]
+  },
+  "vacancy": {
+    "fictional": true,
+    "title": "Backend engineer",
+    "company": "Northwind Practice Lab",
+    "summary": "Own ML service reliability, evaluation and safe database releases."
+  }
 }
