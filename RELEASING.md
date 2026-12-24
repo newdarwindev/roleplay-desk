@@ -1,0 +1,69 @@
+# Releasing Roleplay Desk
+
+A deployment updates the private Strix service. A release attaches the matching Mac client to a versioned GitHub tag. Keep the candidate ZIP unchanged through verification and publication.
+
+## 1. Prepare the desktop and Mac
+
+The Strix runner runs under the signed-in XFCE user on a private LAN. Use the trusted main branch only. Keep the workflow triggers restricted to main pushes and maintainer dispatches. Never execute pull request code on the desktop runner.
+
+- Install the Linux distribution packages providing Python with venv, Git, OpenSSL, curl, avahi-utils, iproute2, systemd user services, X11, XFCE with Xfconf, wmctrl, Chromium, Xvfb, D-Bus, xclip, Kitty, bubblewrap, prlimit, Node and npm, GCC, G++ and SQLite.
+- Run `scripts/strix.sh` on that account once to create the speech environment, cache English recognition and verify the reference speech fixture. The optional CUDA setup requires a compatible GPU, matching runtime libraries and a locally cached model. Keep the CPU model for fallback.
+- Use an Apple Silicon Mac with macOS 27 or later, Xcode, GitHub CLI, the system Python 3.9 interpreter, FFmpeg and FFprobe in `/opt/homebrew/bin`. Check the Mac and Strix share the intended private LAN.
+- Bump `VERSION`, update the display package and lockfile version, document changes in [CHANGELOG.md](CHANGELOG.md) and prepare `releases/vVERSION.md`. Include signing status, compatibility, instructions and known limitations.
+
+## 2. Verify and deploy
+
+Run these commands from a clean main checkout after pushing the intended release commit.
+
+~~~sh
+revision=$(git rev-parse HEAD)
+gh run list --workflow strix.yml --commit "$revision"
+gh workflow run release.yml --ref main -f revision="$revision"
+gh run list --workflow release.yml --commit "$revision"
+gh run watch RUN_ID --exit-status
+~~~
+
+Confirm both [Strix CI](https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml) and [Release](https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml) succeeded at that commit. The release job checks for an idle service, prepares a revision directory, installs the login entry and user units, and switches the desktop to the new revision. It checks speech over HTTPS, then replays all 100 prompts and stops the worker. A failed deployment check restores the previous service when one exists.
+
+The controller advertises `roleplay-desk.local:47652`. The service creates its own LAN certificate authority on first use. Its public certificate and fingerprint are the only trust material exported through Actions. Both private keys stay on Strix. Deployments preserve the authority so existing clients keep connecting. Never print session keys, upload the service data directory, add a system-wide trust exception or turn off TLS verification.
+
+## 3. Package and test the exact candidate
+
+~~~sh
+scripts/release.sh prepare RUN_ID
+scripts/release.sh install
+~~~
+
+Preparation validates the repository, release job, branch, revision, tests and certificate before compiling. It signs the app, creates a ZIP, checks its SHA-256 and inspects a fresh extraction. The candidate and checksum live under `build/release-COMMIT/`. Installation preserves the previous app under `build/previous.*/`. Quit an idle recorder before replacing it.
+
+Without `SIGNING_IDENTITY` the result is ad hoc signed. Declare that clearly. A Developer ID release requires an appropriate Apple signing identity and notarization before packaging. Do not label a build as notarized based on a local signature check.
+
+On the test Mac, check permission status from the menu. Run the following with the verified reference WAV available locally.
+
+~~~sh
+scripts/desk health
+/usr/bin/python3 tests/live_http.py build/reference.wav
+/usr/bin/python3 tests/disconnect.py build/reference.wav
+/usr/bin/python3 tests/mac_relay.py build/reference.wav
+/usr/bin/python3 tests/latency.py build/reference.wav
+~~~
+
+Complete one live short website check with the participant's permission. Review the picture, both voices and the answer on Strix. Check the restricted Drive checksum and Slack link readback. Verify the confirmed receipt and that the recognizer stopped. The actual résumé and site are required only for the corresponding guided modes. Never start a real interview as a deployment test.
+
+## 4. Publish and check the download
+
+Review the tracked tree, Git history, releases and workflow logs for private material before public distribution. The publish command creates a draft, attaches the already tested ZIP and checksum, and publishes it as latest. Keep the tag immutable.
+
+~~~sh
+scripts/release.sh publish
+version=$(cat VERSION)
+mkdir -p build/download
+gh release download "v$version" --dir build/download
+(cd build/download && shasum -a 256 -c SHA256SUMS)
+~~~
+
+Check the public release links, verify the downloaded app on another compatible Mac and confirm the Strix connection. Update the README and the guide under `docs/`, including changes, links and compatibility. Verify the public site from the second Mac.
+
+## Recovery
+
+Stop a failed take before deploying. Preserve its original recording until delivery has been verified. To undo an application change, restore the saved app from the local backup while the recorder is closed. For a service regression, revert the code on main and dispatch a new deployment at the reverted revision. Keep the local history database and the authority intact. If the authority must change, prepare and distribute a matching new client. Do not move a public release tag.
