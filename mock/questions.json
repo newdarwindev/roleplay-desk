@@ -231,9 +231,9 @@
     "id": "029",
     "topic": "Machine learning",
     "question": "What is the binary cross entropy loss?",
-    "answer": "Binary cross entropy is the negative log probability assigned to the observed positive or negative class.",
+    "answer": "Binary cross-entropy is the negative logarithm of the probability assigned to the observed positive or negative class.",
     "detail": "$$\\ell=-\\textcolor{#79D8F7}{y\\log p}-\\textcolor{#F6C487}{(1-y)\\log(1-p)}$$",
-    "prose": "Binary cross entropy is the *negative log* probability assigned to the observed **positive** or **negative** class."
+    "prose": "Binary cross-entropy is the *negative logarithm* of the probability assigned to the observed **positive** or **negative** class."
   },
   {
     "id": "030",
@@ -322,9 +322,9 @@
     "id": "040",
     "topic": "Machine learning",
     "question": "How can you compute a stable log sum of exponentials?",
-    "answer": "Stable log sum exp subtracts the maximum before exponentiation and restores it after the logarithm. Two scans require linear time and constant extra space.",
+    "answer": "Subtract the maximum before exponentiating. Add it back after taking the logarithm of the sum. Two scans require linear time and constant extra space.",
     "detail": "```python [\"sum(exp(t - m) for t in x)\", \"m = max(x)\"]\nfrom math import exp, log\nx = [1000, 999]\nm = max(x)\nprint(m + log(sum(exp(t - m) for t in x)))\n```",
-    "prose": "- Stable log sum exp *subtracts* the maximum before exponentiation and restores it after the logarithm.\n- Two scans require **linear time** and **constant extra space**.",
+    "prose": "- *Subtract* the maximum before exponentiating. Add it back after taking the logarithm of the sum.\n- Two scans require **linear time** and **constant extra space**.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(n),\\quad \\textcolor{#F6C487}{S}=O(1)$$"
   },
   {
@@ -355,9 +355,9 @@
     "id": "044",
     "topic": "Tokenizers",
     "question": "What does a unigram tokenizer maximize?",
-    "answer": "A unigram tokenizer selects the segmentation with the largest sum of token log probabilities.",
+    "answer": "A unigram tokenizer chooses the segmentation that maximizes the sum of the logarithms of token probabilities.",
     "detail": "$$\\textcolor{#79D8F7}{s^*}=\\arg\\max_s\\sum_{t\\in s}\\textcolor{#F6C487}{\\log p(t)}$$",
-    "prose": "A unigram tokenizer selects the **segmentation** with the *largest sum* of **token log probabilities**."
+    "prose": "A unigram tokenizer chooses the **segmentation** that *maximizes* the **sum of the logarithms of token probabilities**."
   },
   {
     "id": "045",
@@ -411,9 +411,9 @@
     "id": "051",
     "topic": "Tokenizers",
     "question": "How do you derive perplexity from average token loss?",
-    "answer": "Exponentiating the mean token loss in natural log units gives perplexity.",
+    "answer": "Exponentiating the mean token loss measured with natural logarithms gives perplexity.",
     "detail": "$$\\textcolor{#F6C487}{\\mathrm{PPL}}=\\exp\\left(\\textcolor{#79D8F7}{-\\frac1N\\sum_i\\ln p(t_i\\mid t_{<i})}\\right)$$",
-    "prose": "*Exponentiating* the **mean token loss** in natural log units gives **perplexity**."
+    "prose": "*Exponentiating* the **mean token loss** measured with natural logarithms gives **perplexity**."
   },
   {
     "id": "052",
@@ -632,9 +632,9 @@
     "id": "078",
     "topic": "Parallel computing",
     "question": "How can you verify that parallel shards cover every item once?",
-    "answer": "The code sorts all identifiers and checks for gaps and duplicates. Sorting takes n log n time and memory grows linearly.",
+    "answer": "The sorted identifiers must cover the range exactly once. Time grows as n times the logarithm of n. Memory grows linearly.",
     "detail": "```python [\"sorted(ids)\", \"ids = [i for shard in shards for i in shard]\"]\nshards = [[0, 2], [1, 3]]\nids = [i for shard in shards for i in shard]\nprint(sorted(ids) == list(range(4)))\n```",
-    "prose": "- The code *sorts* all identifiers and checks for gaps and duplicates.\n- **Sorting** takes n log n time and **memory** grows linearly.",
+    "prose": "- The *sorted* identifiers must cover the range exactly once.\n- **Time** grows as n times the logarithm of n. **Memory** grows linearly.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(n\\log n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
@@ -787,9 +787,9 @@
     "id": "097",
     "topic": "System design",
     "question": "How can you measure a ninety fifth percentile latency?",
-    "answer": "The nearest rank gives a ninety-fifth percentile of 42 milliseconds. Sorting takes n log n time and memory grows linearly.",
+    "answer": "The nearest rank gives a ninety-fifth percentile of 42 milliseconds. Sorting time grows as n times the logarithm of n. Memory grows linearly.",
     "detail": "```python [\"sorted\", \"ms\"]\nfrom math import ceil\nms = sorted([42, 3, 12, 8, 21, 30])\nprint(ms[ceil(0.95 * len(ms)) - 1])\n```",
-    "prose": "- The *nearest rank* gives a ninety-fifth percentile of 42 milliseconds.\n- **Sorting** takes n log n time and **memory** grows linearly.",
+    "prose": "- The *nearest rank* gives a ninety-fifth percentile of 42 milliseconds.\n- **Sorting time** grows as n times the logarithm of n. **Memory** grows linearly.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(n\\log n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {

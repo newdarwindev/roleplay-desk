@@ -184,7 +184,7 @@ class OperatorTest(unittest.TestCase):
                             self.assertTrue(fragment[:1].islower(), fragment)
                 self.assertNotRegex(
                     answer,
-                    r"(?i)\b(?:id|roc|nfc|utf-8)\b",
+                    r"(?i)\b(?:log|exp|avg|std|gpu|cpu|api|ml|ai|auc|bleu|bpe|kv|ppl)\b",
                 )
                 self.assertNotRegex(
                     answer,
