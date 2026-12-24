@@ -4,6 +4,7 @@ import http.client
 import json
 import os
 import secrets
+import socket
 import ssl
 import sys
 import time
@@ -42,11 +43,31 @@ class Unavailable(RuntimeError):
     pass
 
 
+class LANConnection(http.client.HTTPSConnection):
+    """Bonjour publishes an IPv4 address. Don't wait for a missing IPv6 record."""
+
+    def __init__(self, host, port, *, timeout, context):
+        super().__init__(host, port, timeout=timeout, context=context)
+        self.tls = context
+
+    def connect(self):
+        address = socket.getaddrinfo(
+            self.host, self.port, socket.AF_INET, socket.SOCK_STREAM
+        )[0][4]
+        sock = socket.create_connection(address, timeout=self.timeout)
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            self.sock = self.tls.wrap_socket(sock, server_hostname=self.host)
+        except OSError:
+            sock.close()
+            raise
+
+
 class Client:
     def __init__(self, key="", certificate=None, *, host=HOST, port=PORT):
         ctx = ssl.create_default_context(cafile=str(certificate or trust()))
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-        self.http = http.client.HTTPSConnection(host, port, timeout=8, context=ctx)
+        self.http = LANConnection(host, port, timeout=8, context=ctx)
         self.key = key
         self.cursor = 0
         self.number = 0
