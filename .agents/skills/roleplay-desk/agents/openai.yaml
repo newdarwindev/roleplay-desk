@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roleplay Desk"
+  short_description: "Run or resume a live practice interview on Strix"
+  default_prompt: "Use $roleplay-desk to operate this practice interview using the context and session details I provided."

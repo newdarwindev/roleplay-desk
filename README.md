@@ -107,3 +107,29 @@ Run `python tests/mock_speech.py` in the Strix venv for the six-clip voice check
 with simulated speaker leakage. Run `python3 tests/replay_capture.py PATH` on
 the Mac with the two-track original of a hands-free demo to check real leakage
 through the temporary recognizer. This sends both audio tracks to Strix.
+
+## Codex operator
+
+Open Codex in this repository and invoke [`$roleplay-desk`](.agents/skills/roleplay-desk/SKILL.md)
+with the practice context or a handoff. For example, “Use $roleplay-desk to resume
+the active practice session. Use the background above and wait for the next
+interviewer question.” Start a new Codex session if the skill list predates
+the checkout.
+
+`scripts/desk context` reports the selected Strix session, question timestamp,
+recent turns, audio activity and response phase. Check the Mac recording state
+with `scripts/desk status` too. The last Strix session can be stopped.
+
+For live output run `scripts/desk stream SESSION QUESTION_AT` interactively.
+Send each bullet on its own line, then a lone period to finish. A new
+interviewer segment hides the previous answer and rejects stale streams.
+Closing input early shows an interruption. A single complete response can
+still be piped to `scripts/desk answer SESSION QUESTION_AT`. This is a manual
+line stream. The app does not access the model's private generation state.
+
+The display uses Kitty's OSC 66 protocol to render SAY THIS and the answer
+at twice the transcript size. It shows speech activity, connection loss,
+waiting time, line arrival and completion. A stale audio heartbeat warns of
+a lost relay. The Strix GPU can use the larger English model by caching
+`small.en` with faster-whisper in the same venv, then creating
+`~/roleplay-desk/small-en`. Removing this marker restores base.en.
