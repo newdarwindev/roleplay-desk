@@ -7,10 +7,7 @@ for n in {1..54}; do
   if [[ -s panel-window.json ]]; then
     read -r id target pid < <(python3 -c 'import json; v=json.load(open("panel-window.json")); print(v["window"],v["desktop"],v["pid"])')
     if [[ "$id" =~ ^0x[[:xdigit:]]+$ && "$target" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null && wmctrl -l | grep -F "$id" | grep -q 'Roleplay Desk · Workspace'; then
-      wmctrl -ir "$id" -t "$target"
-      wmctrl -s "$target"
-      wmctrl -ia "$id"
-      wmctrl -ir "$id" -b add,fullscreen
+      python3 -B "$(dirname "$0")/workspace.py" "$id" "$target"
       exit 0
     fi
   fi

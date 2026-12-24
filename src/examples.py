@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import threading
 import time
@@ -21,7 +22,7 @@ ALIASES = {
     "c++": "cpp",
 }
 RUNNERS = {
-    "python": ["python3", "-I", "/work/main"],
+    "python": ["python3", "-I", "-B", "-u", "/work/harness.py", "/work/snippet.py"],
     "js": ["node", "/work/main"],
     "bash": ["bash", "--noprofile", "--norc", "/work/main"],
     "sql": ["sqlite3", ":memory:", ".read /work/main"],
@@ -31,7 +32,35 @@ RUNNERS = {
 
 
 def sandbox(language, path):
-    run = RUNNERS[ALIASES.get(language, language)]
+    language = ALIASES.get(language, language)
+    run = RUNNERS[language]
+    extra = []
+    entry = "/work/main"
+    if language == "python":
+        entry = "/work/snippet.py"
+        library = Path("/usr/lib") / sysconfig.get_config_var("MULTIARCH")
+        # Debian's /etc/alternatives symlinks are outside our read-only /usr.
+        # Resolve the numerical runtime directories without mounting /etc.
+        numerical = sorted(
+            {
+                str(path.resolve().parent)
+                for path in (
+                    library / "libblas.so.3",
+                    library / "liblapack.so.3",
+                    library / "libopenblas.so.0",
+                )
+                if path.exists() and Path("/usr") in path.resolve().parents
+            }
+        )
+        if numerical:
+            extra += ["--setenv", "LD_LIBRARY_PATH", ":".join(numerical)]
+        for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+            extra += ["--setenv", key, "1"]
+        extra += [
+            "--ro-bind",
+            str(Path(__file__).resolve().with_name("python_snippet.py")),
+            "/work/harness.py",
+        ]
     return [
         "/usr/bin/timeout",
         "--kill-after=2",
@@ -81,7 +110,8 @@ def sandbox(language, path):
         "/work",
         "--ro-bind",
         str(path),
-        "/work/main",
+        entry,
+        *extra,
         "--chdir",
         "/work",
         "--",
@@ -118,9 +148,11 @@ def launch(language, code, desktop):
         "--title",
         "Roleplay Desk · " + language,
         "-o",
-        "font_size=16",
+        "font_size=13",
         "-o",
-        "window_padding_width=18",
+        "hide_window_decorations=yes",
+        "-o",
+        "window_padding_width=10",
         "-o",
         "allow_remote_control=no",
         "-o",
@@ -157,7 +189,7 @@ def launch(language, code, desktop):
                 and fields[2] == str(proc.pid)
                 and "RoleplayExample" in fields[3]
             ):
-                workspace.move(fields[0], desktop, focus=True)
+                workspace.move(fields[0], desktop, focus=True, terminal=True)
                 return "Opened"
         time.sleep(0.08)
     return "Check terminal"
@@ -165,7 +197,13 @@ def launch(language, code, desktop):
 
 def execute(language, path):
     print(f"Roleplay Desk   /   {language}   /   isolated · 30 s limit\n", flush=True)
+    if language == "python":
+        for n, line in enumerate(path.read_text().splitlines(), start=1):
+            clean = "".join(c for c in line if c.isprintable() or c == "\t")
+            print(f"\033[38;5;109m{n:>3} │\033[0m {clean}")
+        print("\n\033[1;38;5;116mResult\033[0m", flush=True)
     total = 0
+    started = time.monotonic()
     with subprocess.Popen(
         sandbox(language, path),
         stdin=subprocess.DEVNULL,
@@ -189,8 +227,14 @@ def execute(language, path):
                 end="",
                 flush=True,
             )
-        print(f"\nProcess exited with status {proc.wait()}")
+        status = proc.wait()
+        label = {0: "Complete", 124: "Time limit reached"}.get(status, f"Exit {status}")
+        color = 115 if not status else 216
+        print(
+            f"\n\033[38;5;{color}m{label}  ·  {time.monotonic() - started:.2f} s\033[0m"
+        )
+        return status
 
 
 if __name__ == "__main__":
-    execute(sys.argv[1], Path(sys.argv[2]))
+    raise SystemExit(execute(sys.argv[1], Path(sys.argv[2])))
