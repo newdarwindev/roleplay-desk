@@ -75,6 +75,60 @@ class TestEcho(unittest.TestCase):
         c.finish()
         self.assertEqual(log, ["INTERVIEWER", "YOU"])
 
+    def test_loud_spill_requires_speaker_overlap_and_a_recent_question(self):
+        from src.endpoint import RATE, Captions
+
+        prompt = "What does accuracy measure?"
+        spill = "Once done, accuracy measure."
+
+        def run(text, overlap, delay=RATE * 8):
+            log = []
+            c = Captions(lambda role, line, **meta: log.append(line))
+            c.add(0, prompt, 120)
+            c.advance(delay)
+            c.add(1, text, 110, overlap=overlap)
+            c.finish()
+            return log
+
+        self.assertEqual(run(spill, True), [prompt])
+        self.assertEqual(run(spill, False), [prompt, spill])
+        self.assertEqual(run(spill, True, RATE * 13), [prompt, spill])
+        for reply in [
+            "Candidate, define accuracy measure.",
+            "No, this accuracy measure.",
+            "Accuracy counts all correct predictions.",
+            "What is the accuracy measure?",
+            "What does accuracy cost?",
+        ]:
+            self.assertEqual(run(reply, True), [prompt, reply])
+
+    def test_mic_echo_timing_is_independent_of_frame_size(self):
+        from src.endpoint import RATE, Captions
+
+        prompt = "What does accuracy measure?"
+        answer = "The fraction of predictions that are correct."
+        for boundary in (640, 65536):
+            with self.subTest(boundary=boundary):
+                seen = []
+                c = Captions(lambda role, txt, log=seen, **kw: log.append((role, txt)))
+                c.add(0, prompt, 80)
+                c.advance(RATE * 9)
+                c.add(1, "Once done, accuracy measure.", 80, overlap=True)
+                c.advance(boundary)
+                c.advance(65536)
+                c.add(1, answer, 80)
+                c.finish()
+                self.assertEqual(seen, [("INTERVIEWER", prompt), ("YOU", answer)])
+
+    def test_question_spill_preserves_all_practice_answers(self):
+        from scripts.questions import BANK
+        from src.endpoint import question_spill
+
+        for item in BANK:
+            self.assertFalse(
+                question_spill(item["answer"], item["question"]), item["id"]
+            )
+
     def test_samples(self):
         from src.endpoint import SAMPLE_REPLIES
 
@@ -98,3 +152,23 @@ class SpeakerTest(unittest.TestCase):
         for _ in range(14):
             gate.filter(1, quiet)
         self.assertEqual(gate.filter(1, quiet), quiet)
+
+    def test_overlap_tracks_voiced_blocks_and_resets_between_segments(self):
+        from src.endpoint import BLOCK
+
+        mic = Segment(pause=2)
+        loud = struct.pack("<h", 2000) * BLOCK
+        quiet = bytes(2 * BLOCK)
+        list(mic.push(quiet * 4, speaker=True))
+        self.assertFalse(mic.over_speakers)
+        list(mic.push(loud * 3, speaker=True))
+        list(mic.push(loud))
+        self.assertTrue(mic.over_speakers)
+        completed = mic.push(quiet * 2)
+        self.assertGreater(len(next(completed)), 0)
+        self.assertTrue(mic.over_speakers)
+        self.assertEqual(list(completed), [])
+        self.assertFalse(mic.over_speakers)
+        list(mic.push(loud * 3, speaker=True))
+        list(mic.push(loud * 8))
+        self.assertFalse(mic.over_speakers)

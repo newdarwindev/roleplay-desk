@@ -66,10 +66,16 @@ class Segment:
         self.pause = pause
         self.buf = bytearray()
         self.frames = []
-        self.silence = self.voiced = 0
+        self.silence = self.voiced = self.overlap = 0
         self.floor = 0.0004
 
-    def push(self, data):
+    @property
+    def over_speakers(self):
+        # Require at least 120 ms of voiced overlap and a substantial fraction
+        # of the utterance. A reply starting as playback ends is still speech.
+        return self.overlap >= 3 and self.overlap * 3 >= self.voiced
+
+    def push(self, data, *, speaker=False):
         self.buf.extend(data)
         while len(self.buf) >= 2 * BLOCK:
             a = (
@@ -88,6 +94,8 @@ class Segment:
             if active:
                 self.silence = 0
                 self.voiced += 1
+                if speaker:
+                    self.overlap += 1
             else:
                 self.silence += 1
             if self.voiced and (self.silence >= self.pause or len(self.frames) >= 200):
@@ -97,7 +105,7 @@ class Segment:
         if self.voiced >= 4:
             yield np.concatenate(self.frames)
         self.frames = []
-        self.voiced = self.silence = 0
+        self.voiced = self.silence = self.overlap = 0
 
 
 def words(text):
@@ -114,32 +122,70 @@ def matches(a, b):
     ) or SequenceMatcher(None, x, y).ratio() >= 0.72
 
 
+def question_spill(text, playback):
+    """A loud question can reach the mic with its opening words clipped."""
+    heard, prompt = words(text), words(playback)
+    if (
+        len(heard) != len(prompt)
+        or len(prompt) < 4
+        or prompt[0] not in {"how", "what", "which", "where", "when", "why", "who"}
+        or heard[2:] != prompt[2:]
+        or len("".join(prompt[2:])) < 10
+        or any(
+            t in {"interviewer", "candidate", "no", "not", "never"} or not t.isalpha()
+            for t in heard[:2] + prompt[:2]
+        )
+    ):
+        return False
+    return SequenceMatcher(None, "".join(heard), "".join(prompt)).ratio() >= 0.78
+
+
 class Captions:
     """Compare overlapping transcripts using audio bytes as a clock, even on replay."""
 
     def __init__(self, emit):
         self.emit = emit
         self.position = 0
-        self.recent = []
+        self.playback = []
         self.pending = []
         self.roles = Roles()
 
+    @property
+    def recent(self):
+        # Keep the original matching window for ordinary mic replies.
+        return [(p, t) for p, t in self.playback if self.position - p <= RATE * 6]
+
+    def spill(self, text, overlap, *, at=None):
+        position = self.position if at is None else at
+        return overlap and any(
+            position - pos <= RATE * 12 and question_spill(text, other)
+            for pos, other in self.playback
+        )
+
     def advance(self, length):
         self.position += length
-        self.recent = [
-            (pos, txt) for pos, txt in self.recent if self.position - pos <= RATE * 6
-        ]
+        # Match against the mic segment's end, before removing old playback.
+        # A large frame can move the clock past both the hold and echo windows.
         while self.pending and self.position - self.pending[0][0] >= RATE:
-            _, text, ms = self.pending.pop(0)
-            if not any(matches(text, other) for _, other in self.recent):
+            at, text, ms, overlap = self.pending.pop(0)
+            if not self.spill(text, overlap, at=at) and not any(
+                at - pos <= RATE * 6 and matches(text, other)
+                for pos, other in self.playback
+            ):
                 self.emit(self.roles.classify(1, text), text, source=1, ms=ms)
+        # Interleaved 16-bit mono inputs advance by four bytes per sample pair.
+        # Keep three seconds of history for the earliest pending mic segment.
+        oldest = self.pending[0][0] if self.pending else self.position
+        self.playback = [
+            (pos, txt) for pos, txt in self.playback if oldest - pos <= RATE * 12
+        ]
 
-    def add(self, source, text, ms):
+    def add(self, source, text, ms, *, overlap=False):
         if source == 0:
-            self.recent.append((self.position, text))
+            self.playback.append((self.position, text))
             self.emit(self.roles.classify(source, text), text, source=source, ms=ms)
         else:
-            self.pending.append((self.position, text, ms))
+            self.pending.append((self.position, text, ms, overlap))
 
     def finish(self):
         self.advance(RATE)
@@ -228,15 +274,20 @@ class MicProgress:
         self.next_time = now + (0.50 if getattr(model, "desk_small", False) else 1.0)
         heartbeat("Transcribing mic")
         text = recognize(model, np.concatenate(mic.frames))
-        self.show(text, captions, round(1000 * (time.monotonic() - now)))
+        self.show(
+            text,
+            captions,
+            round(1000 * (time.monotonic() - now)),
+            overlap=mic.over_speakers,
+        )
 
-    def show(self, text, captions, ms):
+    def show(self, text, captions, ms, *, overlap=False):
         if not text or not self.question or captions.roles.mic != "YOU":
             return
         if re.match(r"^\s*interviewer\b", text, re.IGNORECASE):
             self.reset()
             return
-        if any(
+        if captions.spill(text, overlap) or any(
             matches(text, other)
             or (
                 len(words(text)) >= 2
@@ -336,18 +387,22 @@ def serve(session):
         start = time.monotonic()
         text = recognize(model, audio)
         ms = round(1000 * (time.monotonic() - start))
+        overlap = source == 1 and segments[1].over_speakers
         if source == 1:
             progress.next_frame = 14
             if not text:
                 progress.reset()
             elif not gate.hold and not segments[0].voiced:
-                progress.show(text, captions, ms)
+                progress.show(text, captions, ms, overlap=overlap)
         if text:
-            captions.add(source, text, ms)
+            captions.add(source, text, ms, overlap=overlap)
 
     for channel, data in read_frames(sys.stdin.buffer):
         captions.advance(len(data))
-        for audio in segments[channel].push(gate.filter(channel, data)):
+        speaker = channel == 1 and gate.hold > 0
+        for audio in segments[channel].push(
+            gate.filter(channel, data), speaker=speaker
+        ):
             decode(channel, audio)
         if segments[0].voiced:
             heartbeat("Interviewer speaking")

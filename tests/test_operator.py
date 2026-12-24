@@ -87,6 +87,21 @@ class OperatorTest(unittest.TestCase):
         desk.submit("demo", "New", "4")
         self.assertFalse(desk.context(local=True)["spoken"])
 
+    def test_speaker_overlap_does_not_highlight_an_echo(self):
+        from src import endpoint
+
+        progress = endpoint.MicProgress(self.root)
+        progress.reset("2")
+        captions = endpoint.Captions(lambda *_a, **_k: None)
+        captions.add(0, "What does accuracy measure?", 80)
+        captions.advance(endpoint.RATE * 8)
+        progress.show("Once done accuracy measure", captions, 35, overlap=True)
+        self.assertFalse(progress.file.exists())
+        progress.show(
+            "Correct predictions divided by all predictions", captions, 35, overlap=True
+        )
+        self.assertTrue(progress.file.is_file())
+
     def test_progress(self):
         self.assertIn("READY FOR QUESTION", desk.render())
         self.entry("INTERVIEWER", "Why?", 2)
