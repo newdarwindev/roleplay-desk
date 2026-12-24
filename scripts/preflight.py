@@ -59,6 +59,10 @@ def state():
     return mode, sid
 
 
+class MissingReply(ValueError):
+    """The completed check did not contain the requested spoken line."""
+
+
 class PollTimeout(ValueError):
     """The wait ended before its condition became true."""
 
@@ -96,6 +100,28 @@ def rows(folder):
     ]
 
 
+def mic_ready(sid):
+    log = HOME / sid / "relay.log"
+    if not log.is_file():
+        return False
+    lines = log.read_text().splitlines()
+    if "monitor sources" in lines:
+        return "source 1 ready" in lines
+
+    # Older Mac relays lack packet markers. Only consider the first mic
+    # callback for this exact capture. It may precede the recorder's REC line.
+    seen = False
+    for line in reversed((HOME / "status.log").read_text().splitlines()):
+        fields = line.split()
+        if fields and SID.fullmatch(fields[-1]):
+            return seen and fields[-1] == sid
+        if "Unsupported format for captions" in line or "relay disconnected" in line:
+            return False
+        if "channel 1 AudioStreamBasicDescription(" in line:
+            seen = True
+    return False
+
+
 def send_profile(sid, data):
     result = json.loads(command("profile", sid, content=json.dumps(data)))
     require(
@@ -113,10 +139,10 @@ def digest(path):
 def verify_capture(folder, *, longer=False, item=BANK[0]):
     events = rows(folder)
     require(
-        (longer or heard(events, item))
-        and events
+        events
+        and events[-1]["role"] == "STATUS"
         and events[-1]["text"] == "Session ended",
-        "Mic response or shutdown missing",
+        "Speech recognition did not shut down cleanly",
     )
     log = (folder / "relay.log").read_text().splitlines()
     require(
@@ -136,6 +162,8 @@ def verify_capture(folder, *, longer=False, item=BANK[0]):
         ),
         "Relay interrupted",
     )
+    if not longer and not heard(events, item):
+        raise MissingReply("Live reply not recognized in the completed transcript")
     video = folder / f"Roleplay-{folder.name}.mp4"
     for file, count in ((folder / "original.mp4", 2), (video, 1)):
         meta = json.loads(
@@ -300,6 +328,7 @@ class Check:
         self.mode = "short"
         self.item = choose(tag)
         self.meta = profile(dict(PROFILE, mode=self.mode, question_id=self.item["id"]))
+        self.issue = None
         self.answer_deadline = None
         self.played = threading.Event()
         self.targets = targets
@@ -376,6 +405,13 @@ class Check:
                     12,
                     "STT not ready",
                 )
+                try:
+                    self.poll(
+                        lambda _: mic_ready(self.sid), 6, "No live microphone frames"
+                    )
+                except PollTimeout:
+                    self.issue = "mic"
+                    raise
                 send_profile(self.sid, self.meta)
                 self.phase = "listening"
                 self.interview()
@@ -393,6 +429,8 @@ class Check:
             TypeError,
             subprocess.SubprocessError,
         ) as exc:
+            if isinstance(exc, MissingReply):
+                self.issue = "reply"
             self.phase = "failed"
             print("FAILED", exc, flush=True)
 
@@ -428,6 +466,8 @@ class Check:
 
     def public_status(self):
         result = {"phase": self.status()}
+        if result["phase"] == "failed" and self.issue:
+            result["issue"] = self.issue
         if result["phase"] == "answer" and self.answer_deadline is not None:
             result["seconds_left"] = max(
                 0, math.ceil(self.answer_deadline - time.monotonic())
@@ -603,14 +643,14 @@ def web_server(check):
                         return self.send_error(409)
                     check.phase = "starting"
                     threading.Thread(target=check.run).start()
-                wait_for(lambda: check.phase != "starting", 26, "Startup timeout")
+                wait_for(lambda: check.phase != "starting", 44, "Startup timeout")
             elif (
                 self.path == "/played"
                 and check.mode == "short"
                 and check.phase == "listening"
             ):
                 check.played.set()
-                wait_for(lambda: check.phase != "listening", 24, "Answer timeout")
+                wait_for(lambda: check.phase != "listening", 30, "Answer timeout")
             elif self.path == "/advance" and isinstance(check, Longer):
                 try:
                     size = int(self.headers.get("Content-Length", "0"))

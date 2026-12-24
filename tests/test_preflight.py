@@ -178,7 +178,9 @@ class ControllerTest(unittest.TestCase):
         self.status.write_text(f"starting Starting\ntake {SID}\nphase REC\nlog other\n")
         self.events = self.folder / "captions.jsonl"
         self.log = self.folder / "relay.log"
-        self.log.write_text("transport https\ndropped 0\nendpoint exit 0\n")
+        self.log.write_text(
+            "monitor sources\nsource 1 ready\ntransport https\ndropped 0\nendpoint exit 0\n"
+        )
         self.record = self.folder / "check.json"
         self.write_rows(QUESTION, REPLY)
 
@@ -219,6 +221,42 @@ class ControllerTest(unittest.TestCase):
                     },
                 }
             )
+
+    def test_source_marker_is_authoritative_when_relay_supports_it(self):
+        self.status.write_text(
+            f"take {SID}\nchannel 1 AudioStreamBasicDescription(x)\nphase REC\n"
+        )
+        self.log.write_text("monitor sources\nsource 0 ready\n")
+        self.assertFalse(gate.mic_ready(SID))
+        self.log.write_text("monitor sources\nsource 1 ready\n")
+        self.assertTrue(gate.mic_ready(SID))
+
+    def test_legacy_mic_callback_must_belong_to_this_take(self):
+        self.log.write_text("transport https\n")
+        old = "20261224-000000-000"
+        callback = "channel 1 AudioStreamBasicDescription(x)\n"
+        self.status.write_text(f"take {old}\n{callback}take {SID}\nphase REC\n")
+        self.assertFalse(gate.mic_ready(SID))
+        self.assertFalse(gate.mic_ready(old))
+        for tail in (callback + "phase REC\n", "phase REC\n" + callback):
+            self.status.write_text(f"take {SID}\n{tail}")
+            self.assertTrue(gate.mic_ready(SID))
+            self.status.write_text(f"take {SID}\n{tail}relay disconnected\n")
+            self.assertFalse(gate.mic_ready(SID))
+
+    def test_no_live_microphone_stops_before_playing_question(self):
+        self.log.write_text("monitor sources\nsource 0 ready\n")
+        with (
+            patch.object(gate.time, "monotonic", side_effect=[0, 0, 0, 0, 7]),
+            patch.object(gate.time, "sleep"),
+        ):
+            self.check.run()
+        self.assertEqual(
+            self.check.public_status(), {"phase": "failed", "issue": "mic"}
+        )
+        self.command.assert_called_once_with("stop")
+        self.assertFalse(self.record.exists())
+        self.assertEqual(self.latest.read_text(), "")
 
     def test_capture_stops_and_waits_for_evidence(self):
         tracks = [{"codec_type": "video", "width": 1440, "height": 934}]
@@ -313,7 +351,9 @@ class ControllerTest(unittest.TestCase):
 
     def test_incomplete_reply_still_fails_after_stop(self):
         self.run_to_reply_deadline(lambda: None)
-        self.assertEqual(self.check.status(), "failed")
+        self.assertEqual(
+            self.check.public_status(), {"phase": "failed", "issue": "reply"}
+        )
         self.assertFalse(self.record.exists())
         self.assertEqual(self.latest.read_text(), "")
 

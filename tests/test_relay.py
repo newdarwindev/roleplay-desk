@@ -1,16 +1,22 @@
+import contextlib
 import io
 import random
 import struct
+import tempfile
 import threading
 import time
 import unittest
 import zlib
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from scripts.client import MAX_PCM_AUDIO, MAX_WIRE_AUDIO
 from scripts.relay import (
     BUFFER_PCM_BYTES,
     FrameBuffer,
     batches,
+    main,
     packets,
     pcm_payload_bytes,
 )
@@ -58,6 +64,64 @@ class Relay(unittest.TestCase):
 
     def test_missing_pcm(self):
         self.assertFalse(list(packets(io.BytesIO(struct.pack("<4I", 0, 48000, 4, 8)))))
+
+    def test_source_readiness_reports_only_first_queued_nonempty_frame(self):
+        source = b"".join(
+            [
+                struct.pack("<4I", 1, 16000, 2, 0),
+                struct.pack("<4I", 0, 16000, 2, 4) + bytes([1, 0]) * 2,
+                struct.pack("<4I", 0, 16000, 2, 4) + bytes([2, 0]) * 2,
+                struct.pack("<4I", 1, 16000, 2, 4) + bytes([3, 0]) * 2,
+            ]
+        )
+
+        def consume(frames, _directory):
+            while True:
+                queued = frames.get(timeout=0.1)
+                if queued is None:
+                    return
+                frames.acknowledge(len(queued) - 5)
+
+        output = io.StringIO()
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch("scripts.relay.os.umask"),
+            patch("scripts.relay.transmit", consume),
+            patch(
+                "scripts.relay.sys.stdin",
+                SimpleNamespace(buffer=io.BytesIO(source)),
+            ),
+            contextlib.redirect_stderr(output),
+        ):
+            main(Path(directory))
+
+        self.assertEqual(
+            output.getvalue().splitlines(),
+            ["monitor sources", "source 0 ready", "source 1 ready", "dropped 0"],
+        )
+
+    def test_rejected_packet_does_not_report_source_ready(self):
+        source = struct.pack("<4I", 2, 16000, 2, 2) + bytes([0, 0])
+
+        def consume(frames, _directory):
+            while frames.get(timeout=0.1) is not None:
+                pass
+
+        output = io.StringIO()
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch("scripts.relay.os.umask"),
+            patch("scripts.relay.transmit", consume),
+            patch(
+                "scripts.relay.sys.stdin",
+                SimpleNamespace(buffer=io.BytesIO(source)),
+            ),
+            contextlib.redirect_stderr(output),
+            self.assertRaises(ValueError),
+        ):
+            main(Path(directory))
+
+        self.assertEqual(output.getvalue().splitlines(), ["monitor sources"])
 
     def test_reject_bad_input(self):
         for data in [

@@ -71,13 +71,15 @@ with sync_playwright() as pw:
     starts = []
     shown = []
     played = []
+    start_status = {"phase": "listening"}
+    failure = None
 
     def handle(route):
+        global phase
         name = route.request.url.split("/")[-1]
         if name == "profile.json":
             route.fulfill(json=json.loads((root / "questions.json").read_text())[0])
         elif name == "played":
-            global phase
             phase = "answer"
             route.fulfill(json={"phase": phase})
         elif name == "excerpt":
@@ -106,12 +108,19 @@ with sync_playwright() as pw:
                 )
         elif name == "start":
             starts.append(route.request.method)
-            route.fulfill(json={"phase": "listening"})
+            route.fulfill(json=start_status)
         elif name == "shown":
             shown.append(route.request.method)
             route.fulfill(json={"phase": phase, "mode": mode})
         elif name == "status":
-            route.fulfill(json={"phase": phase, "mode": mode, "seconds_left": 17})
+            route.fulfill(
+                json={
+                    "phase": phase,
+                    "mode": mode,
+                    "seconds_left": 17,
+                    "issue": failure,
+                }
+            )
         elif name.endswith(".mp3"):
             played.append(name)
             route.fulfill(
@@ -212,6 +221,24 @@ with sync_playwright() as pw:
         expect(page.locator("#line")).to_have_text("Practice delivered")
     assert played == ["001.mp3", "vacancy.mp3", "resume.mp3"]
     assert starts == ["POST", "POST"]
+
+    start_status = {"phase": "failed", "issue": "mic"}
+    for mode in ("short", "longer"):
+        phase = "idle"
+        page.reload()
+        page.click("#begin")
+        expect(page.locator("#line")).to_have_text("No live microphone signal")
+        expect(page.locator("#state")).to_have_text("NOT PASSED")
+        expect(page.locator("#hint")).to_contain_text("reopen")
+        expect(page.locator("#begin")).to_be_hidden()
+        expect(page.locator("#highlight")).to_be_hidden()
+    assert played == ["001.mp3", "vacancy.mp3", "resume.mp3"]
+    assert starts == ["POST"] * 4
+    mode, phase, failure = "short", "failed", "reply"
+    page.reload()
+    expect(page.locator("#line")).to_contain_text("confirm the spoken line")
+    expect(page.locator("#hint")).to_contain_text("final transcript")
+    assert starts == ["POST"] * 4
     print(
         "One-turn mic check and two-turn résumé practice passed, including delivery and result recovery"
     )

@@ -64,7 +64,7 @@ class FrameBuffer:
         if length != len(frame) - FRAME_HEADER_BYTES or length % PCM_WIDTH:
             raise ValueError("Invalid framed PCM length")
         if not length:
-            return
+            return False
         with self._condition:
             if self._closed:
                 raise RuntimeError("Frame buffer is closed")
@@ -73,6 +73,7 @@ class FrameBuffer:
             self._frames.append(frame)
             self._bytes += length
             self._condition.notify()
+            return True
 
     def get(self, timeout=None):
         deadline = None if timeout is None else time.monotonic() + max(0, timeout)
@@ -306,8 +307,10 @@ def main(directory):
     os.umask(0o077)
     frames = FrameBuffer()
     frames.dropped = 0
+    print("monitor sources", file=sys.stderr, flush=True)
     thread = threading.Thread(target=transmit, args=(frames, directory), daemon=True)
     thread.start()
+    ready_sources = set()
     overflow = False
     dropped = 0
     try:
@@ -317,7 +320,12 @@ def main(directory):
                 frames.dropped = dropped
                 continue
             try:
-                frames.put(packet)
+                queued = frames.put(packet)
+                if queued:
+                    source = packet[0]
+                    if source not in ready_sources:
+                        print(f"source {source} ready", file=sys.stderr, flush=True)
+                        ready_sources.add(source)
             except BufferError:
                 overflow = True
                 dropped += 1

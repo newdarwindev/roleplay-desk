@@ -24,7 +24,7 @@ async function api(action) {
   if (!res.ok) throw Error("Check unavailable");
   return res.json();
 }
-function fail() {
+function fail(issue) {
   button.hidden = true;
   ui("cancel").hidden = true;
   bars.classList.remove("playing");
@@ -33,6 +33,20 @@ function fail() {
   ui("highlight").hidden = true;
   ui("given").hidden = true;
   ui("speaker").textContent = "CHECK INCOMPLETE";
+  if (issue === "mic") {
+    return show(
+      "NOT PASSED",
+      "No live microphone signal",
+      "Check the Mac's input and microphone permission. Once Desk is idle, reopen it and start a new check.",
+    );
+  }
+  if (issue === "reply") {
+    return show(
+      "NOT PASSED",
+      "Couldn’t confirm the spoken line",
+      "The final transcript didn’t match the line. Check the microphone and try again.",
+    );
+  }
   show(
     "NOT PASSED",
     "Check with the operator",
@@ -44,7 +58,7 @@ async function follow(status) {
   ui("cancel").hidden = true;
   ui("highlight").hidden = true;
   while (true) {
-    if (status.phase === "failed") return fail();
+    if (status.phase === "failed") return fail(status.issue);
     if (status.phase === "answer" && Number.isInteger(status.seconds_left)) {
       const label = "RECORDING · " + status.seconds_left + " s";
       if (ui("state").textContent !== label) ui("state").textContent = label;
@@ -142,9 +156,14 @@ async function longer() {
         ui("highlight").hidden = true;
         given.hidden = false;
         ui("speaker").textContent = "PREPARING";
-        show("STARTING", "Connecting to Strix…", "Wait for the question.");
-        if ((await api("start")).phase !== "listening")
-          throw Error("No capture");
+        show(
+          "STARTING",
+          "Connecting to Strix…",
+          "Checking the microphone. Wait for the question.",
+        );
+        const start = await api("start");
+        if (start.phase === "failed") return fail(start.issue);
+        if (start.phase !== "listening") throw Error("No capture");
       } else {
         const entered = solution.value.trim();
         if (!entered) {
@@ -238,6 +257,7 @@ async function init() {
     return;
   }
   const status = await api("status");
+  if (status.phase === "failed") return fail(status.issue);
   if (status.mode === "longer") {
     document.title = "Two-question practice · Roleplay Desk";
     ui("mode").textContent = "PRACTICE / 02";
@@ -252,12 +272,19 @@ async function init() {
   button.disabled = false;
   button.onclick = async () => {
     button.disabled = true;
-    const audio = new Audio("audio/short/" + profile.id + ".mp3");
+    let audio;
+    button.hidden = true;
     try {
       ui("speaker").textContent = "PREPARING";
-      show("STARTING", "Connecting to Strix…", "Wait for the question.");
+      show(
+        "STARTING",
+        "Connecting to Strix…",
+        "Checking the microphone. Wait for the question.",
+      );
       const start = await api("start");
+      if (start.phase === "failed") return fail(start.issue);
       if (start.phase !== "listening") throw Error("No audio");
+      audio = new Audio("audio/short/" + profile.id + ".mp3");
       ui("speaker").textContent = "INTERVIEWER";
       show(
         "RECORDING",
@@ -284,7 +311,7 @@ async function init() {
       );
       await follow(await api("status"));
     } catch {
-      audio.pause();
+      if (audio) audio.pause();
       await api("cancel").catch(() => {});
       fail();
     }
