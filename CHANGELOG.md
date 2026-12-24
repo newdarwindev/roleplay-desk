@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.2](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.2) · 25 December 2026
+
+Incremental maintenance release. [Version 1.1.1 release notes](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.1).
+
+- The private Strix HTTPS stream can negotiate lossless per-batch DEFLATE for framed audio. Earlier clients and servers continue using uncompressed audio. The Mac can queue up to 120 seconds of two-channel audio and send larger batches to catch up. The network indicator shows the waiting audio first as the queue grows. Hover for compression savings, retries and drops. This cannot guarantee zero loss or low latency on a poor network.
+- A conservative filter suppresses loud speaker echoes when microphone audio overlaps interviewer playback. Garbled opening words may still be recognized.
+- An ad hoc update can cause macOS to ask for microphone, screen, system audio or local network permissions again. Check and grant the required permissions after updating.
+
 ## [1.1.1](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.1) · 24 December 2026
 
 Incremental maintenance release.

@@ -38,6 +38,8 @@ Preparation validates the repository, release job, branch, revision, tests and c
 
 Without `SIGNING_IDENTITY` the result is ad hoc signed. Declare that clearly. A Developer ID release requires an appropriate Apple signing identity and notarization before packaging. Do not label a build as notarized based on a local signature check.
 
+An ad hoc update can cause macOS to request the app's microphone, screen, system audio or local network permissions again. After installing an update, check the permissions in Desk and complete any fresh macOS prompts before accepting a recording.
+
 On the test Mac, check permission status from the menu. Run the following with the verified reference WAV available locally.
 
 ~~~sh
@@ -59,6 +61,8 @@ git fetch origin refs/heads/guide-media:refs/remotes/origin/guide-media
 ~~~
 
 For a longer transport check, reserve the idle desk and run `/usr/bin/python3 -B tests/endurance.py` on the test Mac. It paces two different prerecorded prompts through the installed relay at 48 kHz and 44.1 kHz for 15 minutes. Verify 30 channel-labelled captions, 15 example submissions, zero dropped frames and a clean worker exit. Use `--minutes 1` for a quick diagnostic. This replay uses temporary state. It never opens the camera, microphone or screen, never submits a delivery and cannot provide a live pass.
+
+For 1.1.2 candidate acceptance, exercise negotiated lossless per-batch DEFLATE between new peers and raw PCM fallback with an older peer. Compare decoded framed audio byte for byte. Exercise a constrained link and confirm catch-up uses larger bounded batches and added queue headroom. These measures do not guarantee delivery or latency on a poor network. Check overlapping microphone and interviewer playback with loud speaker echo and garbled opening words to assess the conservative filter.
 
 With the user's approval, use **Desk → Trust Strix for Safari…** or `scripts/desk trust-browser` in the signed-in Mac session. The prompt is specific to the current HTTPS leaf and hostname. Verify with `/usr/bin/python3 -B scripts/browser_trust.py --check`. A certificate change requires new approval. Check the Safari address after a paired open and verify that an unpaired visitor sees only the waiting screen.
 

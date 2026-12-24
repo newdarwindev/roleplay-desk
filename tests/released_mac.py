@@ -21,7 +21,7 @@ sys.dont_write_bytecode = True
 
 DEFAULT_RESOURCES = Path.home() / "Applications/Roleplay Desk.app/Contents/Resources"
 EXPECTED_ID = "dev.newdarwin.RoleplayDesk"
-EXPECTED_VERSION = "1.1.1"
+EXPECTED_VERSION = "1.1.2"
 PROMPT_ID = "017"
 
 
@@ -242,6 +242,8 @@ def live_check(resources, Client, Unavailable, match_question, response_for):
     try:
         client.start(session)
         started = True
+        if not client.audio_deflate:
+            fail("Strix did not negotiate compressed audio")
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             events = client.audio(b"")
@@ -250,6 +252,8 @@ def live_check(resources, Client, Unavailable, match_question, response_for):
             time.sleep(0.1)
         else:
             fail("recognizer startup")
+        # Larger than the uncompressed wire limit. Exercise the release pair.
+        client.audio((struct.pack("<BI", 0, 32000) + bytes(32000)) * 5)
         events = transcribe(client, item, resources / "mock/audio/short/017.mp3")
         prompt = match_question(events, item)
         if not prompt or prompt.get("role") != "INTERVIEWER":

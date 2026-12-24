@@ -33,7 +33,7 @@
         <div class="wrap hero">
           <div>
             <div class="eyebrow">
-              <span class="status"></span>Mac + Strix &nbsp; / &nbsp; v1.1.1
+              <span class="status"></span>Mac + Strix &nbsp; / &nbsp; v1.1.2
             </div>
             <h1>Your first<br /><em>mic check.</em></h1>
             <p>
@@ -43,8 +43,8 @@
             <div class="actions">
               <a class="primary" href="#start">Set up the Mac ↓</a
               ><a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.1/Roleplay-Desk-1.1.1-macos-arm64.zip"
-                >Download 1.1.1 ↗</a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.2/Roleplay-Desk-1.1.2-macos-arm64.zip"
+                >Download 1.1.2 ↗</a
               >
             </div>
           </div>
@@ -85,14 +85,15 @@
               <li>
                 <strong>Install the app.</strong> Download
                 <a
-                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.1/Roleplay-Desk-1.1.1-macos-arm64.zip"
-                  >Roleplay Desk 1.1.1 for Apple Silicon</a
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.2/Roleplay-Desk-1.1.2-macos-arm64.zip"
+                  >Roleplay Desk 1.1.2 for Apple Silicon</a
                 >. Compare the ZIP with
                 <a
-                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.1/SHA256SUMS"
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.2/SHA256SUMS"
                   >SHA256SUMS</a
                 >, extract it, move the app to Applications and open it. This
-                build is ad hoc signed. If macOS blocks it, verify the source
+                build is ad hoc signed. An update may require you to grant Mac
+                permissions again. If macOS blocks it, verify the source
                 and follow
                 <a href="https://support.apple.com/en-us/102445"
                   >Apple’s guidance for opening a trusted app</a
@@ -372,6 +373,14 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               upload operators. A zero means that client has no recent
               connection. The session timer and speech state remain in fixed
               positions.
+            </p>
+            <p>
+              The connection indicator shows the last round trip and transfer
+              rate. When at least 32,000 bytes of audio are waiting on the Mac,
+              the queue size moves to the front. Hover for the audio sent,
+              compression savings, queue sizes on both machines, retries and
+              dropped frames. If frames drop, check the local recording before
+              relying on the transcript.
             </p>
             <p>
               Each answer weaves the subject and any assumptions into the
@@ -854,24 +863,30 @@ scripts/desk context</code></pre>
           </section>
           <section id="changes">
             <div class="eyebrow">Release notes</div>
-            <h2>Version 1.1.1</h2>
+            <h2>Version 1.1.2</h2>
             <p>
-              This incremental maintenance release opens the Strix browser view
-              through a limited per-view pairing, separate from the audio and
-              controller key. Practice pages stay on the Mac loopback address.
-              It retains conventional technical names and spells out
-              abbreviations in spoken answers. Version 1.1.0 added keyboard
-              controls, one-step text editing and the two-question Python
-              exercise.
-              <a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.0"
-                >Version 1.1.0</a
-              >
-              introduced the three guided modes and 100 prerecorded questions.
+              The Mac can buffer up to two minutes of two-channel audio while
+              the connection catches up. Compatible clients use lossless
+              compression over HTTPS. Older versions send uncompressed audio.
+              A connection outage can still interrupt live captions. The new
+              echo filter checks whether the interviewer was playing through
+              the speakers when the mic picked up a similar phrase.
+            </p>
+            <p>
+              Version 1.1.1 added the Safari Strix view with a limited pairing
+              separate from the audio and controller key. Practice pages stay
+              on the Mac loopback address. Spoken answers retain conventional
+              technical names and spell out abbreviations. An ad hoc update may
+              require granting Mac permissions again. Read the
+              <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.1"
+                >Version 1.1.1 notes</a
+              >. Version 1.1.0 added keyboard controls, one-step text editing
+              and the two-question Python exercise. Version 1.0.0 introduced
+              the three guided modes and 100 prerecorded questions.
             </p>
             <div class="actions">
               <a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.1"
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.2"
                 >Release &amp; assets ↗</a
               ><a
                 href="https://github.com/newdarwindev/roleplay-desk/blob/main/CHANGELOG.md"
@@ -897,7 +912,7 @@ scripts/desk context</code></pre>
       </div>
     </main>
     <footer class="wrap">
-      <p>Roleplay Desk · 1.1.1</p>
+      <p>Roleplay Desk · 1.1.2</p>
       <a href="#top">Back to top ↑</a>
     </footer>
     <dialog id="lightbox" aria-labelledby="caption">
