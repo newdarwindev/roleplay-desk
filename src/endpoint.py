@@ -36,8 +36,29 @@ def read_frames(stream):
         yield channel, data
 
 
-class Segment:
+class SpeakerGate:
+    """Keep low-level speaker spill out of mic captions only, never the recording."""
+
     def __init__(self):
+        self.hold = 0
+
+    def filter(self, channel, data):
+        if not data:
+            return data
+        samples = np.frombuffer(data, dtype="<i2").astype(np.float32)
+        rms = float(np.sqrt(np.mean(samples * samples))) / 32768
+        if channel == 0 and rms > 0.001:
+            self.hold = RATE // 4
+        elif channel == 1 and self.hold > 0:
+            self.hold = max(0, self.hold - len(samples))
+            if rms < 0.014:
+                return bytes(len(data))
+        return data
+
+
+class Segment:
+    def __init__(self, pause=10):
+        self.pause = pause
         self.buf = bytearray()
         self.frames = []
         self.silence = self.voiced = 0
@@ -64,7 +85,7 @@ class Segment:
                 self.voiced += 1
             else:
                 self.silence += 1
-            if self.voiced and (self.silence >= 10 or len(self.frames) >= 200):
+            if self.voiced and (self.silence >= self.pause or len(self.frames) >= 200):
                 yield from self.finish()
 
     def finish(self):
@@ -199,7 +220,8 @@ def serve(session):
         model = load(device)
     emit("STATUS", "Listening · " + device.upper())
     captions = Captions(emit)
-    segments = [Segment(), Segment()]
+    segments = [Segment(pause=17), Segment()]
+    gate = SpeakerGate()
 
     def decode(source, audio):
         start = time.monotonic()
@@ -209,7 +231,7 @@ def serve(session):
 
     for channel, data in read_frames(sys.stdin.buffer):
         captions.advance(len(data))
-        for audio in segments[channel].push(data):
+        for audio in segments[channel].push(gate.filter(channel, data)):
             decode(channel, audio)
     for channel, segment in enumerate(segments):
         for audio in segment.finish():

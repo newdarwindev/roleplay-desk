@@ -100,3 +100,10 @@ or an immediate spoken repetition can still lead to imperfect labels.
 Run tests/browser.py with Playwright 1.66.1 and /usr/bin/chromium on Strix.
 It plays all six files, tests manual and automatic turns, exercises replay and
 reset, checks a narrow viewport, and simulates a missing clip.
+
+The speaker filter attenuates quiet mic input for captions while the computer is
+playing audio and for 250 ms afterwards. Speak after the prompt for best results.
+Run `python tests/mock_speech.py` in the Strix venv for the six-clip voice check
+with simulated speaker leakage. Run `python3 tests/replay_capture.py PATH` on
+the Mac with the two-track original of a hands-free demo to check real leakage
+through the temporary recognizer. This sends both audio tracks to Strix.

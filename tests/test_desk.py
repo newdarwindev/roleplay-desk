@@ -82,3 +82,19 @@ class TestEcho(unittest.TestCase):
         for line in SAMPLE_REPLIES:
             self.assertEqual(r.classify(0, line), "SAMPLE")
             self.assertEqual(r.classify(1, line), "YOU")
+
+
+class SpeakerTest(unittest.TestCase):
+    def test_weak_echo_loud_interruption_and_recovery(self):
+        from src.endpoint import SpeakerGate
+
+        gate = SpeakerGate()
+        loud = struct.pack("<h", 1200) * 320
+        quiet = struct.pack("<h", 100) * 320
+        self.assertEqual(gate.filter(1, quiet), quiet)
+        self.assertEqual(gate.filter(0, loud), loud)
+        self.assertEqual(gate.filter(1, quiet), bytes(640))
+        self.assertEqual(gate.filter(1, loud), loud)
+        for _ in range(14):
+            gate.filter(1, quiet)
+        self.assertEqual(gate.filter(1, quiet), quiet)
