@@ -6,10 +6,16 @@ import re
 import struct
 import sys
 import time
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import numpy as np
 
+SAMPLE_REPLIES = [
+    "I'd compare traces from both versions to find which step got slower.",
+    "I'd check database compatibility, then roll back a small share of traffic first.",
+    "I'd add a load test and block releases that exceed our latency budget.",
+]
 RATE = 16000
 BLOCK = 640
 
@@ -68,12 +74,61 @@ class Segment:
         self.voiced = self.silence = 0
 
 
+def words(text):
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+
+def matches(a, b):
+    x, y = words(a), words(b)
+    if min(len(x), len(y)) < 3:
+        return x == y
+    common = SequenceMatcher(None, x, y).find_longest_match().size
+    return (
+        common >= min(len(x), len(y)) and 2 * common >= max(len(x), len(y))
+    ) or SequenceMatcher(None, x, y).ratio() >= 0.72
+
+
+class Captions:
+    """Compare overlapping transcripts using audio bytes as a clock, even on replay."""
+
+    def __init__(self, emit):
+        self.emit = emit
+        self.position = 0
+        self.recent = []
+        self.pending = []
+        self.roles = Roles()
+
+    def advance(self, length):
+        self.position += length
+        self.recent = [
+            (pos, txt) for pos, txt in self.recent if self.position - pos <= RATE * 6
+        ]
+        while self.pending and self.position - self.pending[0][0] >= RATE:
+            _, text, ms = self.pending.pop(0)
+            if not any(matches(text, other) for _, other in self.recent):
+                self.emit(self.roles.classify(1, text), text, source=1, ms=ms)
+
+    def add(self, source, text, ms):
+        if source == 0:
+            self.recent.append((self.position, text))
+            self.emit(self.roles.classify(source, text), text, source=source, ms=ms)
+        else:
+            self.pending.append((self.position, text, ms))
+
+    def finish(self):
+        self.advance(RATE)
+
+
 class Roles:
     def __init__(self):
         self.mic = "YOU"
 
     def classify(self, source, text):
         if source == 0:
+            # The six offline clips share one system channel. Only the known
+            # sample replies are marked separately from ordinary browser speech.
+            if any(matches(text, reply) for reply in SAMPLE_REPLIES):
+                return "SAMPLE"
             return "INTERVIEWER"
         marker = re.match(r"^\s*(interviewer|candidate)\b", text, re.IGNORECASE)
         if marker:
@@ -143,26 +198,23 @@ def serve(session):
     else:
         model = load(device)
     emit("STATUS", "Listening · " + device.upper())
-    roles = Roles()
+    captions = Captions(emit)
     segments = [Segment(), Segment()]
 
     def decode(source, audio):
         start = time.monotonic()
         text = recognize(model, audio)
         if text:
-            emit(
-                roles.classify(source, text),
-                text,
-                source=source,
-                ms=round(1000 * (time.monotonic() - start)),
-            )
+            captions.add(source, text, round(1000 * (time.monotonic() - start)))
 
     for channel, data in read_frames(sys.stdin.buffer):
+        captions.advance(len(data))
         for audio in segments[channel].push(data):
             decode(channel, audio)
     for channel, segment in enumerate(segments):
         for audio in segment.finish():
             decode(channel, audio)
+    captions.finish()
     emit("STATUS", "Session ended")
 
 

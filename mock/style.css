@@ -1,0 +1,152 @@
+:root {
+  color-scheme: dark;
+  font:
+    16px system-ui,
+    sans-serif;
+  --green: #b3f6ce;
+  --soft: #a2b6be;
+}
+body {
+  background: #0a171e;
+  color: #f5f9f9;
+  margin: 0;
+}
+main {
+  width: min(880px, 90%);
+  margin: auto;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+header,
+footer,
+footer div,
+#bars {
+  display: flex;
+  align-items: center;
+}
+header,
+footer {
+  justify-content: space-between;
+  padding: 28px 0;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+header {
+  border-bottom: 1px solid #293942;
+}
+header span {
+  color: var(--green);
+  letter-spacing: 2px;
+  margin-right: 6px;
+}
+small,
+#speaker {
+  font:
+    600 13px ui-monospace,
+    monospace;
+  letter-spacing: 0.14em;
+  color: var(--soft);
+}
+section {
+  text-align: center;
+  margin: auto;
+  padding: 34px 0;
+}
+#speaker {
+  color: var(--green);
+  margin: 34px 0 14px;
+}
+h1 {
+  font-size: clamp(30px, 4.4vw, 54px);
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  margin: 0;
+  text-wrap: balance;
+}
+#hint,
+label {
+  color: var(--soft);
+}
+#hint {
+  line-height: 1.6;
+  margin: 22px auto 0;
+}
+#bars {
+  justify-content: center;
+  gap: 5px;
+  height: 90px;
+}
+i {
+  display: block;
+  width: 5px;
+  border-radius: 8px;
+  height: var(--h);
+  background: var(--green);
+}
+[data-role="answer"] i {
+  background: #fcc494;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .playing i {
+    animation: talk 0.62s infinite alternate ease-in-out;
+    animation-delay: var(--d);
+  }
+}
+@keyframes talk {
+  from {
+    transform: scaleY(0.24);
+  }
+  to {
+    transform: scaleY(1.15);
+  }
+}
+footer {
+  border-top: 1px solid #293942;
+}
+footer div {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+[hidden] {
+  display: none;
+}
+button {
+  font: 600 16px system-ui;
+  padding: 14px 20px;
+  border-radius: 40px;
+  color: inherit;
+  border: 1px solid #48616b;
+  background: transparent;
+  cursor: pointer;
+}
+.primary {
+  background: var(--green);
+  color: #08271d;
+  border-color: transparent;
+}
+button:hover {
+  border-color: white;
+  filter: brightness(1.1);
+}
+button:focus-visible {
+  outline: 3px solid #ffc994;
+  outline-offset: 4px;
+}
+label {
+  cursor: pointer;
+  font-size: 14px;
+}
+input {
+  accent-color: var(--green);
+}
+@media (max-width: 620px) {
+  footer,
+  footer div {
+    justify-content: center;
+  }
+  button {
+    font-size: 14px;
+    padding: 12px 14px;
+  }
+}

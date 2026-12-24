@@ -78,3 +78,25 @@ speaker labels, terminal output and recognition on CPU. The Mac still needs a
 live display and mic check with audible playback. Verify input levels on both
 tracks, a readable screenshot, a manual answer on Term, the compressed file,
 endpoint shutdown and private delivery before a user trial.
+
+## Offline browser mock
+
+Open [mock/index.html](mock/index.html) directly from a local checkout. The page
+plays six bundled MP3 clips with two synthetic voices made using OpenAI Sound.
+It has no live AI, microphone access, external imports or uploads.
+
+- **Start practice** asks three engineering questions. Answer on the Mac mic.
+  Select **Next question** at your own pace. **Replay** repeats the current clip.
+- **Play both roles** runs the scripted exchange for a hands-free sound check.
+  The recognizer marks recognizable sample replies as SAMPLE based on their words.
+  Both voices come from system sound. This mode cannot verify real speaker identity.
+- **Show transcript** reveals the current script. **End** stops playback and resets.
+  Recording in the menu-bar app is independent. Stop that separately.
+
+The recognizer filters similar mic transcripts close to system speech to reduce
+speaker echo. The original video retains both tracks. Real simultaneous speech
+or an immediate spoken repetition can still lead to imperfect labels.
+
+Run tests/browser.py with Playwright 1.66.1 and /usr/bin/chromium on Strix.
+It plays all six files, tests manual and automatic turns, exercises replay and
+reset, checks a narrow viewport, and simulates a missing clip.

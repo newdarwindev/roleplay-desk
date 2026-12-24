@@ -19,3 +19,5 @@ jobs:
           ruff check src scripts tests
           python -m unittest discover -s tests -v
           python tests/speech.py "$HOME/roleplay-desk/reference.wav"
+      - name: Play the offline mock in Chromium
+        run: ~/.roleplay-venv/bin/python tests/browser.py

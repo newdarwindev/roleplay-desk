@@ -1,0 +1,51 @@
+"""Run the actual static mock and bundled audio in Chromium."""
+
+import sys
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path="/usr/bin/chromium", headless=True)
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.add_init_script("""window.played=[]; const original = Audio;
+    window.Audio=function(src){const a=new original(src);a.playbackRate=4;a.onended=null;
+    a.addEventListener("ended",()=>played.push(src));return a};""")
+    page.goto((Path(__file__).resolve().parents[1] / "mock/index.html").as_uri())
+    if len(sys.argv) > 1:
+        page.screenshot(path=sys.argv[1])
+    page.click("#start")
+    expect(page.locator("#line")).to_have_text("Listen to the question")
+    page.check("#subtitles")
+    expect(page.locator("#line")).to_contain_text("doubled")
+    page.click("#replay")
+    for i in range(3):
+        expect(page.locator("#next")).to_be_visible(timeout=6000)
+        page.click("#next")
+    expect(page.locator("#line")).to_have_text("Interview complete")
+    page.set_viewport_size({"width": 360, "height": 720})
+    page.click("#demo")
+    page.click("#reset")
+    expect(page.locator("#line")).to_have_text("Mock interview")
+    page.evaluate("played.length=0")
+    page.click("#demo")
+    expect(page.locator("#speaker")).to_have_text("SAMPLE CANDIDATE", timeout=6000)
+    expect(page.locator("#line")).to_contain_text("traces")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    expect(page.locator("#line")).to_have_text("Interview complete", timeout=20000)
+    assert page.evaluate("played") == [
+        f"audio/{role}{n}.mp3" for n in range(1, 4) for role in "qa"
+    ]
+    page.evaluate(
+        """window.Audio = function(){const a=document.createElement('audio');a.src='missing.mp3';return a;}"""
+    )
+    page.click("#start")
+    expect(page.locator("#line")).to_have_text("Audio unavailable")
+    page.click("#reset")
+    assert not errors, errors
+    browser.close()
+    print(
+        "Practice, replay, reset, subtitles, six audio tracks, mobile layout and failure handling passed"
+    )

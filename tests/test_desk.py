@@ -60,3 +60,25 @@ class TestDesk(unittest.TestCase):
                 self.assertNotIn("\033", desk.clean("x\033[0m"))
             finally:
                 os.chdir(old)
+
+
+class TestEcho(unittest.TestCase):
+    def test_echo_and_response(self):
+        from src.endpoint import RATE, Captions
+
+        log = []
+        c = Captions(lambda role, text, **kwargs: log.append(role))
+        c.add(1, "What would you check first", 30)
+        c.add(0, "What would you check first?", 30)
+        c.advance(RATE)
+        c.add(1, "I would check slow traces.", 30)
+        c.finish()
+        self.assertEqual(log, ["INTERVIEWER", "YOU"])
+
+    def test_samples(self):
+        from src.endpoint import SAMPLE_REPLIES
+
+        r = Roles()
+        for line in SAMPLE_REPLIES:
+            self.assertEqual(r.classify(0, line), "SAMPLE")
+            self.assertEqual(r.classify(1, line), "YOU")
