@@ -56,8 +56,13 @@ def verified_leaf():
     try:
         context = ssl.create_default_context(cafile=str(ca_file()))
         context.minimum_version = ssl.TLSVersion.TLSv1_2
+        # Match the HTTPS client. Strix publishes an IPv4 Bonjour record;
+        # an all-family lookup waits for a nonexistent IPv6 answer on macOS.
+        address = socket.getaddrinfo(HOST, PORT, socket.AF_INET, socket.SOCK_STREAM)[0][
+            4
+        ]
         with (
-            socket.create_connection((HOST, PORT), timeout=TIMEOUT) as raw,
+            socket.create_connection(address, timeout=TIMEOUT) as raw,
             context.wrap_socket(raw, server_hostname=HOST) as connection,
         ):
             validate_peer(connection.getpeercert())

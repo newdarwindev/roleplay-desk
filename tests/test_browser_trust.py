@@ -49,6 +49,13 @@ class BrowserTrustTests(unittest.TestCase):
                 browser_trust.ssl, "create_default_context", return_value=context
             ) as tls,
             patch.object(
+                browser_trust.socket,
+                "getaddrinfo",
+                return_value=[
+                    (None, None, None, None, ("192.0.2.1", browser_trust.PORT))
+                ],
+            ) as resolve,
+            patch.object(
                 browser_trust.socket, "create_connection", return_value=raw
             ) as connect,
         ):
@@ -57,8 +64,14 @@ class BrowserTrustTests(unittest.TestCase):
         self.assertGreaterEqual(
             context.minimum_version, browser_trust.ssl.TLSVersion.TLSv1_2
         )
+        resolve.assert_called_once_with(
+            browser_trust.HOST,
+            browser_trust.PORT,
+            browser_trust.socket.AF_INET,
+            browser_trust.socket.SOCK_STREAM,
+        )
         connect.assert_called_once_with(
-            (browser_trust.HOST, browser_trust.PORT), timeout=browser_trust.TIMEOUT
+            ("192.0.2.1", browser_trust.PORT), timeout=browser_trust.TIMEOUT
         )
         context.wrap_socket.assert_called_once_with(
             raw, server_hostname=browser_trust.HOST
