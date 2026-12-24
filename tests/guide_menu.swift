@@ -2,33 +2,73 @@
 // disposable hosted macOS runner. No screen-wide snapshots or real sessions.
 import AppKit
 
-func captureMenu(_ menu: NSMenu, to file: URL) {
-  precondition(ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted")
-  precondition(ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true")
-  guard let screen = NSScreen.main else { fatalError("No hosted screen") }
-  let existing = Set(NSApp.windows.filter { $0.isVisible }.map { $0.windowNumber })
-  let t = Timer(timeInterval: 0.55, repeats: false) { _ in
+@MainActor
+private func ownWindows() -> Set<Int> {
+  let windows =
+    CGWindowListCopyWindowInfo(
+      [.optionOnScreenOnly, .excludeDesktopElements],
+      kCGNullWindowID) as? [[String: Any]] ?? []
+  return Set(
+    windows.compactMap { info -> Int? in
+      guard
+        info[kCGWindowOwnerPID as String] as? Int == Int(ProcessInfo.processInfo.processIdentifier),
+        let bounds = info[kCGWindowBounds as String] as? [String: CGFloat],
+        let width = bounds["Width"], let height = bounds["Height"],
+        width >= 170 && width <= 720 && height > 55 && height < 760
+      else { return nil }
+      return info[kCGWindowNumber as String] as? Int
+    })
+}
+
+@MainActor
+private final class MenuShot: NSObject {
+  let menu: NSMenu
+  let file: URL
+  let existing: Set<Int>
+
+  init(_ menu: NSMenu, file: URL) {
+    self.menu = menu
+    self.file = file
+    self.existing = ownWindows().union(
+      NSApp.windows.filter { $0.isVisible }.map { $0.windowNumber })
+  }
+
+  @objc func save() {
     defer { menu.cancelTracking() }
     let candidates = NSApp.windows.filter {
       $0.isVisible && !existing.contains($0.windowNumber) && $0.frame.width >= 180
         && $0.frame.height > 55 && $0.frame.width <= 720 && $0.frame.height < 760
     }
-    guard let window = candidates.max(by: { $0.frame.height < $1.frame.height }) else {
-      fatalError("The app menu window did not appear")
+    let window = candidates.max(by: { $0.frame.height < $1.frame.height })
+    // Some AppKit releases omit popup windows from NSApp.windows. Accept a
+    // WindowServer ID only for a new on-screen window owned by this process.
+    guard let number = window?.windowNumber ?? ownWindows().subtracting(existing).first else {
+      fatalError("No private menu window appeared")
     }
     let shot = Process()
     shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-    shot.arguments = ["-x", "-o", "-l", String(window.windowNumber), file.path]
+    shot.arguments = ["-x", "-o", "-l", String(number), file.path]
     try? shot.run()
     if shot.isRunning { shot.waitUntilExit() }
     if (try? Data(contentsOf: file).count) ?? 0 < 3000 {
-      guard let view = window.contentView,
+      guard let view = window?.contentView,
         let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
       else { fatalError("No AppKit menu view") }
       view.cacheDisplay(in: view.bounds, to: bitmap)
       try! bitmap.representation(using: .png, properties: [:])!.write(to: file)
     }
   }
+}
+
+@MainActor
+private func captureMenu(_ menu: NSMenu, to file: URL) {
+  precondition(ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted")
+  precondition(ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true")
+  guard let screen = NSScreen.main else { fatalError("No hosted screen") }
+  let shot = MenuShot(menu, file: file)
+  let t = Timer(
+    timeInterval: 0.55, target: shot, selector: #selector(MenuShot.save),
+    userInfo: nil, repeats: false)
   RunLoop.main.add(t, forMode: .common)
   RunLoop.main.add(t, forMode: .eventTracking)
   menu.popUp(
@@ -39,6 +79,7 @@ func captureMenu(_ menu: NSMenu, to file: URL) {
   }
 }
 
+@MainActor
 func captureMenus(
   _ menu: NSMenu, _ modes: NSMenu, _ connection: NSMenuItem, _ permissions: NSMenuItem,
   _ reset: NSMenuItem

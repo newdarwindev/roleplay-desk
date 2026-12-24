@@ -1,17 +1,47 @@
 #!/bin/bash
-# Compile the production AppKit menu with test callbacks, no capture or recorder.
+# Build just the production menu. The hosted Mac needs no recorder SDK,
+# microphone, network probe, shortcuts, status log or interview data.
 set -euo pipefail
-[[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTIONS" == true && "$RUNNER_OS" == macOS ]]
-mkdir -p build/guide-menu build/shots/mac
+mkdir -p build/guide-menu
 python3 - <<'PY'
 from pathlib import Path
-native=Path("src/main.swift").read_text()
-start="    icon.menu = menu"
-assert native.count(start)==1
-# Stop initialization before global shortcuts, permission checks, network or app commands.
-native=native.replace("    describePermissions()\n    menu.addItem", "    menu.addItem")
-native=native.replace(start,"    captureMenus(menu, requests, connection, permissions, resetItem)\n    return\n"+start)
-Path("build/guide-menu/main.swift").write_text(native)
+
+native = Path("src/main.swift").read_text()
+
+def extract(start, end):
+    assert native.count(start) == native.count(end) == 1
+    return native[native.index(start):native.index(end)]
+
+items = extract("  let resetItem = NSMenuItem(", "  let guide = URL(")
+menu = extract("    let menu = NSMenu()", "    icon.menu = menu")
+assert menu.count("    describePermissions()\n") == 1
+menu = menu.replace("    describePermissions()\n", "")
+assert "NSMenu()" in menu and "menu.addItem(resetItem)" in menu
+Path("build/guide-menu/main.swift").write_text("""import AppKit
+
+final class MenuDelegate: NSObject, NSApplicationDelegate {
+  @objc func resetProblem() {}
+  @objc func copyRequest(_ item: NSMenuItem) {}
+  @objc func openGuide() {}
+  @objc func check() {}
+  @objc func health() {}
+  @objc func show() {}
+  @objc func toggle() {}
+  @objc func quit() {}
+""" + items + """
+  func applicationDidFinishLaunching(_ notification: Notification) {
+""" + menu + """
+    captureMenus(menu, requests, connection, permissions, resetItem)
+  }
+}
+let app = NSApplication.shared
+let delegate = MenuDelegate()
+app.delegate = delegate
+app.run()
+""")
 PY
-swiftc -swift-version 5 -target arm64-apple-macos15.0 build/guide-menu/main.swift tests/guide_menu.swift -o build/guide-menu/capture
+swiftc -swift-version 5 build/guide-menu/main.swift tests/guide_menu.swift -o build/guide-menu/capture
+if [[ "${1:-}" == --compile-only ]]; then exit 0; fi
+[[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTIONS" == true && "$RUNNER_OS" == macOS ]]
+mkdir -p build/shots/mac
 build/guide-menu/capture "$PWD/build/shots/mac" "$(cat VERSION)"
