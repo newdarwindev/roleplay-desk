@@ -1,0 +1,21 @@
+name: Strix CI
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: [self-hosted, linux, x64, strix]
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify captions, framing, terminal and speech recognition
+        run: |
+          source "$HOME/.roleplay-venv/bin/activate"
+          ruff check src scripts tests
+          python -m unittest discover -s tests -v
+          python tests/speech.py "$HOME/roleplay-desk/reference.wav"

@@ -1,0 +1,10 @@
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>dev.newdarwin.RoleplayDesk</string>
+<key>CFBundleName</key><string>Roleplay Desk</string>
+<key>CFBundleExecutable</key><string>RoleplayDesk</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSUIElement</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Include your voice in the roleplay recording and send it to Strix for live captions.</string>
+<key>NSAudioCaptureUsageDescription</key><string>Record browser audio and caption it on Strix.</string>
+</dict></plist>

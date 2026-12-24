@@ -1,0 +1,62 @@
+import io
+import os
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+from src import desk
+from src.endpoint import Roles, Segment, read_frames
+
+
+class TestDesk(unittest.TestCase):
+    def test_split(self):
+        frames = struct.pack("<BI", 1, 2) + b"ab"
+        self.assertEqual(list(read_frames(io.BytesIO(frames * 2))), [(1, b"ab")] * 2)
+
+    def test_invalid(self):
+        for item in [
+            b"x",
+            struct.pack("<BI", 3, 0),
+            struct.pack("<BI", 0, 1),
+            struct.pack("<BI", 0, 2),
+        ]:
+            with self.assertRaises(ValueError):
+                list(read_frames(io.BytesIO(item)))
+
+    def test_labels(self):
+        r = Roles()
+        self.assertEqual(r.classify(1, "Hello"), "YOU")
+        self.assertEqual(r.classify(0, "Question"), "INTERVIEWER")
+        self.assertEqual(r.classify(1, "Interviewer. Hello"), "INTERVIEWER")
+        self.assertEqual(r.classify(1, "Follow up"), "INTERVIEWER")
+        self.assertEqual(r.classify(1, "Candidate, yes"), "YOU")
+
+    def test_silence_and_speech(self):
+        s = Segment()
+        self.assertFalse(list(s.push(bytes(32000))))
+        self.assertFalse(list(s.push(b"\x00\x10" * 8000)))
+        self.assertEqual(len(list(s.push(bytes(32000)))), 1)
+        self.assertFalse(list(s.finish()))
+
+    def test_display(self):
+        old = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                os.chdir(tmp)
+                self.assertIn("Standing by", desk.render())
+                Path("active").write_text("demo")
+                root = Path("sessions/demo")
+                root.mkdir(parents=True)
+                (root / "events.jsonl").write_text(
+                    '{"role":"YOU","at":0,"text":"Test"}\n{'
+                )
+                with self.assertRaises(ValueError):
+                    desk.submit("stale", "not for this session")
+                desk.submit("demo", "• First\n• Second")
+                view = desk.render()
+                self.assertIn("First", view)
+                self.assertIn("Test", view)
+                self.assertNotIn("\033", desk.clean("x\033[0m"))
+            finally:
+                os.chdir(old)
