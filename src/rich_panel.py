@@ -1,0 +1,208 @@
+"""Private XFCE display. No HTTP server, remote debug port or general shell binding."""
+
+import base64
+import json
+import os
+import tempfile
+import time
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+if __package__:
+    from . import desk, examples, logbook, telemetry, workspace
+else:
+    import desk
+    import examples
+    import logbook
+    import telemetry
+    import workspace
+
+URL = (Path(__file__).resolve().parents[1] / "panel/index.html").as_uri()
+
+
+class Display:
+    def __init__(self, page, desktop):
+        self.page = page
+        self.desktop = desktop
+        self.sampler = telemetry.Processes()
+        self.current = ""
+        self.profile = None
+        self.last = ""
+        self.last_preview = 0
+        self.reply = {}
+        self.samples = []
+        self.rendered = None
+        page.expose_binding("exampleAction", self.button)
+        page.expose_binding("readArchive", self.archive)
+
+    def local(self, source):
+        return (
+            source["page"] == self.page
+            and source["frame"] == self.page.main_frame
+            and self.page.url == URL
+        )
+
+    def button(self, source, action, index, version):
+        if (
+            not self.local(source)
+            or type(index) is not int
+            or not 0 <= index < len(self.samples)
+        ):
+            return "Unavailable"
+        state = desk.context()
+        if (
+            version != state["session"] + "@" + state["question_at"]
+            or self.reply != state["response"]
+            or self.reply.get("phase") != "ready"
+        ):
+            return "Answer changed"
+        item = self.samples[index]
+        if action == "copy":
+            return examples.clipboard(item["code"])
+        if action == "run" and state["status"] != "Session ended":
+            return examples.launch(item["language"], item["code"], self.desktop)
+        return "Unavailable"
+
+    def archive(self, source, action, value):
+        if not self.local(source):
+            return None
+        current = desk.context()
+        if current["session"] and current["status"] != "Session ended":
+            return None
+        if action == "list":
+            return logbook.page(value)
+        if action == "open" and isinstance(value, str) and 0 < len(value) <= 64:
+            return logbook.get(value)
+        return None
+
+    def thumbnails(self, state):
+        if not self.current or state["status"] == "Session ended":
+            return
+        directory = telemetry.preview_path(self.current)
+        if not directory.is_dir():
+            return
+        for path in sorted(directory.glob("*.jpg")):
+            if not path.stem.isdigit() or int(path.stem) <= self.last_preview:
+                continue
+            try:
+                instant = path.stat().st_mtime
+                data = base64.b64encode(path.read_bytes()).decode()
+            except FileNotFoundError:
+                continue
+            self.last_preview = int(path.stem)
+            self.page.evaluate(
+                "s=>window.addPreview(s)",
+                {
+                    "session": self.current,
+                    "number": self.last_preview,
+                    "at": instant,
+                    "src": "data:image/jpeg;base64," + data,
+                },
+            )
+
+    def update(self):
+        state = desk.context()
+        state.pop("display", None)
+        sid = state["session"]
+        root = Path("sessions") / sid
+        if sid != self.current:
+            self.current = sid
+            self.profile = None
+            self.last_preview = 0
+            self.rendered = None
+        if sid and not self.profile and "resume" in state["activity"]:
+            record = logbook.get(sid, summary=True)
+            if record:
+                self.profile = record["profile"]
+        state["profile"] = self.profile
+        state["processes"] = self.sampler.sample(root)
+        signature = json.dumps(state)
+        if self.last != signature:
+            data = self.page.evaluate("s=>window.renderDesk(s)", state)
+            self.last = signature
+            self.samples = data.pop("samples")
+            self.reply = state["response"]
+            if sid and data != self.rendered:
+                self.rendered = data
+                telemetry.write(
+                    root / "display.json",
+                    {**data, "question": state["question_at"], "at": time.time()},
+                )
+        self.thumbnails(state)
+
+
+def find_window():
+    for line in workspace.read("wmctrl", "-lpx").splitlines():
+        if "Roleplay Desk · Workspace" in line and "RoleplayExample" not in line:
+            return line.split()[:2]
+    return None
+
+
+def main():
+    os.umask(0o077)
+    desktop = workspace.ensure()
+    marker = Path("panel-window.json")
+    marker.unlink(missing_ok=True)
+    with (
+        tempfile.TemporaryDirectory(prefix="roleplay-ui-") as profile,
+        sync_playwright() as pw,
+    ):
+        ctx = pw.chromium.launch_persistent_context(
+            profile,
+            executable_path="/usr/bin/chromium",
+            headless=False,
+            chromium_sandbox=True,
+            no_viewport=True,
+            ignore_default_args=["--enable-automation"],
+            args=[
+                "--app=" + URL,
+                "--class=RoleplayDeskDisplay",
+                "--start-maximized",
+                "--disable-session-crashed-bubble",
+                "--disable-background-networking",
+                "--disable-background-timer-throttling",
+                "--disable-renderer-backgrounding",
+                "--disable-backgrounding-occluded-windows",
+                "--no-first-run",
+            ],
+        )
+        try:
+            for _ in range(45):
+                page = next((p for p in ctx.pages if p.url == URL), None)
+                if page:
+                    break
+                if ctx.pages:
+                    ctx.pages[0].wait_for_timeout(80)
+                else:
+                    ctx.wait_for_event("page", timeout=4000)
+            if not page:
+                raise RuntimeError("Application window missing")
+            page.wait_for_function(
+                "typeof window.renderDesk === 'function'", timeout=5000
+            )
+            display = Display(page, desktop)
+            display.update()
+            window = find_window()
+            if not window:
+                raise RuntimeError("Display window missing")
+            workspace.move(window[0], desktop, fullscreen=True)
+            telemetry.write(
+                marker, {"window": window[0], "desktop": desktop, "pid": os.getpid()}
+            )
+            last_check = time.monotonic()
+            while not page.is_closed():
+                display.update()
+                if time.monotonic() - last_check > 4:
+                    last_check = time.monotonic()
+                    window = find_window()
+                    if window and window[1] != desktop:
+                        workspace.move(window[0], desktop)
+                page.wait_for_timeout(160 if desk.session() else 350)
+        finally:
+            marker.unlink(missing_ok=True)
+            ctx.close()
+
+
+if __name__ == "__main__":
+    main()

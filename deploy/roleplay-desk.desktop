@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Roleplay Desk
+Comment=Start the private interview display on its dedicated workspace
+Exec=systemctl --user start roleplay-panel.service
+OnlyShowIn=XFCE;
+Terminal=false
+Hidden=false
+X-GNOME-Autostart-enabled=true

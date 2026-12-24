@@ -9,10 +9,10 @@ dest="$root/releases/$revision"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$UID}"
 export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
 export DISPLAY="${DISPLAY:-:0}"
-for tool in avahi-publish-address systemctl ip openssl tmux kitty wmctrl; do command -v "$tool" >/dev/null; done
+for tool in avahi-publish-address systemctl ip openssl npm chromium xclip kitty wmctrl xfconf-query bwrap node gcc g++ sqlite3 ffmpeg prlimit; do command -v "$tool" >/dev/null; done
 test -x "$HOME/.roleplay-venv/bin/python"
 test -e "$HOME/roleplay-desk/reference.wav"
-mkdir -p "$HOME/.config/systemd/user" "$root/releases" "$HOME/roleplay-desk" build
+mkdir -p "$HOME/.config/autostart" "$HOME/.config/systemd/user" "$root/releases" "$HOME/roleplay-desk" build
 deploy/certificate.sh "$root/tls/identity"
 install -m 644 "$root/tls/identity/trust.pem" build/server.pem
 if systemctl --user is-active --quiet roleplay-desk.service; then
@@ -24,14 +24,26 @@ fi
 previous=$(readlink "$root/current" || true)
 if [[ ! -d "$dest" ]]; then
   stage=$(mktemp -d "$root/releases/stage.XXXXXXXX")
-  git archive "$revision" VERSION src deploy | tar -xf - -C "$stage"
+  git archive "$revision" VERSION src deploy panel | tar -xf - -C "$stage"
+  npm ci --prefix "$stage/panel" --ignore-scripts --no-audit --no-fund
+  npm run build --prefix "$stage/panel"
   mv "$stage" "$dest"
 fi
 activate() {
   ln -s "$1" "$root/.switch-$$"
   mv -Tf "$root/.switch-$$" "$root/current"
   install -m 600 "$root/current/deploy/roleplay-desk.service" "$HOME/.config/systemd/user/"
+  if [[ -f "$root/current/deploy/roleplay-panel.service" ]]; then
+    install -m 600 "$root/current/deploy/roleplay-panel.service" "$HOME/.config/systemd/user/"
+    install -m 600 "$root/current/deploy/roleplay-desk.desktop" "$HOME/.config/autostart/"
+  elif [[ -f "$HOME/.config/systemd/user/roleplay-panel.service" ]]; then
+    systemctl --user stop roleplay-panel.service
+    mv "$HOME/.config/autostart/roleplay-desk.desktop" "$root/rolled-back.desktop"
+  fi
   systemctl --user daemon-reload
+  if [[ -f "$root/current/deploy/roleplay-panel.service" ]]; then
+    systemctl --user restart roleplay-panel.service
+  fi
   systemctl --user enable roleplay-desk.service
   systemctl --user restart roleplay-desk.service
 }
@@ -53,6 +65,10 @@ for try in {1..30}; do
 done
 python3 -c 'import json; data=json.load(open("build/health.json")); assert data["version"]==open("VERSION").read().strip() and not data["busy"]'
 "$HOME/.roleplay-venv/bin/python" tests/live_http.py "$HOME/roleplay-desk/reference.wav"
+systemctl --user is-active --quiet roleplay-panel.service
+"$HOME/.roleplay-venv/bin/python" tests/bank_speech.py > build/bank.jsonl
+test "$(wc -l <build/bank.jsonl)" -eq 100
+echo "All 100 spoken prompts verified via HTTPS."
 echo "$revision" > build/revision
 trap - ERR
 echo "HTTPS controller deployed, speech tested and worker stopped."

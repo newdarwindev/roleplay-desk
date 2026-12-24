@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; object-src 'none'; base-uri 'none'"
+    />
+    <title>Roleplay Desk · Workspace</title>
+    <link rel="stylesheet" href="node_modules/katex/dist/katex.min.css" />
+    <link
+      rel="stylesheet"
+      href="node_modules/@highlightjs/cdn-assets/styles/github-dark.min.css"
+    />
+    <link
+      rel="stylesheet"
+      href="node_modules/@fontsource-variable/inter/index.css"
+    />
+    <link
+      rel="stylesheet"
+      href="node_modules/@fontsource-variable/inter/wght-italic.css"
+    />
+    <link
+      rel="stylesheet"
+      href="node_modules/@fontsource-variable/jetbrains-mono/index.css"
+    />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <div class="rail">
+        <strong><i data-glyph="Speech"></i>SAY THIS</strong>
+        <span id="phase" role="status">Standing by</span>
+        <button id="jump" hidden><i data-glyph="ArrowDown"></i>Latest</button>
+        <span id="tokens" class="number" hidden></span>
+        <span id="speed" class="number" hidden></span>
+        <div id="activity" aria-label="Activity" aria-live="polite"></div>
+        <span id="link" hidden></span>
+        <span id="sound"></span>
+        <span id="backend"></span>
+        <button
+          class="icon"
+          id="profile"
+          title="Résumé and vacancy"
+          aria-label="Résumé and vacancy"
+          disabled
+        >
+          <i data-glyph="ContactRound"></i><span></span>
+        </button>
+        <button
+          class="icon"
+          id="past"
+          title="Interview history"
+          aria-label="Interview history"
+        >
+          <i data-glyph="History"></i>
+        </button>
+        <div id="review-turn" hidden>
+          <button class="icon" id="prev-turn" aria-label="Previous turn">
+            <i data-glyph="ChevronLeft"></i>
+          </button>
+          <span id="turn-number"></span>
+          <button class="icon" id="next-turn" aria-label="Next turn">
+            <i data-glyph="ChevronRight"></i>
+          </button>
+          <button class="icon" id="return-live" title="Close replay">
+            <i data-glyph="X"></i>
+          </button>
+        </div>
+        <time id="clock" class="number" title="Session duration"></time>
+      </div>
+      <div id="strip">
+        <section id="history" aria-label="Recent transcript"></section>
+        <button id="thumb" title="Open this take’s screenshots" hidden>
+          <img alt="" /><span></span>
+        </button>
+        <div id="loads" aria-label="CPU and memory by application"></div>
+      </div>
+    </header>
+    <dialog id="gallery" aria-label="Screenshots from this session">
+      <img id="still" alt="Requested screen preview" />
+      <div class="review">
+        <button id="back" aria-label="Previous screenshot">
+          <i data-glyph="ChevronLeft"></i>
+        </button>
+        <span id="position"></span>
+        <button id="next" aria-label="Next screenshot">
+          <i data-glyph="ChevronRight"></i>
+        </button>
+        <button id="close" aria-label="Close screenshots">
+          <i data-glyph="X"></i>
+        </button>
+      </div>
+    </dialog>
+    <dialog id="inspector">
+      <div class="review">
+        <strong id="inspect-title"></strong>
+        <button id="dismiss" aria-label="Close details">
+          <i data-glyph="X"></i>
+        </button>
+      </div>
+      <div id="details"></div>
+      <div class="review" id="pager">
+        <button id="earlier" aria-label="Previous page">
+          <i data-glyph="ChevronLeft"></i>
+        </button>
+        <span id="page-label"></span>
+        <button id="later" aria-label="Next page">
+          <i data-glyph="ChevronRight"></i>
+        </button>
+      </div>
+    </dialog>
+    <main>
+      <article id="answer" aria-label="Suggested answer" tabindex="0"></article>
+    </main>
+    <script src="node_modules/markdown-it/dist/browser/markdown-it.umd.min.js"></script>
+    <script src="node_modules/katex/dist/katex.min.js"></script>
+    <script src="node_modules/markdown-it-texmath/texmath.js"></script>
+    <script src="node_modules/@highlightjs/cdn-assets/highlight.min.js"></script>
+    <script src="node_modules/dompurify/dist/purify.min.js"></script>
+    <script src="token-count.js"></script>
+    <script src="instruments.js"></script>
+    <script src="archive.js"></script>
+    <script src="panel.js"></script>
+  </body>
+</html>

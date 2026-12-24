@@ -1,0 +1,82 @@
+import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
+window.answerTokens = (text) =>
+  countTokens(text, { disallowedSpecial: new Set() });
+import {
+  History,
+  Speech,
+  ArrowDown,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Camera,
+  ScanText,
+  ContactRound,
+  FileSearch,
+  Clapperboard,
+  Eye,
+  CloudUpload,
+  MessageSquareShare,
+  Send,
+  Clock3,
+  Blocks,
+  Zap,
+  Network,
+  AudioLines,
+  Mic,
+  Cpu,
+  MemoryStick,
+  Monitor,
+  Server,
+  MonitorCog,
+  Copy,
+  Play,
+  Check,
+  Timer,
+  CodeXml,
+  Radio,
+  Terminal,
+  createElement,
+} from "lucide";
+
+const icons = {
+  History,
+  Speech,
+  ArrowDown,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Camera,
+  ScanText,
+  ContactRound,
+  FileSearch,
+  Clapperboard,
+  Eye,
+  CloudUpload,
+  MessageSquareShare,
+  Send,
+  Clock3,
+  Blocks,
+  Zap,
+  Network,
+  AudioLines,
+  Mic,
+  Cpu,
+  MemoryStick,
+  Monitor,
+  Server,
+  MonitorCog,
+  Copy,
+  Play,
+  Check,
+  Timer,
+  CodeXml,
+  Radio,
+  Terminal,
+};
+window.glyph = (name) => {
+  const el = createElement(icons[name] || Radio);
+  el.setAttribute("aria-hidden", "true");
+  return el;
+};
+for (const placeholder of document.querySelectorAll("[data-glyph]"))
+  placeholder.replaceWith(window.glyph(placeholder.dataset.glyph));

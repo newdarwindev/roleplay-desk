@@ -1,0 +1,15 @@
+[Unit]
+Description=Roleplay Desk private display on its XFCE workspace
+After=graphical-session-pre.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/roleplay-desk
+ExecStart=%h/.roleplay-venv/bin/python -B %h/.local/share/roleplay-desk/current/src/rich_panel.py
+Environment=DISPLAY=:0
+UMask=0077
+Restart=on-failure
+RestartSec=3
+KillMode=control-group
+TimeoutStopSec=10
