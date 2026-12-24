@@ -135,6 +135,25 @@ class BankTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 questions.choose(invalid)
 
+    def test_spoken_answers_do_not_echo_the_prompt(self):
+        # The question stays in the transcript. Speech should lead with the
+        # explanation, including any necessary assumptions in that sentence.
+        for item in questions.BANK:
+            with self.subTest(question=item["id"]):
+                spoken = item["answer"].strip()
+                self.assertNotIn(
+                    questions.normalized(item["question"]),
+                    questions.normalized(spoken),
+                )
+                self.assertNotRegex(
+                    spoken,
+                    r"(?i)^(?:so[, ]+)?(?:you(?:'re|’re| are) asking|you asked|"
+                    r"the question (?:is|asks)|to (?:repeat|restate|paraphrase)\b|"
+                    r"to answer (?:your|the) question|the interviewer asks)",
+                )
+                self.assertNotIn("?", spoken)
+                self.assertTrue(spoken.endswith("."), spoken)
+
     def test_fragments_and_similar_prompts(self):
         partial = {
             "role": "INTERVIEWER",
