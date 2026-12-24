@@ -11,6 +11,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 MOCK = ROOT / "mock"
@@ -117,10 +118,10 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def verify_capture(folder):
+def verify_capture(folder, *, longer=False):
     events = rows(folder)
     require(
-        heard(events) and events[-1]["text"] == "Session ended",
+        (longer or heard(events)) and events and events[-1]["text"] == "Session ended",
         "Mic response or shutdown missing",
     )
     log = (folder / "relay.log").read_text().splitlines()
@@ -174,12 +175,12 @@ def verify_capture(folder):
     return digest(video)
 
 
-def validate_context(data, *, fictional=False):
+def validate_context(data, *, fictional=False, resume_only=False):
     require(
         isinstance(data, dict) and data.get("fictional") is fictional,
         "Use the designated mock profile for practice and real context for an interview",
     )
-    for key in ("job_description", "resume"):
+    for key in ("resume",) if resume_only else ("job_description", "resume"):
         value = data.get(key)
         require(
             isinstance(value, str)
@@ -247,9 +248,18 @@ def confirm(sid, proof):
 
 def real(sid, data):
     validate_context(data)
+    site = urlparse(data.get("site", ""))
+    require(
+        data.get("user_opened") is True
+        and site.scheme == "https"
+        and site.hostname
+        and site.hostname not in ("localhost", "127.0.0.1", "::1"),
+        "Wait for the user to open the actual interview site",
+    )
     path, record = receipt(sid)
     require(
         record["phase"] == "passed"
+        and record.get("mode") == "short"
         and record.get("transport") == "https"
         and sorted(data["targets"]) == record["targets"],
         "No matching delivery pass",
@@ -268,6 +278,7 @@ def real(sid, data):
 class Check:
     def __init__(self, targets):
         validate_context(PROFILE, fictional=True)
+        self.mode = "short"
         self.targets = targets
         self.phase = "idle"
         self.sid = None
@@ -282,6 +293,19 @@ class Check:
             return fn(rows(HOME / self.sid))
 
         return wait_for(tick, seconds, reason)
+
+    def interview(self):
+        q = self.poll(question, 10, "Browser question missing")
+        command("answer", self.sid, str(q["at"]), content=PROFILE["answer"])
+        ctx = json.loads(command("context"))
+        require(
+            ctx["session"] == self.sid
+            and ctx["question_at"] == str(q["at"])
+            and ctx["response"].get("text") == PROFILE["answer"]
+            and ctx["response"].get("phase") == "ready",
+            "Strix response not visible",
+        )
+        self.poll(heard, 10, "Live reply not recognized")
 
     def run(self):
         try:
@@ -298,29 +322,20 @@ class Check:
                     "STT not ready",
                 )
                 self.phase = "listening"
-                q = self.poll(question, 10, "Browser question missing")
-                command("answer", self.sid, str(q["at"]), content=PROFILE["answer"])
-                ctx = json.loads(command("context"))
-                require(
-                    ctx["session"] == self.sid
-                    and ctx["question_at"] == str(q["at"])
-                    and ctx["response"].get("text") == PROFILE["answer"]
-                    and ctx["response"].get("phase") == "ready",
-                    "Strix response not visible",
-                )
-                self.poll(heard, 10, "Live reply not recognized")
+                self.interview()
                 self.phase = "saving"
             finally:
                 if state() == ("REC", self.sid):
                     command("stop")
             video = folder / f"Roleplay-{self.sid}.mp4"
             wait_for(video.exists, 45, "Export timeout")
-            checksum = verify_capture(folder)
+            checksum = verify_capture(folder, longer=self.mode == "longer")
             save(
                 folder / "check.json",
                 {
                     "session": self.sid,
                     "phase": "captured",
+                    "mode": self.mode,
                     "transport": "https",
                     "targets": self.targets,
                     "sha256": checksum,
@@ -339,16 +354,85 @@ class Check:
             self.phase = "failed"
             print("FAILED", exc, flush=True)
 
+    def public_status(self):
+        result = {"phase": self.status()}
+        if self.mode == "longer":
+            result["mode"] = self.mode
+        return result
+
     def status(self):
         if self.phase == "captured":
             return json.loads((HOME / self.sid / "check.json").read_text())["phase"]
         return self.phase
 
 
+class Longer(Check):
+    """Two spoken prompts, each requiring a mic answer and a manual operator reply."""
+
+    def __init__(self, data):
+        super().__init__(["drive", "slack"])
+        validate_context(data, resume_only=True)
+        highlight = data.get("highlight")
+        require(
+            isinstance(highlight, str)
+            and 3 <= len(highlight.split())
+            and len(highlight) <= 130
+            and highlight.isprintable()
+            and highlight in data["resume"],
+            "Select a short, shareable, exact excerpt from the supplied résumé",
+        )
+        self.highlight = highlight
+        self.mode = "longer"
+        self.turn = 0
+        self.offset = 0
+
+    def interview(self):
+        self.poll(lambda _: self.turn == 2, 480, "Two-question practice timed out")
+        self.highlight = ""
+
+    def advance(self):
+        if self.phase != "listening" or self.turn >= 2:
+            return False
+        events = rows(HOME / self.sid)
+        current = events[self.offset :]
+        prompts = [
+            e for e in current if e["role"] == "INTERVIEWER" and e.get("source") == 0
+        ]
+        if not prompts or any(e["role"] == "SAMPLE" for e in current):
+            return False
+        question_text = " ".join(e["text"].lower() for e in prompts)
+        pattern = (r"database|older clients", r"r[eé]sum[eé]|measure|example")[
+            self.turn
+        ]
+        if not re.search(pattern, question_text):
+            return False
+        at = prompts[-1]["at"]
+        if not any(
+            e["role"] == "YOU"
+            and e.get("source") == 1
+            and e["at"] > at
+            and len(e["text"].split()) >= 2
+            for e in current
+        ):
+            return False
+        ctx = json.loads(command("context"))
+        if not (
+            ctx["session"] == self.sid
+            and ctx["question_at"] == str(at)
+            and ctx["response"].get("phase") == "ready"
+            and ctx["response"].get("text")
+        ):
+            return False
+        self.turn += 1
+        self.offset = len(events)
+        return True
+
+
 def existing_result(sid):
     _, record = receipt(sid)
     require(record["phase"] in ("captured", "passed"), "No reviewable check")
     check = Check(record["targets"])
+    check.mode = record.get("mode", "short")
     check.sid = sid
     check.phase = "captured"
     return check
@@ -375,7 +459,13 @@ def web_server(check):
             if self.headers.get("Host") != host:
                 return self.send_error(403)
             if self.path == "/status":
-                return self.send(json.dumps({"phase": check.status()}).encode())
+                return self.send(json.dumps(check.public_status()).encode())
+            if (
+                self.path == "/excerpt"
+                and isinstance(check, Longer)
+                and self.headers.get("X-Roleplay") == "mic"
+            ):
+                return self.send(json.dumps({"highlight": check.highlight}).encode())
             name = "mic.html" if self.path == "/" else self.path[1:]
             if name not in (
                 "mic.html",
@@ -383,6 +473,8 @@ def web_server(check):
                 "style.css",
                 "profile.json",
                 "audio/q2.mp3",
+                "audio/vacancy.mp3",
+                "audio/resume.mp3",
             ):
                 return self.send_error(404)
             self.send((MOCK / name).read_bytes(), mimetypes.guess_type(name)[0])
@@ -401,13 +493,24 @@ def web_server(check):
                     check.phase = "starting"
                     threading.Thread(target=check.run).start()
                 wait_for(lambda: check.phase != "starting", 26, "Startup timeout")
+            elif self.path == "/advance" and isinstance(check, Longer):
+                with check.lock:
+                    try:
+                        accepted = check.advance()
+                    except (KeyError, ValueError, OSError, subprocess.SubprocessError):
+                        accepted = False
+                    return self.send(
+                        json.dumps(
+                            {"accepted": accepted, "phase": check.status()}
+                        ).encode()
+                    )
             elif self.path == "/shown" and check.status() == "passed":
                 check.shown.set()
             elif self.path == "/cancel":
                 check.cancelled.set()
             else:
                 return self.send_error(404)
-            self.send(json.dumps({"phase": check.status()}).encode())
+            self.send(json.dumps(check.public_status()).encode())
 
     http = ThreadingHTTPServer(("127.0.0.1", 0), Web)
     host = f"127.0.0.1:{http.server_port}"
@@ -419,8 +522,12 @@ def serve(check):
         print(f"http://127.0.0.1:{http.server_port}/", flush=True)
         http.timeout = 0.5
         deadline = time.monotonic() + 600
+        previous = check.phase
         while time.monotonic() < deadline:
             http.handle_request()
+            if check.phase != previous:
+                previous = check.phase
+                deadline = time.monotonic() + 600
             # Background tabs can pause timers. Wait for the page to acknowledge
             # the displayed result instead of exiting immediately after confirm.
             if check.status() == "failed" or check.shown.is_set():
@@ -440,6 +547,8 @@ if __name__ == "__main__":
                 "Specify drive, drive slack or local",
             )
             serve(Check(targets))
+        elif action == "longer":
+            serve(Longer(json.load(sys.stdin)))
         elif action == "result":
             serve(existing_result(sys.argv[2]))
         elif action == "confirm":

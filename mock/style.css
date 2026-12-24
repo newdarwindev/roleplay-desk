@@ -150,3 +150,18 @@ input {
     padding: 12px 14px;
   }
 }
+blockquote {
+  margin: 1.4rem auto 0;
+  max-width: 44ch;
+  padding: 0.8rem 1.25rem;
+  border-left: 3px solid var(--green);
+  text-align: left;
+  color: var(--green);
+  line-height: 1.5;
+  font-size: clamp(1rem, 2.25vw, 1.4rem);
+  overflow-wrap: anywhere;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}

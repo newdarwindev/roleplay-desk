@@ -17,7 +17,7 @@ function show(state, title, hint) {
 }
 async function api(action) {
   const res = await fetch(action, {
-    method: action === "status" ? "GET" : "POST",
+    method: ["status", "excerpt"].includes(action) ? "GET" : "POST",
     headers: { "X-Roleplay": "mic" },
     cache: "no-store",
   });
@@ -25,6 +25,8 @@ async function api(action) {
   return res.json();
 }
 function fail() {
+  button.hidden = true;
+  ui("cancel").hidden = true;
   bars.classList.remove("playing");
   ui("speaker").textContent = "CHECK INCOMPLETE";
   show(
@@ -34,7 +36,9 @@ function fail() {
   );
 }
 async function follow(status) {
-  button.disabled = true;
+  button.hidden = true;
+  ui("cancel").hidden = true;
+  ui("highlight").hidden = true;
   while (true) {
     if (status.phase === "failed") return fail();
     if (status.phase === "saving") {
@@ -47,7 +51,9 @@ async function follow(status) {
       if (status.phase === "passed") {
         show(
           "PASSED",
-          "Mic check complete",
+          status.mode === "longer"
+            ? "Practice delivered"
+            : "Mic check complete",
           "The operator verified the recording and delivery.",
         );
         await api("shown").catch(() => {});
@@ -64,10 +70,99 @@ async function follow(status) {
       status = await api("status");
     } catch (error) {
       if (status.phase !== "captured") throw error;
-      show("OFFLINE", "Voice captured", "Ask the operator to reopen the saved result.");
+      show(
+        "OFFLINE",
+        "Voice captured",
+        "Ask the operator to reopen the saved result.",
+      );
       return;
     }
   }
+}
+async function longer() {
+  const { highlight } = await api("excerpt");
+  const questions = [
+    [
+      "vacancy",
+      "At Northwind, you’d own releases. How would you catch a database change that breaks older clients?",
+    ],
+    [
+      "resume",
+      "Looking at the example from your résumé on screen, what did you own, and how did you measure the result?",
+    ],
+  ];
+  let turn = -1;
+  let audio;
+  let ended = false;
+  ui("speaker").textContent = "FICTIONAL VACANCY · NORTHWIND PRACTICE LAB";
+  show(
+    "READY",
+    "Backend engineer",
+    "You’ll answer two questions about release safety and your experience. The recording will show this résumé excerpt.",
+  );
+  ui("highlight").textContent = highlight;
+  ui("highlight").hidden = false;
+  button.textContent = "Start two questions";
+  button.disabled = false;
+  ui("cancel").onclick = async () => {
+    ended = true;
+    if (audio) audio.pause();
+    await api("cancel").catch(() => {});
+    fail();
+  };
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      if (turn < 0) {
+        ui("cancel").hidden = false;
+        ui("highlight").hidden = true;
+        ui("speaker").textContent = "PREPARING";
+        show("STARTING", "Connecting to Strix…", "Wait for the question.");
+        if ((await api("start")).phase !== "listening")
+          throw Error("No capture");
+      } else {
+        ui("hint").textContent =
+          "Checking your mic reply and the answer on Strix…";
+        const result = await api("advance");
+        if (result.phase === "failed") throw Error("Ended");
+        if (!result.accepted) {
+          ui("hint").textContent =
+            "Waiting for both your spoken answer and the operator’s response. Try again when both are visible on Strix.";
+          button.disabled = false;
+          return;
+        }
+      }
+      if (ended) return;
+      turn++;
+      if (turn === 2) {
+        await follow({ phase: "saving", mode: "longer" });
+        return;
+      }
+      ui("mode").textContent = "QUESTION 0" + (turn + 1) + " / 02";
+      ui("speaker").textContent = turn ? "YOUR RÉSUMÉ" : "THE VACANCY";
+      ui("highlight").hidden = turn === 0;
+      show(
+        "RECORDING",
+        questions[turn][1],
+        "Listen first. Answer after the question.",
+      );
+      button.textContent = turn ? "Finish" : "Next question";
+      audio = new Audio("audio/" + questions[turn][0] + ".mp3");
+      bars.classList.add("playing");
+      await new Promise((resolve, reject) => {
+        audio.onended = resolve;
+        audio.onerror = reject;
+        audio.play().catch(reject);
+      });
+      if (ended) return;
+      bars.classList.remove("playing");
+      ui("speaker").textContent = "YOUR TURN · SPEAK NOW";
+      ui("hint").textContent = "Answer aloud. Continue when you’ve finished.";
+      button.disabled = false;
+    } catch {
+      await ui("cancel").onclick();
+    }
+  };
 }
 async function init() {
   if (location.protocol !== "http:") {
@@ -79,7 +174,13 @@ async function init() {
     return;
   }
   const status = await api("status");
-  if (["saving", "captured", "passed"].includes(status.phase)) return follow(status);
+  if (status.mode === "longer") {
+    document.title = "Two-question practice · Roleplay Desk";
+    ui("mode").textContent = "PRACTICE / 02";
+    if (status.phase === "idle") return longer();
+  }
+  if (["saving", "captured", "passed"].includes(status.phase))
+    return follow(status);
   const profile = await (await fetch("profile.json")).json();
   if (status.phase !== "idle") throw Error("Already used");
   ui("state").textContent = "READY";

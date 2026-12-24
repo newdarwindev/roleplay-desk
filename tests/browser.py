@@ -56,21 +56,28 @@ with sync_playwright() as pw:
     page = browser.new_page()
     root = Path(__file__).resolve().parents[1] / "mock"
     phase = "idle"
+    mode = "short"
+    advances = []
     starts = []
     shown = []
     played = []
 
     def handle(route):
         name = route.request.url.split("/")[-1]
-        if name == "start":
+        if name == "excerpt":
+            route.fulfill(json={"highlight": "Reduced staged deployment time"})
+        elif name == "advance":
+            advances.append(name)
+            route.fulfill(json={"accepted": len(advances) > 1, "phase": "listening"})
+        elif name == "start":
             starts.append(route.request.method)
             route.fulfill(json={"phase": "listening"})
         elif name == "shown":
             shown.append(route.request.method)
-            route.fulfill(json={"phase": phase})
+            route.fulfill(json={"phase": phase, "mode": mode})
         elif name == "status":
-            route.fulfill(json={"phase": phase})
-        elif name == "q2.mp3":
+            route.fulfill(json={"phase": phase, "mode": mode})
+        elif name.endswith(".mp3"):
             played.append(name)
             route.fulfill(path=root / "audio" / name, content_type="audio/mpeg")
         else:
@@ -101,4 +108,35 @@ with sync_playwright() as pw:
     expect(page.locator("#begin")).to_be_hidden()
     assert played == ["q2.mp3"]
     assert page.locator("#demo").count() == 0
+
+    mode = "longer"
+    phase = "idle"
+    page.add_init_script(
+        """const nativeAudio=Audio; window.Audio=function(src){const a=new nativeAudio(src);a.playbackRate=4;return a;}"""
+    )
+    page.reload()
+    expect(page.locator("#line")).to_have_text("Backend engineer")
+    expect(page.locator("#highlight")).to_contain_text("staged deployment")
+    page.click("#begin")
+    expect(page.locator("#line")).to_contain_text("older clients")
+    expect(page.locator("#highlight")).to_be_hidden()
+    expect(page.locator("#speaker")).to_contain_text("SPEAK NOW")
+    page.click("#begin")
+    expect(page.locator("#hint")).to_contain_text("Waiting for both")
+    page.click("#begin")
+    expect(page.locator("#line")).to_contain_text("résumé")
+    expect(page.locator("#highlight")).to_be_visible()
+    expect(page.locator("#speaker")).to_contain_text("SPEAK NOW")
+    expect(page.locator("#begin")).to_have_text("Finish")
+    phase = "captured"
+    page.click("#begin")
+    expect(page.locator("#state")).to_have_text("PENDING")
+    with page.expect_response("**/shown"):
+        phase = "passed"
+        expect(page.locator("#line")).to_have_text("Practice delivered")
+    assert played == ["q2.mp3", "vacancy.mp3", "resume.mp3"]
+    assert starts == ["POST", "POST"]
+    print(
+        "One-turn mic check and two-turn résumé practice passed, including delivery and result recovery"
+    )
     browser.close()

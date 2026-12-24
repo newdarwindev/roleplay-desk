@@ -1,4 +1,4 @@
 interface:
   display_name: "Roleplay Desk"
-  short_description: "Check the live mic and operate Roleplay Desk on Strix"
-  default_prompt: "Use $roleplay-desk with my supplied context. Require a job description and résumé, use fictional versions for practice, and verify the one-question website check before any real interview."
+  short_description: "Run a mic check, résumé practice or a real interview"
+  default_prompt: "Use $roleplay-desk for the mode I selected, verify its required context, and deliver the reviewed recording to my approved Drive and Slack destinations."

@@ -64,6 +64,7 @@ class PreflightTest(unittest.TestCase):
                 "targets": ["drive", "slack"],
                 "phase": "captured",
                 "transport": "https",
+                "mode": "short",
                 "sha256": gate.digest(clip),
             }
             gate.save(folder / "check.json", record)
@@ -72,6 +73,8 @@ class PreflightTest(unittest.TestCase):
                 "resume": "Example engineering experience for testing",
                 "job_description": "Example systems role for testing",
                 "targets": record["targets"],
+                "site": "https://interview.example.org/start",
+                "user_opened": True,
             }
             with self.assertRaises(ValueError):
                 gate.real(SID, ctx)
@@ -87,6 +90,19 @@ class PreflightTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     gate.confirm(SID, {k: v for k, v in proof.items() if k != field})
             gate.confirm(SID, proof)
+            for change in (
+                {"user_opened": False},
+                {"site": ""},
+                {"site": "https://localhost"},
+            ):
+                with self.assertRaises(ValueError):
+                    gate.real(SID, ctx | change)
+            saved = json.loads((folder / "check.json").read_text())
+            for change in ({"mode": "longer"}, {"transport": None}):
+                gate.save(folder / "check.json", saved | change)
+                with self.assertRaises(ValueError):
+                    gate.real(SID, ctx)
+            gate.save(folder / "check.json", saved)
             with self.assertRaises(ValueError):
                 gate.real(SID, ctx | {"targets": ["local"]})
             with (
@@ -238,6 +254,7 @@ class ControllerTest(unittest.TestCase):
                 "session": SID,
                 "phase": "captured",
                 "transport": "https",
+                "mode": "short",
                 "targets": ["local"],
                 "sha256": gate.digest(self.clip),
             },
@@ -300,3 +317,53 @@ class ControllerTest(unittest.TestCase):
             self.assertRaises(ValueError),
         ):
             self.new_take()
+
+    def test_longer_requires_two_separate_turns_and_real_excerpt(self):
+        candidate = {
+            "fictional": False,
+            "resume": "Test fixture. Improved the staging deployment process on a test service.",
+            "highlight": "Improved the staging deployment process",
+        }
+        for bad in (
+            gate.PROFILE,
+            candidate | {"resume": ""},
+            candidate | {"highlight": "Unrelated sample resume excerpt"},
+            candidate
+            | {
+                "resume": gate.PROFILE["resume"],
+                "highlight": "Built a tracing dashboard",
+            },
+        ):
+            with self.assertRaises(ValueError):
+                gate.Longer(bad)
+        check = gate.Longer(candidate)
+        self.assertFalse(hasattr(check, "resume"))
+        check.phase = "listening"
+        check.sid = SID
+        first = QUESTION | {"text": "Database change that breaks older clients?"}
+        second = QUESTION | {"text": "How did you measure the result?", "at": 11}
+        self.events.write_text("")
+
+        def emit(event):
+            with self.events.open("a") as out:
+                print(json.dumps(event), file=out)
+
+        emit(first)
+        self.assertFalse(check.advance())
+        emit(REPLY)
+        self.assertTrue(check.advance())
+        self.assertFalse(check.advance())
+        emit(second)
+        emit(REPLY | {"at": 15})
+        self.assertFalse(check.advance())  # Old operator response cannot count.
+        self.command.side_effect = None
+        self.command.return_value = json.dumps(
+            {
+                "session": SID,
+                "question_at": "11",
+                "response": {"phase": "ready", "text": "A new response"},
+            }
+        )
+        self.assertTrue(check.advance())
+        self.assertEqual(check.turn, 2)
+        self.assertFalse(check.advance())

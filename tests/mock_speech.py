@@ -52,3 +52,27 @@ for row, key in zip(
     strict=True,
 ):
     assert key in row["text"].lower()
+
+# The longer mock has two original prompts. Pauses can split a single question.
+payload = bytearray()
+for name in ["vacancy", "resume"]:
+    clip = pcm(root / "mock" / "audio" / (name + ".mp3")) + bytes(48000)
+    for i in range(0, len(clip), 640):
+        block = clip[i : i + 640]
+        payload += struct.pack("<BI", 0, len(block)) + block
+with tempfile.TemporaryDirectory() as tmp:
+    result = subprocess.check_output(
+        [sys.executable, str(root / "src/endpoint.py"), "longer-ci"],
+        cwd=tmp,
+        input=payload,
+        timeout=90,
+    )
+prompts = [
+    json.loads(line)
+    for line in result.splitlines()
+    if json.loads(line)["role"] != "STATUS"
+]
+assert all(e["role"] == "INTERVIEWER" for e in prompts)
+words = " ".join(e["text"].lower() for e in prompts)
+assert "database" in words and "measure" in words, words
+print("Both longer mock prompts recognized.")
