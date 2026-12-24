@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.0](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.0) · 24 December 2026
+
+- The two-question mock now asks for a Python compatibility check and a revision that counts missing fields. The same editor retains the first answer. Each step checks the submitted code locally and waits for a spoken reply. Bring a real résumé for the follow-up.
+- The Codex prompt, 100 practice answers and demo dialogue now use ordinary sentence case, conventional technical names and expanded abbreviations. Distinct steps and results appear as short bullets.
+- View the desk in the Mac browser or a resizable translucent panel. Both render the live transcript, highlighted code, KaTeX and speech cues from bundled assets. Views expire when their take ends.
+- Use Control + Option on Mac or Ctrl + Alt on Strix with C to copy and E to run the current example. Mac execution of custom examples requires a local Strix grant for the problem. Only the displayed program can run, in the existing isolated terminal.
+- Use N with the same modifiers to step through a copied snippet. M updates selected text to the new version, one change per press. Practice typos are followed by a correction step. Editor content stays local.
+- Use Control + Option + B to open the browser and Control + Option + O to toggle the floating window. Desk filters the floating window from its own captures. Third-party display sharing may include it.
+- Added checks for live panel delivery, trusted preset execution, stale requests, view expiry, Unicode edits, hotkeys and the new Mac views. [See setup and limitations](https://newdarwindev.github.io/roleplay-desk/#shortcuts).
+
 ## [1.0.0](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.0.0) · 24 December 2026
 
 ### First release

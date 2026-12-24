@@ -33,7 +33,7 @@
         <div class="wrap hero">
           <div>
             <div class="eyebrow">
-              <span class="status"></span>Mac + Strix &nbsp; / &nbsp; v1.0.0
+              <span class="status"></span>Mac + Strix &nbsp; / &nbsp; v1.1.0
             </div>
             <h1>Your first<br /><em>mic check.</em></h1>
             <p>
@@ -43,8 +43,8 @@
             <div class="actions">
               <a class="primary" href="#start">Set up the Mac ↓</a
               ><a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/Roleplay-Desk-1.0.0-macos-arm64.zip"
-                >Download 1.0.0 ↗</a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/Roleplay-Desk-1.1.0-macos-arm64.zip"
+                >Download 1.1.0 ↗</a
               >
             </div>
           </div>
@@ -65,6 +65,7 @@
           <a href="#interview">03 &nbsp; Your interview</a>
           <a href="#workspace">Read the desk</a>
           <a href="#code">Run examples</a>
+          <a href="#shortcuts">Use the shortcuts</a>
           <a href="#problem">Continue or reset</a>
           <a href="#delivery">Verify delivery</a>
           <a href="#history">Privacy &amp; history</a>
@@ -84,11 +85,11 @@
               <li>
                 <strong>Install the app.</strong> Download
                 <a
-                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/Roleplay-Desk-1.0.0-macos-arm64.zip"
-                  >Roleplay Desk 1.0.0 for Apple Silicon</a
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/Roleplay-Desk-1.1.0-macos-arm64.zip"
+                  >Roleplay Desk 1.1.0 for Apple Silicon</a
                 >. Compare the ZIP with
                 <a
-                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/SHA256SUMS"
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/SHA256SUMS"
                   >SHA256SUMS</a
                 >, extract it, move the app to Applications and open it. This
                 build is ad hoc signed. If macOS blocks it, verify the source
@@ -270,20 +271,36 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               recording. The practice page shows that excerpt, so leave contact
               details and confidential figures out.
             </p>
+            <p>
+              Both prompts use one editor. The recording includes your typed
+              solution and the approved résumé excerpt. Use the supplied sets
+              <code>old_fields</code> and <code>new_fields</code>. First, assign
+              <code>result</code> a Python subset check, then explain aloud how
+              to catch a broken release. Select <strong>Next question</strong>.
+            </p>
+            <p>
+              Keep your first answer in place. Revise <code>result</code> to
+              count the fields missing from the new set, using the length of the
+              set difference. Explain what you owned in your real work sample
+              and how you measured it. You can type directly or use the
+              <a href="#shortcuts">word and edit controls</a>. Changing spacing
+              or comments alone cannot finish this question.
+            </p>
             <div class="shots">
               <figure data-shot="mac/longer">
                 <figcaption>
-                  Review the vacancy and selected excerpt.
+                  Review the fictional vacancy and the shareable résumé excerpt.
                 </figcaption>
               </figure>
               <figure data-shot="mac/vacancy">
                 <figcaption>
-                  First, address release safety for older clients.
+                  Enter a Python compatibility check and explain how to test it.
                 </figcaption>
               </figure>
               <figure data-shot="mac/resume">
                 <figcaption>
-                  Then explain personal responsibility and the measured outcome.
+                  Revise the check to count missing fields and explain the work
+                  sample.
                 </figcaption>
               </figure>
               <figure data-shot="mac/delivered">
@@ -293,7 +310,8 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               </figure>
             </div>
             <p>
-              Wait for both the spoken response and the desk suggestion before
+              The Mac checks the submitted Python without executing it. Wait for
+              the typed answer, microphone reply and desk suggestion before
               advancing. Choose <strong>Finish</strong> after the second
               question. This take receives its own upload. Only a passed
               one-question check can unlock mode 03.
@@ -342,8 +360,8 @@ shasum -a 256 -c SHA256SUMS</code></pre>
             <div class="eyebrow">Strix &nbsp; / &nbsp; The workspace</div>
             <h2>Read the answer at the bottom</h2>
             <p>
-              The dedicated <strong>🎙 Roleplay Desk</strong> workspace starts
-              at login. The maximized window leaves the XFCE panel visible. The
+              The dedicated <strong>🎙 Roleplay Desk</strong> workspace starts at
+              login. The maximized window leaves the XFCE panel visible. The
               first row counts the active Mac stream, attached Codex readers and
               upload operators. A zero means that client has no recent
               connection. The session timer and speech state remain in fixed
@@ -355,7 +373,9 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               doubling the <strong>batch size</strong> halves the
               <strong>variance of the mean</strong>.” The prose explains what
               each calculation or program does, even if the interviewer only
-              asks for the formula or code.
+              asks for the formula or code. Short bullets separate steps and
+              trade-offs. Spoken text uses natural sentence case, keeps names
+              such as NumPy intact and spells out abbreviations in each answer.
             </p>
             <div class="shots">
               <figure data-shot="strix/waiting">
@@ -434,6 +454,128 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               inspect its result. Press <kbd>Return</kbd> in a completed
               terminal or choose × to close it.
             </p>
+          </section>
+          <section id="shortcuts">
+            <div class="eyebrow">New in 1.1 &nbsp; / &nbsp; Mac and Strix</div>
+            <h2>Work from either keyboard</h2>
+            <p>
+              Choose <strong>Desk → Open Desk in browser</strong> on the
+              recording Mac or <strong>Toggle floating Desk</strong> for a
+              translucent, movable panel. Both show the live answer, formulas,
+              code and reading cue. Opening a view leaves recording off. The
+              view closes or expires after the take. Reopen it from the menu for
+              another session.
+            </p>
+            <div class="shots">
+              <figure data-shot="mac/browser">
+                <figcaption>
+                  The Mac browser follows the current recording. History and the
+                  private profile stay on Strix.
+                </figcaption>
+              </figure>
+              <figure data-shot="mac/floating">
+                <figcaption>
+                  Resize the panel by its edges. Press Control + Option + O
+                  again to close it.
+                </figcaption>
+              </figure>
+            </div>
+            <aside>
+              <strong>Before sharing your screen</strong> Desk excludes its
+              floating window from its own recordings and snapshots. The browser
+              tab can appear in recordings. Other screen-sharing software can
+              show either view.
+              <a
+                href="https://developer.apple.com/documentation/appkit/nswindow/sharingtype-swift.enum"
+                >Apple no longer uses the old exclusion flag.</a
+              >
+              Close the panel or share only the intended window and check the
+              preview.
+            </aside>
+            <table>
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th>Mac</th>
+                  <th>Strix</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Open browser</td>
+                  <td><kbd>⌃ ⌥ B</kbd></td>
+                  <td>Mac only</td>
+                </tr>
+                <tr>
+                  <td>Toggle floating view</td>
+                  <td><kbd>⌃ ⌥ O</kbd></td>
+                  <td>Mac only</td>
+                </tr>
+                <tr>
+                  <td>Copy snippet</td>
+                  <td><kbd>⌃ ⌥ C</kbd></td>
+                  <td><kbd>Ctrl Alt C</kbd></td>
+                </tr>
+                <tr>
+                  <td>Execute on Strix</td>
+                  <td><kbd>⌃ ⌥ E</kbd></td>
+                  <td><kbd>Ctrl Alt E</kbd></td>
+                </tr>
+                <tr>
+                  <td>Type next word</td>
+                  <td><kbd>⌃ ⌥ N</kbd></td>
+                  <td><kbd>Ctrl Alt N</kbd></td>
+                </tr>
+                <tr>
+                  <td>Apply next edit</td>
+                  <td><kbd>⌃ ⌥ M</kbd></td>
+                  <td><kbd>Ctrl Alt M</kbd></td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              The Mac symbols mean Control and Option. Click a complete code
+              block to select it. The first is selected by default. Copy puts
+              its exact source on that computer’s clipboard. Execute opens a
+              terminal tab on Strix. The 20 packaged Python examples are
+              preapproved. For custom programs, choose
+              <strong>Allow Mac</strong> on Strix after reviewing the example.
+              Turn it off again, reset the problem or stop the recording to
+              revoke access.
+            </p>
+            <figure data-shot="strix/shortcuts">
+              <figcaption>
+                Copy shows the two editing shortcuts. The Mac execution control
+                belongs to the current problem.
+              </figcaption>
+            </figure>
+            <ol>
+              <li>
+                On Mac choose <strong>Desk → Set up text editing…</strong> and
+                enable Roleplay Desk under Privacy &amp; Security →
+                Accessibility. On Strix use an editor with accessible text
+                controls.
+              </li>
+              <li>
+                Copy the example through Desk, place your caret in a blank field
+                and tap <kbd>N</kbd> with the modifiers above. Each press types
+                one word, operator or punctuation mark. An occasional practice
+                typo takes a separate press to repair. Real mode uses clean
+                steps.
+              </li>
+              <li>
+                Copy the revised example through Desk, select the old snippet in
+                the editor and tap <kbd>M</kbd> with the same modifiers. Repeat
+                to apply one change per press. You can also leave the caret
+                directly after an exact copy of the previous snippet.
+              </li>
+              <li>
+                Check the final text yourself before submitting. Changing focus
+                or moving the caret during the edit stops it. Copy again to
+                restart. Password fields, terminals and editors without
+                supported selection controls cannot receive these edits.
+              </li>
+            </ol>
           </section>
           <section id="problem">
             <div class="eyebrow">Conversation</div>
@@ -584,9 +726,10 @@ shasum -a 256 -c SHA256SUMS</code></pre>
             <details>
               <summary>Desk is open, but there is no window</summary>
               <p>
-                The Mac app lives in the menu bar. The browser opens only when
-                the operator prepares a guided check. The caption window is on
-                the Strix workspace.
+                The recorder lives in the menu bar. Choose
+                <strong>Open Desk in browser</strong> or
+                <strong>Toggle floating Desk</strong> for a local view. The full
+                display and its terminal tabs stay on the Strix workspace.
               </p>
             </details>
             <details>
@@ -683,16 +826,21 @@ scripts/desk context</code></pre>
           </section>
           <section id="changes">
             <div class="eyebrow">Release notes</div>
-            <h2>Version 1.0.0</h2>
+            <h2>Version 1.1.0</h2>
             <p>
-              First public release for Apple Silicon. Includes the menu bar
-              client, three guided modes, 100 voice prompts, a transient HTTPS
-              recognizer, a live reading cue, matched code and math, embedded
-              terminals, problem reset and a private history viewer.
+              This release adds local browser and translucent Mac views,
+              keyboard controls for snippets, one-step text editing and a
+              two-question Python exercise. The spoken examples now expand
+              abbreviations and use short bullets where they help.
+              <a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.0.0"
+                >Version 1.0.0</a
+              >
+              introduced the three guided modes and 100 prerecorded questions.
             </p>
             <div class="actions">
               <a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.0.0"
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.0"
                 >Release &amp; assets ↗</a
               ><a
                 href="https://github.com/newdarwindev/roleplay-desk/blob/main/CHANGELOG.md"
@@ -718,7 +866,7 @@ scripts/desk context</code></pre>
       </div>
     </main>
     <footer class="wrap">
-      <p>Roleplay Desk · 1.0.0</p>
+      <p>Roleplay Desk · 1.1.0</p>
       <a href="#top">Back to top ↑</a>
     </footer>
     <dialog id="lightbox" aria-labelledby="caption">

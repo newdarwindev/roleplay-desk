@@ -3,47 +3,65 @@
 </p>
 
 <h1 align="center">Roleplay Desk</h1>
-<p align="center"><strong>Record on a Mac. Read live captions and worked examples on Strix.</strong></p>
+<p align="center"><strong>Record from the Mac menu bar. Follow live answers on Mac and Strix.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.0.0"><img alt="Release 1.0.0" src="https://img.shields.io/badge/1.0.0-Apple%20Silicon-163847?style=flat-square"></a>
+  <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.0"><img alt="Release 1.1.0" src="https://img.shields.io/badge/1.1.0-Apple%20Silicon-163847?style=flat-square"></a>
   <a href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml"><img alt="Strix CI" src="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml/badge.svg"></a>
   <a href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml"><img alt="Release deployment" src="https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml/badge.svg"></a>
 </p>
 
-<p align="center"><a href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/Roleplay-Desk-1.0.0-macos-arm64.zip"><strong>Download for Mac ↓</strong></a> · <a href="https://newdarwindev.github.io/roleplay-desk/"><strong>Illustrated guide</strong></a> · <a href="https://github.com/newdarwindev/roleplay-desk/releases/latest">Release notes</a> · <a href="CHANGELOG.md">Changelog</a></p>
+<p align="center"><a href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/Roleplay-Desk-1.1.0-macos-arm64.zip"><strong>Download for Mac ↓</strong></a> · <a href="https://newdarwindev.github.io/roleplay-desk/"><strong>Illustrated guide</strong></a> · <a href="https://github.com/newdarwindev/roleplay-desk/releases/latest">Release notes</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
-## Version 1.0.0
+## Version 1.1.0
 
-**24 December 2026** · [Verified build](https://github.com/newdarwindev/roleplay-desk/actions/runs/51613920742) · [Source at v1.0.0](https://github.com/newdarwindev/roleplay-desk/tree/v1.0.0) · [Checksum](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/SHA256SUMS)
+**24 December 2026** · [Deployment checks](https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml) · [Source at v1.1.0](https://github.com/newdarwindev/roleplay-desk/tree/v1.1.0) · [Checksum](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/SHA256SUMS)
 
-The first release brings the menu bar recorder, Codex operator skill, practice website and private Strix caption service together. Speech recognition runs on demand. A persistent Codex session reads the interview, writes the responses and verifies delivery.
+**New in 1.1** · See the same live answer in a Mac browser or a resizable translucent window. Copy and execute examples on either keyboard, or work through a snippet in a focused editor one change at a time. [See the shortcuts in action →](https://newdarwindev.github.io/roleplay-desk/#shortcuts)
 
 [![The desk pairs highlighted Python and cost formulas with a spoken explanation and an isolated terminal](https://raw.githubusercontent.com/newdarwindev/roleplay-desk/guide-media/strix/terminal.png)](https://newdarwindev.github.io/roleplay-desk/#workspace)
 
-**The words to say are at the bottom.** The answer integrates the question’s subject and assumptions directly into a short spoken explanation. The microphone drives a word-by-word reading cue. Highlighted code and typeset math sit above the answer. Color connects each expression to the matching cost or variable. Execute opens an isolated terminal tab inside the desk.
+**The words to say are at the bottom.** The answer integrates the question’s subject and assumptions directly into a short spoken explanation. Short bullets separate steps. The spoken text spells out abbreviations and keeps names such as NumPy and PyTorch intact. The microphone drives a word-by-word reading cue. Highlighted code and typeset math sit above the answer. Color connects each expression to the matching cost or variable. Execute opens an isolated terminal tab inside the desk.
 
 ## First run
 
-1. On an Apple Silicon Mac running macOS 27 or later, [download the ZIP](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/Roleplay-Desk-1.0.0-macos-arm64.zip), verify its [SHA-256](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/SHA256SUMS), unzip and move **Roleplay Desk** to Applications. This build is ad hoc signed and has no Apple notarization. See [Apple's first-open guidance](https://support.apple.com/en-us/102445).
+1. On an Apple Silicon Mac running macOS 27 or later, [download the ZIP](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/Roleplay-Desk-1.1.0-macos-arm64.zip), verify its [SHA-256](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/SHA256SUMS), unzip and move **Roleplay Desk** to Applications. This build is ad hoc signed and has no Apple notarization. See [Apple's first-open guidance](https://support.apple.com/en-us/102445).
 2. Open the app. Choose **Desk → Check permissions**, allow microphone and screen/system audio recording, then choose **Check Strix**. The Mac and the configured Strix host must share the private network.
 3. Choose **Copy Codex request → 1 Short mock + upload**. Paste it into a persistent Codex session on this Mac. Confirm the restricted Drive folder and Slack destination. Keep unrelated content off the main display.
 4. On the local practice site, press **Start mic check**. Read the line once when **SPEAK NOW** appears. Wait for **PASSED**. A pending result still needs review and delivery verification.
 
 | Mode | Required context | Outcome |
 |---|---|---|
-| [01 · Short check](https://newdarwindev.github.io/roleplay-desk/#short) | Fictional résumé and vacancy | One of 100 prerecorded AI/ML questions, one live mic reply and a verified upload |
-| [02 · Two-question practice](https://newdarwindev.github.io/roleplay-desk/#practice) | Your real résumé and a fictional vacancy | A job scenario and a question grounded in your experience, then delivery |
+| [01 · Short check](https://newdarwindev.github.io/roleplay-desk/#short) | Fictional résumé and vacancy | One of 100 prerecorded artificial intelligence and machine learning questions, one live mic reply and a verified upload |
+| [02 · Two-question practice](https://newdarwindev.github.io/roleplay-desk/#practice) | Your real résumé and a fictional vacancy | Type a Python check, revise it in the same editor and explain a real work example, then verify delivery |
 | [03 · User-opened interview](https://newdarwindev.github.io/roleplay-desk/#interview) | Your real résumé, actual job description, consent and an unused short pass | The user opens the site and authorizes the take. The interview gets its own recording and verified upload |
+
+### Try the two-question exercise
+
+Provide a real résumé privately to Codex and approve one shareable excerpt. The fictional vacancy asks you to check whether a database change preserves every old field. Enter `result = old_fields <= new_fields` and explain how to test it. The interviewer then asks for a count. Revise the same line to `result = len(old_fields - new_fields)` and explain what you owned and measured in the selected work example.
+
+The website checks the Python structure locally without executing your submission. Each step requires both the code and a spoken reply. The recording includes the editor and the approved excerpt. [See both steps →](https://newdarwindev.github.io/roleplay-desk/#practice)
 
 ### Controls
 
 | Action | Mac | Strix |
 |---|---|---|
+| Copy selected snippet | **⌃ ⌥ C** | **Ctrl Alt C** |
+| Execute in a new Strix terminal | **⌃ ⌥ E** | **Ctrl Alt E** |
+| Type next word or symbol | **⌃ ⌥ N** | **Ctrl Alt N** |
+| Apply next edit | **⌃ ⌥ M** | **Ctrl Alt M** |
+| Open the local web view | **⌃ ⌥ B** | — |
+| Toggle the floating view | **⌃ ⌥ O** | — |
 | Reset the current problem | **⌃ ⌥ P** or menu | **Ctrl Alt P** or **Reset problem** |
 | Start or stop manual recording | **⌃ ⌥ R** or menu | Mac only |
 | Close completed terminal | — | **Return** in a focused tab or **×** |
 | Open instructions | **Desk → Open usage guide** | [Guide](https://newdarwindev.github.io/roleplay-desk/) |
+
+**Choose the example.** The first complete block is selected by default. Click another block to change the target. Copy uses the clipboard of the computer where the shortcut was pressed. Execute runs the reviewed example on Strix. The 20 bundled Python examples are preapproved. For custom code, select **Allow Mac** on the Strix desk to enable Mac execution until reset or stop.
+
+**Practise in an editor.** Choose **Desk → Set up text editing…** on Mac to grant Accessibility. Copy with Desk, place the caret in a supported editable field and tap **N** with the modifiers above. To revise an example, copy the replacement with Desk, select the old snippet and tap **M**. Each press changes one word, operator or range. A practice typo takes one more press to correct. Editor text stays on its computer. A reset or stop clears the Mac’s last Desk copy if nothing has replaced it. Some editors lack the required accessibility controls. Secure fields and terminals are excluded.
+
+**Check sharing before presenting.** The floating window is filtered from Desk’s own recordings and snapshots. Browser tabs and other apps’ display shares may show Desk. [Apple describes the old window sharing flag as obsolete](https://developer.apple.com/documentation/appkit/nswindow/sharingtype-swift.enum). Close the panel or share a specific window and check the preview.
 
 Follow-ups retain the problem and previous answer. Reset clears the working problem and terminals. It preserves the ongoing recording, résumé, vacancy and interview history. Use the guided workflow for checked interviews.
 

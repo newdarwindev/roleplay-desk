@@ -6,10 +6,10 @@ A deployment updates the private Strix service. A release attaches the matching 
 
 The Strix runner runs under the signed-in XFCE user on a private LAN. Use the trusted main branch only. Keep the workflow triggers restricted to main pushes and maintainer dispatches. Never execute pull request code on the desktop runner.
 
-- Install the Linux distribution packages providing Python with venv, system NumPy, SciPy, pandas and python3-xlib, Git, OpenSSL, curl, avahi-utils, iproute2, systemd user services, X11, XFCE with Xfconf, wmctrl, xprop, Chromium, Xvfb, xdotool, D-Bus, xclip, bubblewrap, prlimit, Node and npm, GCC, G++ and SQLite.
+- Install the Linux distribution packages providing Python with venv, system NumPy, SciPy, pandas and python3-xlib, Python GI bindings for AT-SPI 2 and GTK 3, the AT-SPI bus and ATK bridge, Git, OpenSSL, curl, avahi-utils, iproute2, systemd user services, X11, XFCE with Xfconf, wmctrl, xprop, Chromium, Xvfb, xdotool, D-Bus, xclip, bubblewrap, prlimit, Node and npm, GCC, G++ and SQLite.
 - Run `scripts/strix.sh` on that account once to create the speech environment, cache English recognition and verify the reference speech fixture. The optional CUDA setup requires a compatible GPU, matching runtime libraries and a locally cached model. Keep the CPU model for fallback.
-- Use an Apple Silicon Mac with macOS 27 or later, Xcode, GitHub CLI, the system Python 3.9 interpreter, FFmpeg and FFprobe in `/opt/homebrew/bin`. Check the Mac and Strix share the intended private LAN.
-- Bump `VERSION`, update the display package and lockfile version, document changes in [CHANGELOG.md](CHANGELOG.md) and prepare `releases/vVERSION.md`. Include signing status, compatibility, instructions and known limitations.
+- Use an Apple Silicon Mac with macOS 27 or later, Xcode, GitHub CLI, Node, npm, the system Python 3.9 interpreter, FFmpeg and FFprobe in `/opt/homebrew/bin`. Check the Mac and Strix share the intended private LAN.
+- Bump `VERSION`, `src/Info.plist` and `EXPECTED_VERSION` in `tests/released_mac.py`, update the display package and lockfile version, document changes in [CHANGELOG.md](CHANGELOG.md) and prepare `releases/vVERSION.md`. Include signing status, compatibility, instructions and known limitations.
 
 ## 2. Verify and deploy
 
@@ -58,7 +58,11 @@ git fetch origin refs/heads/guide-media:refs/remotes/origin/guide-media
 
 For a longer transport check, reserve the idle desk and run `/usr/bin/python3 -B tests/endurance.py` on the test Mac. It paces two different prerecorded prompts through the installed relay at 48 kHz and 44.1 kHz for 15 minutes. Verify 30 channel-labelled captions, 15 example submissions, zero dropped frames and a clean worker exit. Use `--minutes 1` for a quick diagnostic. This replay uses temporary state. It never opens the camera, microphone or screen, never submits a delivery and cannot provide a live pass.
 
-Complete one live short website check with the participant's permission. Review the picture, both voices and the answer on Strix. Check the restricted Drive checksum and Slack link readback. Verify the confirmed receipt and that the recognizer stopped. The actual résumé and site are required only for the corresponding guided modes. Never start a real interview as a deployment test.
+On each release Mac run `/usr/bin/python3 -B tests/released_mac.py --live` against the installed build. Run them sequentially because the service allows one session. It checks the signature, assets, HTTPS version and an idle service. It then submits bundled question 017, verifies the displayed Python sample, requests execution in a Strix terminal, resets the problem and checks that the old request is rejected. This is a transport and control test. It cannot issue a microphone pass.
+
+Test the browser and translucent Mac view with `uv run --no-project --with playwright python tests/companion_view.py build/view-check "$(cat build/current-app)/Contents/Resources/panel"`. Check all eight shortcuts in the Mac status log. Check text entry in a blank ordinary editor after granting Accessibility. Verify one press, key release, selection replacement and an interrupted edit. Confirm both a Desk snapshot and a recorded frame omit the floating panel. Other screen-sharing clients choose their own capture filters. Re-check authorization on each updated Mac.
+
+During acceptance, complete one live short website check with the participant's permission. When testing the public download, perform this step after installing that verified download. Review the picture, both voices and the answer on Strix. Check the restricted Drive checksum and Slack link readback. Verify the confirmed receipt and that the recognizer stopped. The actual résumé and site are required only for the corresponding guided modes. Never start a real interview as a deployment test.
 
 ## 4. Publish and check the download
 
@@ -76,9 +80,9 @@ Check the public release links, verify the downloaded app on another compatible 
 
 ### Check the illustrated guide
 
-The [Guide screenshots workflow](https://github.com/newdarwindev/roleplay-desk/actions/workflows/guide.yml) runs on trusted main changes to the UI, fixtures and guide. Strix renders the workspace in an isolated virtual display. A disposable hosted Mac builds only the AppKit menu and runs the two practice pages. If the hosted pool is unavailable, dispatch the workflow on main and select the alternate architecture. The recorder release always targets Apple Silicon.
+The [Guide screenshots workflow](https://github.com/newdarwindev/roleplay-desk/actions/workflows/guide.yml) runs on trusted main changes to the UI, fixtures and guide. Strix renders the workspace in an isolated virtual display. A disposable hosted Mac builds the AppKit menu and floating panel fixtures and runs the two practice pages. If the hosted pool is unavailable, dispatch the workflow on main and select the alternate architecture. The Mac job also exercises the packaged browser control path and captures a WebKit snapshot of the floating panel with fictional data. The recorder release always targets Apple Silicon.
 
-Verify both `revision.txt` files on the [guide-media branch](https://github.com/newdarwindev/roleplay-desk/tree/guide-media) match the screenshot run and commit. That branch contains only generated PNGs and their revision stamps. Never substitute images from the personal desktop. Once Pages and both capture jobs succeed, run `python tests/guide_site.py --live` with Playwright and Chromium or Google Chrome installed. This checks all 32 unique screenshots, mobile layout, internal links and keyboard navigation.
+Verify both `revision.txt` files on the [guide-media branch](https://github.com/newdarwindev/roleplay-desk/tree/guide-media) match the screenshot run and commit. That branch contains only generated PNGs and their revision stamps. Never substitute images from the personal desktop. Once Pages and both capture jobs succeed, run `python tests/guide_site.py --live` with Playwright and Chromium or Google Chrome installed. This checks all 35 unique screenshots, mobile layout, internal links and keyboard navigation.
 
 ## Recovery
 
