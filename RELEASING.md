@@ -49,6 +49,15 @@ scripts/desk health
 /usr/bin/python3 tests/latency.py build/reference.wav
 ~~~
 
+For a full export test, fetch the generated guide images and run the Mac check below. It uses fictional screens and two existing prompts in continuous 48 kHz and 44.1 kHz tracks. It verifies the full 15-minute export, the 13,500 decoded video frames and the position of both spoken samples in every minute. The test uses temporary files and never opens a device.
+
+~~~sh
+git fetch origin refs/heads/guide-media:refs/remotes/origin/guide-media
+/usr/bin/python3 -B tests/export_duration.py
+~~~
+
+For a longer transport check, reserve the idle desk and run `/usr/bin/python3 -B tests/endurance.py` on the test Mac. It paces two different prerecorded prompts through the installed relay at 48 kHz and 44.1 kHz for 15 minutes. Verify 30 channel-labelled captions, 15 example submissions, zero dropped frames and a clean worker exit. Use `--minutes 1` for a quick diagnostic. This replay uses temporary state. It never opens the camera, microphone or screen, never submits a delivery and cannot provide a live pass.
+
 Complete one live short website check with the participant's permission. Review the picture, both voices and the answer on Strix. Check the restricted Drive checksum and Slack link readback. Verify the confirmed receipt and that the recognizer stopped. The actual résumé and site are required only for the corresponding guided modes. Never start a real interview as a deployment test.
 
 ## 4. Publish and check the download
@@ -64,6 +73,12 @@ gh release download "v$version" --dir build/download
 ~~~
 
 Check the public release links, verify the downloaded app on another compatible Mac and confirm the Strix connection. Update the README and the guide under `docs/`, including changes, links and compatibility. Verify the public site from the second Mac.
+
+### Check the illustrated guide
+
+The [Guide screenshots workflow](https://github.com/newdarwindev/roleplay-desk/actions/workflows/guide.yml) runs on trusted main changes to the UI, fixtures and guide. Strix renders the workspace in an isolated virtual display. A disposable hosted Mac builds only the AppKit menu and runs the two practice pages. If the hosted pool is unavailable, dispatch the workflow on main and select the alternate architecture. The recorder release always targets Apple Silicon.
+
+Verify both `revision.txt` files on the [guide-media branch](https://github.com/newdarwindev/roleplay-desk/tree/guide-media) match the screenshot run and commit. That branch contains only generated PNGs and their revision stamps. Never substitute images from the personal desktop. Once Pages and both capture jobs succeed, run `python tests/guide_site.py --live` with Playwright and Chromium or Google Chrome installed. This checks all 32 unique screenshots, mobile layout, internal links and keyboard navigation.
 
 ## Recovery
 
