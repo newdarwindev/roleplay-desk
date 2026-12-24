@@ -57,6 +57,19 @@ class StepTest(unittest.TestCase):
             ],
         )
 
+    def test_linked_practice_and_clean_mode(self):
+        first = "result = old_fields <= new_fields\n"
+        second = "result = len(old_fields - new_fields)\n"
+        self.assertIn("typo", [row[3] for row in steps.changes("", first)])
+        for source, target in [("", first), (first, second)]:
+            self.assertEqual(run(source, target), run(source, target, utf16=True))
+            self.assertFalse(
+                any(
+                    kind in {"typo", "repair"}
+                    for *_, kind in steps.changes(source, target, slips=False)
+                )
+            )
+
     def test_interior_insertions_and_deletions(self):
         rng = random.Random(3)
         alphabet = "  abλΔ(){}[]0123🧪\n\r\t=😀例,."

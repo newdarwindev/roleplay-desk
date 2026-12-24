@@ -55,7 +55,10 @@ def changes(original, target, *, utf16=False, slips=True):
             token = after.lstrip()
             if token and token[0].isalnum():
                 words += 1
-            if slips and len(token) >= 4 and token.isalpha() and words >= 3:
+            # Use only letters for the swapped pair, including the last word
+            # of a snake_case name such as new_fields in the longer practice.
+            tail = token.rsplit("_", 1)[-1]
+            if slips and len(tail) >= 4 and tail.isalpha() and words >= 3:
                 middle = len(after) - 3
                 if after[middle] != after[middle + 1]:
                     slip = (
