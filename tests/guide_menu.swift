@@ -43,7 +43,8 @@ private final class MenuShot: NSObject {
     // Some AppKit releases omit popup windows from NSApp.windows. Accept a
     // WindowServer ID only for a new on-screen window owned by this process.
     guard let number = window?.windowNumber ?? ownWindows().subtracting(existing).first else {
-      fatalError("No private menu window appeared")
+      print("Menu dismissed before its own window appeared.")
+      return
     }
     let shot = Process()
     shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -53,9 +54,9 @@ private final class MenuShot: NSObject {
     if (try? Data(contentsOf: file).count) ?? 0 < 3000 {
       guard let view = window?.contentView,
         let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
-      else { fatalError("No AppKit menu view") }
+      else { return }
       view.cacheDisplay(in: view.bounds, to: bitmap)
-      try! bitmap.representation(using: .png, properties: [:])!.write(to: file)
+      try? bitmap.representation(using: .png, properties: [:])?.write(to: file, options: .atomic)
     }
   }
 }
@@ -65,18 +66,35 @@ private func captureMenu(_ menu: NSMenu, to file: URL) {
   precondition(ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted")
   precondition(ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true")
   guard let screen = NSScreen.main else { fatalError("No hosted screen") }
-  let shot = MenuShot(menu, file: file)
-  let t = Timer(
-    timeInterval: 0.55, target: shot, selector: #selector(MenuShot.save),
-    userInfo: nil, repeats: false)
-  RunLoop.main.add(t, forMode: .common)
-  RunLoop.main.add(t, forMode: .eventTracking)
-  menu.popUp(
-    positioning: nil,
-    at: NSPoint(x: screen.visibleFrame.midX - 112, y: screen.visibleFrame.maxY - 60), in: nil)
-  guard let picture = NSImage(contentsOf: file), picture.size.width > 170 else {
-    fatalError("Menu capture failed")
+  // A hosted desktop can dismiss the popup during its initial activation.
+  // Retry only our own menu and invalidate the prior timer before reopening.
+  for attempt in 1...3 {
+    let temporary = file.deletingLastPathComponent()
+      .appendingPathComponent(".capture-\(UUID().uuidString).png")
+    defer { try? FileManager.default.removeItem(at: temporary) }
+    NSApp.activate(ignoringOtherApps: true)
+    RunLoop.main.run(until: Date().addingTimeInterval(Double(attempt) * 0.18))
+    let shot = MenuShot(menu, file: temporary)
+    let timer = Timer(
+      timeInterval: 0.55, target: shot, selector: #selector(MenuShot.save),
+      userInfo: nil, repeats: false)
+    RunLoop.main.add(timer, forMode: .common)
+    RunLoop.main.add(timer, forMode: .eventTracking)
+    menu.popUp(
+      positioning: nil,
+      at: NSPoint(x: screen.visibleFrame.midX - 112, y: screen.visibleFrame.maxY - 60), in: nil)
+    timer.invalidate()
+    if let data = try? Data(contentsOf: temporary),
+      data.count > 1800, let picture = NSImage(data: data),
+      picture.size.width > 170, picture.size.height > 45,
+      (try? data.write(to: file, options: .atomic)) != nil
+    {
+      print("Captured \(file.lastPathComponent) on attempt \(attempt)")
+      return
+    }
+    print("No usable image for \(file.lastPathComponent) on attempt \(attempt)")
   }
+  fatalError("Native menu capture failed after three attempts")
 }
 
 @MainActor
