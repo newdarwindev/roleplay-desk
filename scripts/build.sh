@@ -26,8 +26,8 @@ done
 plutil -lint "$app/Contents/Info.plist"
 cp build/server.pem VERSION "$resources/"
 printf '%s\n' "$revision" >"$resources/REVISION"
-cp scripts/{desk,client.py,companion.py,exercise.py,compress.py,preflight.py,questions.py,relay.py} "$resources/scripts/"
-cp src/profile_schema.py src/steps.py "$resources/src/"
+cp scripts/{desk,client.py,companion.py,browser_link.py,browser_trust.py,exercise.py,compress.py,preflight.py,questions.py,relay.py} "$resources/scripts/"
+cp src/profile_schema.py src/steps.py src/web_assets.py "$resources/src/"
 npm ci --prefix panel --ignore-scripts --no-audit --no-fund
 npm run build --prefix panel
 /usr/bin/python3 -B scripts/companion.py --pack "$resources/panel"

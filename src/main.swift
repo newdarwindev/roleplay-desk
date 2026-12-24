@@ -101,6 +101,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       item.image = NSImage(systemSymbolName: pair.1, accessibilityDescription: nil)
       entries.append(item)
     }
+    entries[0].toolTip = "Open https://roleplay-desk.local:47652/ in Safari."
     entries[1].toolTip = "Other apps may include this panel in their screen shares."
     entries[4].toolTip = "One change per press. Practice typos are repaired on the next press."
     entries[5].toolTip =
@@ -109,6 +110,12 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       withTitle: "Set up text editing…", action: #selector(editing), keyEquivalent: "")
     grant.target = self
     grant.image = NSImage(systemSymbolName: "accessibility", accessibilityDescription: nil)
+    let trust = menu.addItem(
+      withTitle: "Trust Strix for Safari…", action: #selector(trustBrowser), keyEquivalent: "")
+    trust.target = self
+    trust.toolTip =
+      "Trust only the verified certificate for roleplay-desk.local in this login Keychain, then open Safari."
+    trust.image = NSImage(systemSymbolName: "lock.shield", accessibilityDescription: nil)
     feedback.isEnabled = false
     menu.addItem(feedback)
     menu.addItem(.separator())
@@ -187,6 +194,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       case "start" where self.state == "Ready", "stop" where self.state == "REC": self.toggle()
       case "check": self.check()
       case "editing": self.editing()
+      case "trust-browser": self.trustBrowser()
       case "browser", "overlay": self.companion.act(cmd)
       case "snapshot" where self.state == "REC":
         Task { @MainActor in
@@ -257,6 +265,9 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     permissions.title =
       "Mic " + (mic ? "✓" : "—") + "    Screen " + (screen ? "✓" : "—")
       + "    Editing " + (AXIsProcessTrusted() ? "✓" : "—")
+  }
+  @objc func trustBrowser() {
+    companion.act("trust")
   }
   @objc func editing() {
     let trusted = AXIsProcessTrustedWithOptions(

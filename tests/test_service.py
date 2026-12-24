@@ -14,8 +14,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts import client, relay
-from src import service
+from scripts import browser_link, client, companion, relay
+from src import browser_views, controls, desk, service
 
 WORKER = """
 import json,sys
@@ -79,6 +79,94 @@ class TransportTest(unittest.TestCase):
         )
         self.addCleanup(c.http.close)
         return c
+
+    def web(self, route, token="", info=None, expected=200, **additional):
+        native = self.connect()
+        headers = {"Host": browser_views.HOST, **additional}
+        if token:
+            headers.update(
+                {
+                    "X-Desk-View": token,
+                    "Content-Type": "application/json",
+                    "Origin": browser_views.ORIGIN,
+                    **additional,
+                }
+            )
+        native.http.request(
+            "POST" if token else "GET",
+            route,
+            body=json.dumps(info or {}).encode() if token else None,
+            headers=headers,
+        )
+        response = native.http.getresponse()
+        payload = response.read()
+        self.assertEqual(response.status, expected)
+        self.assertEqual(response.getheader("Cache-Control"), "no-store")
+        return json.loads(payload) if token else payload
+
+    def test_direct_web_origin_starts_unpaired_and_retires_with_its_mac(self):
+        self.assertIn(b"Roleplay Desk", self.web("/"))
+        self.web("/", Host="localhost", expected=404)
+        self.web("/server.pem", expected=404)
+        messages = []
+        bridge = companion.Bridge(
+            self.home, lambda **event: messages.append(event), self.connect
+        )
+        link = browser_link.BrowserLink(bridge, self.connect)
+        self.addCleanup(link.expire)
+        address = link.url()
+        self.assertTrue(address.startswith("https://roleplay-desk.local:47652/#"))
+        invite = address.split("#")[1]
+        self.web("/desk/claim", invite, Origin="https://wrong.invalid", expected=403)
+        token = self.web("/desk/claim", invite)["view"]
+        self.assertNotIn(token, address)
+        self.web("/desk/claim", invite, expected=410)
+        self.assertEqual(self.web("/desk/view", token)["session"], "")
+        marker = self.session.start("paired-mac")
+        end = time.monotonic() + 4
+        while not Path("sessions/paired-mac/events.jsonl").is_file():
+            self.assertLess(time.monotonic(), end)
+            time.sleep(0.02)
+        self.assertNotIn(marker["key"], address)
+        link.poll()
+        self.assertFalse(self.web("/desk/view", token)["session"])
+        path = self.home / ".connection.json"
+        path.write_text(json.dumps(marker))
+        link.poll()
+        self.session.answer("2", "An example", "ready")
+        code = next(iter(controls.presets()))
+        controls.publish(
+            desk.context(local=True), [{"language": "python", "code": code}], False, {}
+        )
+        view = self.web("/desk/view", token)
+        self.assertEqual(view["session"], marker["session"])
+        self.assertNotIn(marker["key"], json.dumps(view))
+        self.assertNotIn(link.owner, json.dumps(view))
+        ref = {"revision": view["revision"], "index": 0}
+        self.web("/desk/copy", token, {**ref, "code": "untrusted"}, expected=400)
+        self.web("/v1/answer", token, expected=403)
+        self.web("/desk/view", token, Authorization="Bearer " + token, expected=403)
+        self.web("/desk/view", token, Host="wrong.invalid", expected=403)
+        self.web("/desk/view", token, Origin="null", expected=403)
+        finished = threading.Event()
+        worker = threading.Thread(target=link.watch, args=(finished,), daemon=True)
+        worker.start()
+        try:
+            self.assertTrue(self.web("/desk/select", token, ref))
+            self.assertEqual(self.web("/desk/copy", token, ref), "Copied")
+            self.assertEqual([m["copy"] for m in messages if "copy" in m], [code])
+            changed = {**ref, "revision": "f" * 64}
+            self.assertEqual(self.web("/desk/copy", token, changed), "Example changed")
+            self.assertTrue(
+                self.web("/desk/reset", token, {"session": "paired-mac", "number": 1})
+            )
+            self.assertEqual(self.web("/desk/view", token)["problem"]["number"], 2)
+        finally:
+            finished.set()
+            worker.join(timeout=1)
+        path.unlink()
+        self.session.stop()
+        self.web("/desk/view", token, expected=410)
 
     def test_authenticated_reset_preserves_active_prompt(self):
         self.session.start("reset")

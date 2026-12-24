@@ -19,13 +19,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import controls, desk, logbook, telemetry
+    from . import browser_views, controls, desk, logbook, telemetry, web_assets
     from .endpoint import read_frames
 else:
+    import browser_views
     import controls
     import desk
     import logbook
     import telemetry
+    import web_assets
     from endpoint import read_frames
 
 CODE = Path(__file__).resolve().parent
@@ -178,6 +180,7 @@ class Controller:
         self.worker = worker
         self.idle = idle
         self.panel = panel
+        self.views = browser_views.BrowserViews()
         self.delivery = None
 
     def expire(self, force=False):
@@ -190,6 +193,28 @@ class Controller:
             ):
                 self.current = None
                 take.close()
+            self.views.expire(self.current.sid if self.current else "")
+
+    def web_panel(self, sid):
+        if not self.current or sid != self.current.sid:
+            raise browser_views.Expired()
+        require(desk.session() == sid, 409, "Recognizer starting")
+        state = controls.snapshot(desk.context(local=True))
+        if state["session"] != sid or state["status"] == "Session ended":
+            raise browser_views.Expired()
+        state["mode"] = (self.current.profile or {}).get("mode", "")
+        return state
+
+    def browser(self, path, token, body):
+        with self.lock:
+            self.views.expire(self.current.sid if self.current else "")
+            reply = self.views.page(path, token, json.loads(body), self.web_panel)
+        # The Mac resolves buttons through its existing, revision-checked
+        # control path. Never hold the audio/session lock while it responds.
+        if isinstance(reply, browser_views.Command):
+            require(reply.ready.wait(5), 503, "Mac did not acknowledge")
+            return reply.result
+        return reply
 
     def dispatch(self, path, headers, body):
         with self.lock:
@@ -201,6 +226,20 @@ class Controller:
                     "transport": "https",
                     "idle_seconds": self.idle,
                 }
+            if path == "/v1/browser":
+                self.views.expire(take.sid if take else "")
+                sid = ""
+                if headers.get("Authorization"):
+                    require(
+                        take is not None
+                        and hmac.compare_digest(
+                            headers["Authorization"], "Bearer " + take.key
+                        ),
+                        403,
+                        "Session unavailable",
+                    )
+                    sid = take.sid
+                return self.views.native(sid, json.loads(body))
             if path == "/v1/sessions":
                 request = json.loads(body)
                 sid = request["session"]
@@ -268,6 +307,7 @@ class Controller:
                 require(cursor >= 0, 400, "Bad cursor")
                 code = take.close()
                 self.current = None
+                self.views.expire("")
                 result = take.events(cursor)
                 result["exit"] = code
                 if desk.session() == take.sid:
@@ -300,9 +340,7 @@ class Controller:
             if path == "/v1/preview":
                 return take.preview(body)
             if path == "/v1/panel":
-                state = controls.snapshot(desk.context(local=True))
-                state["mode"] = (take.profile or {}).get("mode", "")
-                return state
+                return self.web_panel(take.sid)
             if path == "/v1/execute":
                 try:
                     return controls.enqueue(
@@ -378,36 +416,76 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", "application/json")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Content-Length", str(len(encoded)))
         self.end_headers()
         self.wfile.write(encoded)
+
+    def do_HEAD(self):
+        if (
+            self.server.tls
+            and self.headers.get("Host") == browser_views.HOST
+            and self.server.panel_files().serve(self)
+        ):
+            return
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def do_GET(self):
         if self.path == "/v1/health":
             self.send_json(
                 200, self.server.control.dispatch(self.path, self.headers, b"")
             )
+        elif (
+            self.server.tls
+            and self.headers.get("Host") == browser_views.HOST
+            and self.server.panel_files().serve(self)
+        ):
+            return
         else:
             self.send_json(404, {})
 
     def do_POST(self):
         try:
-            require(
-                not self.headers.get("Origin")
-                and self.headers.get("X-Roleplay") == "1",
-                403,
-                "Native client required",
-            )
+            remote = self.path in browser_views.ROUTES
+            if remote:
+                require(
+                    self.server.tls
+                    and self.headers.get("Host") == browser_views.HOST
+                    and self.headers.get("Origin") == browser_views.ORIGIN
+                    and self.headers.get_content_type() == "application/json"
+                    and not self.headers.get("Authorization")
+                    and not self.headers.get("X-Roleplay"),
+                    403,
+                    "Open the paired Strix page",
+                )
+            else:
+                require(
+                    not self.headers.get("Origin")
+                    and self.headers.get("X-Roleplay") == "1",
+                    403,
+                    "Native client required",
+                )
             require(
                 "Transfer-Encoding" not in self.headers, 400, "Use bounded requests"
             )
             size = int(self.headers["Content-Length"])
-            require(0 <= size <= MAX_BATCH, 413, "Batch too large")
+            require(0 <= size <= (512 if remote else MAX_BATCH), 413, "Batch too large")
             body = self.rfile.read(size)
             require(len(body) == size, 400, "Truncated request")
-            self.send_json(
-                200, self.server.control.dispatch(self.path, self.headers, body)
-            )
+            if remote:
+                reply = self.server.control.browser(
+                    self.path, self.headers.get("X-Desk-View", ""), body
+                )
+            else:
+                reply = self.server.control.dispatch(self.path, self.headers, body)
+            self.send_json(200, reply)
+        except browser_views.Expired:
+            self.close_connection = True
+            self.send_json(410, {"error": "View ended"})
         except Error as exc:
             self.close_connection = True
             self.send_json(exc.code, {"error": str(exc)})
@@ -424,7 +502,13 @@ class Server(ThreadingHTTPServer):
         self.control = control
         self.network = ipaddress.ip_network(network, strict=False)
         self.tls = tls
+        self.files = None
         super().__init__(address, Handler)
+
+    def panel_files(self):
+        if self.files is None:
+            self.files = web_assets.PanelFiles(CODE.parent / "panel")
+        return self.files
 
     def verify_request(self, request, client):
         request.settimeout(10)

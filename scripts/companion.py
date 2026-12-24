@@ -1,8 +1,7 @@
-"""Local browser and floating panel for a single Mac. No audio or field data.
+"""Pair the Strix-hosted browser and serve only the native floating panel locally.
 
-The app opens each view with a fresh loopback-only capability. The fragment
-never reaches the HTTP server or the Strix service. A view expires on stop
-and cannot silently follow a different recording.
+A view expires on stop and cannot silently follow another recording. Neither
+view receives the recording key. No audio or personal editor text is served.
 """
 
 import http.client
@@ -18,10 +17,10 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-if __package__:
-    from . import client
-else:
-    import client
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts import browser_link, browser_trust, client
+from src.web_assets import assets
 
 ROOT = Path(__file__).resolve().parents[1] / "panel"
 UNAVAILABLE = (
@@ -31,29 +30,6 @@ UNAVAILABLE = (
     client.Unavailable,
     http.client.HTTPException,
 )
-
-
-def assets(root):
-    """Only files directly used by the renderer, its CSS and font families."""
-    paths = {"index.html"}
-    paths.update(
-        re.findall(
-            r'(?:src|href)="([^"]+\.(?:css|js))"', (root / "index.html").read_text()
-        )
-    )
-    for css in tuple(paths):
-        if css.endswith(".css"):
-            for match in re.findall(
-                r"""url\(['"]?([^'")]+\.woff2)['"]?\)""", (root / css).read_text()
-            ):
-                paths.add(str(Path(css).parent / match))
-    for path in paths:
-        if (
-            not (root / path).resolve().is_relative_to(root.resolve())
-            or not (root / path).is_file()
-        ):
-            raise ValueError("Unexpected web asset")
-    return paths
 
 
 def pack(dest):
@@ -80,7 +56,7 @@ def emit(**values):
     print(json.dumps(values), flush=True)
 
 
-class Expired(Exception):
+class Expired(ValueError):
     pass
 
 
@@ -332,9 +308,11 @@ class LocalServer(ThreadingHTTPServer):
 def main():
     os.umask(0o077)
     bridge = Bridge()
+    remote = browser_link.BrowserLink(bridge)
     with LocalServer(bridge) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         finished = threading.Event()
+        threading.Thread(target=remote.watch, args=(finished,), daemon=True).start()
         threading.Thread(
             target=bridge.watch_problem, args=(finished,), daemon=True
         ).start()
@@ -342,7 +320,13 @@ def main():
             for line in sys.stdin:
                 action = line.strip()
                 try:
-                    if action in ("browser", "overlay"):
+                    if action in ("browser", "trust"):
+                        emit(message="Checking Strix certificate…")
+                        if browser_trust.ensure_trust(install=action == "trust"):
+                            emit(show="browser", url=remote.url())
+                        else:
+                            emit(message="Choose Trust Strix for Safari… in Desk")
+                    elif action == "overlay":
                         emit(show=action, url=server.url())
                     elif action in ("copy", "run"):
                         emit(
@@ -353,13 +337,16 @@ def main():
                     elif action.startswith("keys "):
                         bridge.keys = action.split()[1:]
                     elif action == "expire":
+                        remote.expire()
                         with bridge.lock:
                             bridge.clients.clear()
                             bridge.armed = False
                             bridge.send(clear=True)
                             bridge.cached = None
                             bridge.selected = None
-                except UNAVAILABLE + (Expired,):
+                except browser_trust.TrustError as error:
+                    emit(message=str(error))
+                except UNAVAILABLE:
                     emit(message="Check the active connection")
         finally:
             finished.set()

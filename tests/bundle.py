@@ -45,6 +45,12 @@ def check(app):
         assert (resources / "panel" / name).read_bytes() == (
             Path("panel") / name
         ).read_bytes(), name
+    for path in (
+        "scripts/browser_link.py",
+        "scripts/browser_trust.py",
+        "src/web_assets.py",
+    ):
+        assert (resources / path).read_bytes() == Path(path).read_bytes()
     assert (resources / "src/steps.py").read_bytes() == Path(
         "src/steps.py"
     ).read_bytes()

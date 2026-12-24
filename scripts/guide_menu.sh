@@ -26,6 +26,7 @@ final class MenuDelegate: NSObject, NSApplicationDelegate {
   @objc func openGuide() {}
   @objc func check() {}
   @objc func editing() {}
+  @objc func trustBrowser() {}
   @objc func health() {}
   @objc func show() {}
   @objc func toggle() {}

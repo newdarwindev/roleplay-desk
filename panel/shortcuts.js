@@ -5,7 +5,7 @@
     keys,
     selected = 0,
     version;
-  const onMac = location.protocol === "http:";
+  const onMac = location.protocol === "http:" || location.protocol === "https:";
   const prefix = onMac ? "⌃⌥" : "Ctrl Alt ";
   const key = (action, letter) =>
     !keys || keys.includes(action) ? prefix + letter : "In use";

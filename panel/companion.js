@@ -1,12 +1,16 @@
 "use strict";
-// Only loopback views use this bridge. Strix uses Playwright from disk.
+// Strix serves the browser. Only the floating panel stays on the Mac.
 (() => {
-  if (location.hostname !== "127.0.0.1" || location.protocol !== "http:")
-    return;
-  const token = location.hash.slice(1);
+  const remote =
+    location.protocol === "https:" &&
+    location.hostname === "roleplay-desk.local";
+  const local =
+    location.hostname === "127.0.0.1" && location.protocol === "http:";
+  if (!remote && !local) return;
+  let token = location.hash.slice(1);
   history.replaceState(null, "", "/");
   document.body.classList.add("companion");
-  document.title = "Roleplay Desk · Mac";
+  document.title = remote ? "Roleplay Desk · Strix" : "Roleplay Desk · Mac";
   let current,
     stopped = false,
     misses = 0;
@@ -26,10 +30,11 @@
       box.replaceChildren(glyph("Monitor"), document.createTextNode(label));
   }
   async function request(action, args = {}) {
-    const response = await fetch("/" + action, {
+    const response = await fetch((remote ? "/desk/" : "/") + action, {
       method: "POST",
       cache: "no-store",
       credentials: "omit",
+      keepalive: action === "close",
       headers: { "X-Desk-View": token, "Content-Type": "application/json" },
       body: JSON.stringify(args),
       signal: AbortSignal.timeout(5500),
@@ -67,6 +72,7 @@
         throw Error("Open a new view");
       }
       const next = await request("view");
+      if (stopped) return;
       current = next;
       misses = 0;
       window.showKeys(next.keys);
@@ -76,17 +82,40 @@
         idle(
           stopped
             ? "View ended · reopen from the Desk menu"
-            : "Reconnecting to the Mac…",
+            : remote
+              ? "Reconnecting to Strix…"
+              : "Reconnecting to the Mac…",
         );
       }
     }
     if (!stopped)
       setTimeout(update, document.hidden ? 1600 : current?.session ? 300 : 700);
   }
+  // Safari can reuse a tab when only a new invitation fragment changes.
+  window.addEventListener("hashchange", () => {
+    if (remote && location.hash) location.reload();
+  });
   window.addEventListener("pagehide", () => {
+    if (remote && token && !stopped) request("close").catch(() => {});
     stopped = true;
     idle("View closed");
   });
-  idle("Connecting to the Mac…");
-  update();
+  async function begin() {
+    if (remote && !token) {
+      idle("Open Desk in Safari with ⌃⌥B on your Mac");
+      return;
+    }
+    idle(remote ? "Connecting to Strix…" : "Connecting to the Mac…");
+    if (remote) {
+      try {
+        token = (await request("claim")).view;
+        if (!token) throw Error("Missing pairing");
+      } catch {
+        idle("View ended · reopen from the Desk menu");
+        return;
+      }
+    }
+    update();
+  }
+  begin();
 })();

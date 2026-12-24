@@ -40,7 +40,7 @@ final class MacCompanion: NSObject, WKNavigationDelegate, NSWindowDelegate {
       send(action)
     case "next", "edit":
       status(field.step(edit: action == "edit"))
-    case "copy", "run", "browser":
+    case "copy", "run", "browser", "trust":
       send(action)
     default: break
     }
@@ -159,11 +159,29 @@ final class MacCompanion: NSObject, WKNavigationDelegate, NSWindowDelegate {
       status(String(message.prefix(75)))
     }
     guard let destination = record["show"] as? String, let raw = record["url"] as? String,
-      let url = URL(string: raw), url.scheme == "http", url.host == "127.0.0.1", url.port != nil
+      let url = URL(string: raw), url.user == nil, url.password == nil, url.path == "/",
+      url.query == nil, let invitation = url.fragment,
+      invitation.range(of: #"^[A-Za-z0-9_-]{43}$"#, options: .regularExpression) != nil
     else { return }
     if destination == "browser" {
-      status(NSWorkspace.shared.open(url) ? "Browser view opened" : "Check your browser")
-    } else if destination == "overlay" && requested && canFloat {
+      // Safari honors the hostname-specific login Keychain trust. Never open
+      // the local floating panel in an external browser.
+      guard url.scheme == "https", url.host == "roleplay-desk.local", url.port == 47652,
+        let safari = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Safari")
+      else {
+        status("Check Safari and Strix")
+        return
+      }
+      NSWorkspace.shared.open(
+        [url], withApplicationAt: safari, configuration: NSWorkspace.OpenConfiguration()
+      ) { app, error in
+        DispatchQueue.main.async {
+          self.status(app != nil && error == nil ? "Browser view opened" : "Check Safari")
+        }
+      }
+    } else if destination == "overlay" && requested && canFloat && url.scheme == "http"
+      && url.host == "127.0.0.1" && url.port != nil
+    {
       requested = false
       float(url)
     }

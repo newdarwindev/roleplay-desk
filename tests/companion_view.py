@@ -1,4 +1,4 @@
-"""Browser interaction against the actual loopback service and bundled renderer."""
+"""Exercise both the Mac-only floating view and the Strix browser origin."""
 
 import json
 import shutil
@@ -55,7 +55,6 @@ def check(browser, target=None, root=ROOT / "panel"):
                 page.evaluate("document.fonts.ready")
                 if target:
                     target.mkdir(parents=True, exist_ok=True)
-                    page.screenshot(path=str(target / "browser.png"))
                     if sys.platform == "darwin":
                         binary = ROOT / "build/guide-menu/float"
                         binary.parent.mkdir(parents=True, exist_ok=True)
@@ -110,6 +109,107 @@ def check(browser, target=None, root=ROOT / "panel"):
     )
 
 
+def direct_browser(browser, target=None, root=ROOT / "panel"):
+    """Exercise the real renderer at the Strix origin with synthetic controller replies."""
+    from src.browser_views import ORIGIN, BrowserViews, Command, Expired, key
+    from src.web_assets import MIME, assets
+
+    allowed = assets(root)
+    view = BrowserViews()
+    api = Fictional()
+    owner = key()
+    ticket = view.native(
+        api.sid,
+        {
+            "owner": owner,
+            "action": "open",
+            "keys": ["copy", "run", "next", "edit", "reset"],
+        },
+    )["invitation"]
+    errors = []
+    copied = []
+    remote = browser.new_page(viewport={"width": 1280, "height": 780})
+    remote.set_default_timeout(5500)
+    remote.on("pageerror", lambda exc: errors.append(str(exc)))
+
+    def snapshot(sid):
+        assert sid == api.sid
+        return {**api.request("panel"), "revision": str(api.number) * 64}
+
+    def reply(route):
+        request = route.request
+        if not request.url.startswith(ORIGIN + "/") or request.method not in {
+            "GET",
+            "POST",
+        }:
+            errors.append("Unexpected network destination")
+            route.abort()
+            return
+        path = request.url[len(ORIGIN) :]
+        if request.method == "GET":
+            file = path[1:] or "index.html"
+            if file not in allowed:
+                route.fulfill(status=404, body="")
+            else:
+                route.fulfill(path=root / file, content_type=MIME[Path(file).suffix])
+            return
+        assert request.headers["origin"] == ORIGIN
+        assert "#" not in request.url and "authorization" not in request.headers
+        try:
+            result = view.page(
+                path, request.headers["x-desk-view"], request.post_data_json, snapshot
+            )
+        except Expired:
+            route.fulfill(status=410, json={})
+            return
+        if isinstance(result, Command):
+            action = result.message["action"]
+            if action == "select":
+                result = True
+            elif action == "copy":
+                copied.append(result.message["info"]["index"])
+                result = "Copied"
+            elif action == "run":
+                result = "Opened on Strix"
+            elif action == "reset":
+                api.number += 1
+                result = True
+        route.fulfill(json=result)
+
+    remote.route("**/*", reply)
+    try:
+        remote.goto(ORIGIN + "/")
+        expect(remote.locator("#answer")).to_contain_text("Open Desk in Safari")
+        assert not remote.locator(".example").count()
+        remote.goto(ORIGIN + "/#" + ticket)
+        expect(remote.locator("#spoken")).to_contain_text("intersection")
+        assert remote.url == ORIGIN + "/"
+        assert remote.title() == "Roleplay Desk · Strix"
+        expect(remote.locator(".katex-html").first).to_be_visible()
+        expect(remote.locator("#reset-problem kbd")).to_have_text("⌃⌥P")
+        expect(remote.locator("#profile")).to_be_hidden()
+        expect(remote.locator("#terminals")).to_be_hidden()
+        remote.evaluate("document.fonts.ready")
+        if target:
+            remote.screenshot(path=str(target / "browser.png"))
+        remote.click('[data-action="copy"]')
+        expect(remote.locator("#shortcut-note")).to_contain_text("next word")
+        assert copied == [0]
+        run = remote.locator('[data-action="run"]')
+        run.click()
+        expect(run).to_have_text("Opened on Strix")
+        remote.click("#reset-problem")
+        expect(remote.locator(".example")).to_have_count(0)
+        view.expire("")
+        expect(remote.locator("#answer")).to_contain_text("View ended")
+        assert not errors, errors
+    finally:
+        remote.close()
+    print(
+        "Strix origin, unpaired waiting page, fragment cleanup, paired controls and expiry passed."
+    )
+
+
 if __name__ == "__main__":
     with sync_playwright() as pw:
         path = (
@@ -121,6 +221,11 @@ if __name__ == "__main__":
         )
         try:
             check(
+                browser,
+                Path(sys.argv[1]) if len(sys.argv) > 1 else None,
+                Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "panel",
+            )
+            direct_browser(
                 browser,
                 Path(sys.argv[1]) if len(sys.argv) > 1 else None,
                 Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "panel",
