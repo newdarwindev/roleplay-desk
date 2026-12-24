@@ -1,3 +1,79 @@
 # Roleplay Desk
 
-Mac capture and live English practice captions on Strix. A human-operated assistant supplies responses through a separate terminal channel. No model API key required.
+![Strix CI](https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml/badge.svg)
+
+The Mac records the main display, system sound and default microphone. A temporary
+English speech recognizer on Strix receives two audio channels over SSH. The Term
+workspace shows the transcript and a manually supplied answer. No model API key
+or open network port is required.
+
+## Installation
+
+On the Mac use macOS 27 or later, Xcode with Swift and Python 3.9, Homebrew
+FFmpeg at `/opt/homebrew/bin`, and an authorized SSH alias named `strix`.
+Strix needs Python 3.14 with venv, tmux, kitty, wmctrl, an X11 session on :0,
+and the Term desktop at index zero.
+
+```sh
+scripts/strix.sh
+scripts/display.sh
+scripts/build.sh
+open "$HOME/Applications/Roleplay Desk.app"
+```
+
+Grant the app Microphone and Screen & System Audio Recording access in
+Privacy & Security. Quit and reopen if requested. The local build is ad hoc
+signed, so rebuilding may require a new grant. Quit Desk before rebuilding.
+
+The default recognizer is faster-whisper base.en in CPU int8 mode.
+For the tested NVIDIA setup install nvidia-cublas-cu12==12.4.5.8 and
+nvidia-cudnn-cu12==9.1.0.70 in ~/.roleplay-venv on Strix, then create
+~/roleplay-desk/gpu. A file named cpu-only in the same directory forces CPU.
+Only enable GPU after a successful replay.
+
+## Run a practice session
+
+1. Open the browser and check that unrelated notifications are hidden.
+2. Use **Control + Option + R** or **◉ Desk → Start / Stop**. Wait for
+   **REC** on the Mac and **Listening** on Strix. The shortcut toggles recording.
+3. System audio is labeled INTERVIEWER. The microphone starts as YOU.
+   For one-person roleplay say “Interviewer” or “Candidate” at the beginning
+   of a turn, with a short pause before changing roles. These are channel and
+   spoken labels. They cannot identify people from voice alone. Speaker sound
+   can also appear in the mic transcript. The operator should ignore duplicates.
+4. The operator reads `scripts/desk listen` and pipes a short first-person
+   response to `scripts/desk answer SESSION_ID`. The ID is the timestamp
+   directory in the listener's first line. The answer replaces the previous
+   one. Use `scripts/desk snapshot` for a single local latest.png during
+   recording if a coding exercise needs visual context. The relay sends no video.
+5. Stop recording. The Mac finalizes original.mp4, closes the SSH stream,
+   mixes audio, scales to 1440 pixels wide at 15 fps, and checks the entire MP4.
+   Look in `~/Movies/Roleplay Desk/SESSION_ID/` for Roleplay-SESSION_ID.mp4,
+   captions.jsonl and relay.log. Use `scripts/desk status` to diagnose grants.
+   If encoding fails, retry with `python3 scripts/compress.py "SESSION_DIR"`.
+6. The operator uploads the verified MP4 via Google Drive, confirms the
+   remote file and access, sends its link to the agreed Slack destination
+   and verifies the message. Only then remove that session's original.mp4.
+   The app does not hold cloud credentials, upload on its own or delete originals.
+
+The operator must remain active to answer. The terminal retains its last answer.
+Transcripts and that answer remain in ~/roleplay-desk/sessions on Strix.
+The SSH process exits on EOF. During interruptions the Mac queues up to 6000 audio
+packets and retries. Some captions can be lost. Recording remains local.
+
+## Verification
+
+```sh
+python3 -m unittest discover -s tests -p test_relay.py
+python3 tests/mac_relay.py build/reference.wav
+python3 tests/disconnect.py build/reference.wav
+```
+
+The replay uses the existing [Whisper speech sample](https://github.com/ggml-org/whisper.cpp/tree/master/samples)
+downloaded by scripts/strix.sh. It exercises both channel formats and replaces the
+active display. Run only outside a session. Main-branch CI uses the repository's
+self-hosted Strix runner and its prepared venv. It tests framing, resampling,
+speaker labels, terminal output and recognition on CPU. The Mac still needs a
+live display and mic check with audible playback. Verify input levels on both
+tracks, a readable screenshot, a manual answer on Term, the compressed file,
+endpoint shutdown and private delivery before a user trial.

@@ -95,7 +95,6 @@ def recognize(model, samples):
 
 
 def serve(session):
-    from faster_whisper import WhisperModel
 
     if not re.fullmatch(r"[a-zA-Z0-9-]{1,64}", session):
         raise ValueError("invalid session")
@@ -113,14 +112,36 @@ def serve(session):
     tmp.write_text(session)
     tmp.replace("active")
     emit("STATUS", "Loading speech recognition")
-    device = "cuda" if Path("gpu").exists() else "cpu"
-    model = WhisperModel(
-        "base.en",
-        device=device,
-        compute_type="float16" if device == "cuda" else "int8",
-        cpu_threads=6,
-        local_files_only=True,
-    )
+    from faster_whisper import WhisperModel
+
+    def load(device):
+        return WhisperModel(
+            "base.en",
+            device=device,
+            compute_type="float16" if device == "cuda" else "int8",
+            cpu_threads=6,
+            local_files_only=True,
+        )
+
+    device = "cuda" if Path("gpu").exists() and not Path("cpu-only").exists() else "cpu"
+    if device == "cuda":
+        try:
+            model = load(device)
+            # Warm the kernels so the first question does not pay initialization cost.
+            list(
+                model.transcribe(
+                    np.zeros(RATE, dtype=np.float32),
+                    language="en",
+                    beam_size=1,
+                    temperature=0,
+                )[0]
+            )
+        except (ValueError, RuntimeError, OSError) as error:
+            print(error, file=sys.stderr)
+            device = "cpu"
+            model = load(device)
+    else:
+        model = load(device)
     emit("STATUS", "Listening · " + device.upper())
     roles = Roles()
     segments = [Segment(), Segment()]
@@ -146,4 +167,19 @@ def serve(session):
 
 
 if __name__ == "__main__":
+    if Path("gpu").exists() and "ROLEPLAY_LIBS" not in os.environ:
+        libraries = list(
+            Path(sys.prefix).glob("lib/python*/site-packages/nvidia/*/lib")
+        )
+        if libraries:
+            os.environ["ROLEPLAY_LIBS"] = "1"
+            os.environ["LD_LIBRARY_PATH"] = os.pathsep.join(
+                [str(lib) for lib in libraries]
+                + (
+                    [os.environ["LD_LIBRARY_PATH"]]
+                    if "LD_LIBRARY_PATH" in os.environ
+                    else []
+                )
+            )
+            os.execv(sys.executable, [sys.executable, "-u", *sys.argv])
     serve(sys.argv[1])
