@@ -1,0 +1,36 @@
+name: Release
+run-name: Deploy ${{ inputs.revision }} to Strix
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full commit SHA at the trusted main branch tip
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: release-strix
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'newdarwindev/roleplay-desk' && github.ref == 'refs/heads/main' && inputs.revision == github.sha
+    runs-on: [self-hosted, linux, x64, strix]
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify client, controller, speech and mock website
+        run: scripts/ci.sh
+      - name: Deploy the private LAN controller and test a transient worker
+        run: deploy/install.sh
+      - name: Export the public certificate and tested revision for the Mac build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-trust
+          path: |
+            build/server.pem
+            build/revision
+          if-no-files-found: error
+          retention-days: 7

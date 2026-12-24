@@ -3,7 +3,7 @@
 ![Strix CI](https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml/badge.svg)
 
 The Mac records the main display, system sound and default microphone. A temporary
-English speech recognizer on Strix receives two audio channels over SSH. The Term
+English speech recognizer on Strix receives two audio channels over HTTPS. The Term
 workspace shows the transcript and a manually supplied answer. No model API key
 or inbound network access is required. The one-question check serves its page
 only on the Mac's loopback interface.
@@ -11,20 +11,21 @@ only on the Mac's loopback interface.
 ## Installation
 
 On the Mac use macOS 27 or later, Xcode with Swift and Python 3.9, Homebrew
-FFmpeg at `/opt/homebrew/bin`, and an authorized SSH alias named `strix`.
+FFmpeg at `/opt/homebrew/bin`, and the public certificate from the Strix release job.
 Strix needs Python 3.14 with venv, tmux, kitty, wmctrl, an X11 session on :0,
 and the Term desktop at index zero.
 
 ```sh
-scripts/strix.sh
-scripts/display.sh
 scripts/build.sh
+scripts/display.sh
 open "$HOME/Applications/Roleplay Desk.app"
 ```
 
 Grant the app Microphone and Screen & System Audio Recording access in
 Privacy & Security. Quit and reopen if requested. The local build is ad hoc
 signed, so rebuilding may require a new grant. Quit Desk before rebuilding.
+
+Run `scripts/strix.sh` once on the Strix desktop account. Deploy the controller using the Release workflow. It advertises `roleplay-desk.local` on the private network. The Mac requests a new worker without a login, keeps a temporary session key, and sends audio in ordered HTTPS requests. The release client includes the public TLS certificate.
 
 The default recognizer is faster-whisper base.en in CPU int8 mode.
 For the tested NVIDIA setup install nvidia-cublas-cu12==12.4.5.8 and
@@ -71,7 +72,7 @@ for practice and diagnostics.
    directory in the listener's first line. The answer replaces the previous
    one. Use `scripts/desk snapshot` for a single local latest.png during
    recording if a coding exercise needs visual context. The relay sends no video.
-5. Stop recording. The Mac finalizes original.mp4, closes the SSH stream,
+5. Stop recording. The Mac finalizes original.mp4, stops the HTTPS session,
    mixes audio, scales to 1440 pixels wide at 15 fps, and checks the entire MP4.
    Look in `~/Movies/Roleplay Desk/SESSION_ID/` for Roleplay-SESSION_ID.mp4,
    captions.jsonl and relay.log. Use `scripts/desk status` to diagnose grants.
@@ -83,7 +84,7 @@ for practice and diagnostics.
 
 The operator must remain active to answer. The terminal retains its last answer.
 Transcripts and that answer remain in ~/roleplay-desk/sessions on Strix.
-The SSH process exits on EOF. During interruptions the Mac queues up to 6000 audio
+The temporary recognizer exits on stop or idle timeout. During interruptions the Mac queues up to 6000 audio
 packets and retries. Some captions can be lost. Recording remains local.
 
 ## Verification

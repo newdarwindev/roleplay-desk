@@ -1,6 +1,7 @@
 """Pace reference speech through the installed relay and time final caption arrival."""
 
 import json
+import secrets
 import struct
 import subprocess
 import sys
@@ -9,9 +10,11 @@ import time
 import wave
 from pathlib import Path
 
-relay = Path.home() / "Applications/Roleplay Desk.app/Contents/Resources/relay.py"
+relay = (
+    Path.home() / "Applications/Roleplay Desk.app/Contents/Resources/scripts/relay.py"
+)
 with tempfile.TemporaryDirectory() as tmp, wave.open(sys.argv[1]) as w:
-    root = Path(tmp) / "paced-replay"
+    root = Path(tmp) / ("paced-replay-" + secrets.token_hex(8))
     root.mkdir()
     log = root / "captions.jsonl"
     proc = subprocess.Popen(

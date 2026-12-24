@@ -125,7 +125,10 @@ def verify_capture(folder):
     )
     log = (folder / "relay.log").read_text().splitlines()
     require(
-        "endpoint exit 0" in log and "dropped 0" in log and "reconnecting" not in log,
+        "transport https" in log
+        and "endpoint exit 0" in log
+        and "dropped 0" in log
+        and "reconnecting" not in log,
         "Relay interrupted",
     )
     video = folder / f"Roleplay-{folder.name}.mp4"
@@ -246,7 +249,9 @@ def real(sid, data):
     validate_context(data)
     path, record = receipt(sid)
     require(
-        record["phase"] == "passed" and sorted(data["targets"]) == record["targets"],
+        record["phase"] == "passed"
+        and record.get("transport") == "https"
+        and sorted(data["targets"]) == record["targets"],
         "No matching delivery pass",
     )
     require(
@@ -316,6 +321,7 @@ class Check:
                 {
                     "session": self.sid,
                     "phase": "captured",
+                    "transport": "https",
                     "targets": self.targets,
                     "sha256": checksum,
                 },

@@ -1,6 +1,7 @@
-"""Replay an existing fixture through the installed app's actual SSH relay."""
+"""Replay an existing fixture through the installed app's actual HTTPS relay."""
 
 import json
+import secrets
 import struct
 import subprocess
 import sys
@@ -8,10 +9,12 @@ import tempfile
 from pathlib import Path
 
 fixture = Path(sys.argv[1])
-relay = Path.home() / "Applications/Roleplay Desk.app/Contents/Resources/relay.py"
+relay = (
+    Path.home() / "Applications/Roleplay Desk.app/Contents/Resources/scripts/relay.py"
+)
 with tempfile.TemporaryDirectory(prefix="fixture-") as tmp:
     root = Path(tmp)
-    session = root / "replay-1"
+    session = root / ("replay-1-" + secrets.token_hex(8))
     session.mkdir()
     payload = bytearray()
     for channel, enc, rate, size in [(0, "f32le", 48000, 4), (1, "s16le", 44100, 2)]:

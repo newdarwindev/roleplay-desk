@@ -1,0 +1,174 @@
+"""Use a real loopback TLS server and a short-lived test worker. Never open a real mic."""
+
+import io
+import json
+import os
+import ssl
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts import client, relay
+from src import service
+
+WORKER = """
+import json,sys
+from pathlib import Path
+sid=sys.argv[1]
+p=Path("sessions")/sid
+Path("active").write_text(sid)
+with (p/"events.jsonl").open("w",buffering=1) as stream:
+    def emit(role,text,at):
+        print(json.dumps(dict(role=role,text=text,at=at)),file=stream)
+    emit("STATUS","Listening · TEST",1)
+    emit("INTERVIEWER","One question?",2)
+    (p/"frames").write_bytes(sys.stdin.buffer.read())
+    emit("STATUS","Session ended",3)
+"""
+FRAME = struct.pack("<BI", 1, 4) + b"abcd"
+
+
+def fake_worker(sid):
+    return subprocess.Popen([sys.executable, "-c", WORKER, sid], stdin=subprocess.PIPE)
+
+
+class TransportTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.root.cleanup)
+        cls.cert = Path(cls.root.name) / "server.pem"
+        subprocess.run(
+            ["deploy/certificate.sh", cls.root.name],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        cls.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        cls.tls.load_cert_chain(cls.cert, cls.cert.with_suffix(".key"))
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(temp.name)
+        self.home = Path(temp.name)
+        self.control = service.Controller(worker=fake_worker)
+        self.server = service.Server(
+            ("127.0.0.1", 0), self.control, "127.0.0.0/8", self.tls
+        )
+        self.addCleanup(self.server.server_close)
+        thread = threading.Thread(
+            target=self.server.serve_forever, args=(0.03,), daemon=True
+        )
+        thread.start()
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(self.server.shutdown)
+        self.session = self.connect()
+
+    def connect(self, key=""):
+        c = client.Client(
+            key, self.cert, host="localhost", port=self.server.server_port
+        )
+        self.addCleanup(c.http.close)
+        return c
+
+    def test_session_lifetime_and_recovery(self):
+        self.assertFalse(self.session.request("health")["busy"])
+        auth = self.session.start("check")
+        self.assertTrue(self.session.request("health")["busy"])
+        with self.assertRaises(client.Unavailable):
+            self.connect().start("overlap")
+        with self.assertRaises(client.Unavailable):
+            self.connect().request("context")
+        with self.assertRaises(client.Unavailable):
+            self.session.audio(b"invalid frame")
+        self.session.audio(FRAME)
+        # An acknowledgement lost in transit may trigger the same sequence twice.
+        self.session.number = 0
+        self.session.http.close()
+        self.session.audio(FRAME)
+        self.session.audio(FRAME)
+        reply = self.session.stop()
+        self.assertEqual(reply["exit"], 0)
+        self.assertEqual(reply["events"][-1]["text"], "Session ended")
+        self.assertEqual(Path("sessions/check/frames").read_bytes(), FRAME * 2)
+        self.assertFalse(self.session.request("health")["busy"])
+        with self.assertRaises(client.Unavailable):
+            self.session.start("check")
+        second = self.connect()
+        self.assertNotEqual(second.start("next")["key"], auth["key"])
+        with self.assertRaises(client.Unavailable):
+            self.connect(auth["key"]).request("stop")
+        second.stop()
+
+    def test_expired(self):
+        self.control.idle = 0.15
+        self.session.start("silent")
+        proc = self.control.current.child
+        proc.wait(timeout=4)
+        self.assertFalse(self.session.request("health")["busy"])
+        with self.assertRaises(client.Unavailable):
+            self.session.audio(FRAME)
+
+    def test_cli_and_caption_output(self):
+        folder = self.home / "operator"
+        folder.mkdir()
+        link = self.home / ".connection.json"
+        frames = relay.queue.Queue()
+        with patch.object(relay, "Client", return_value=self.session):
+            t = threading.Thread(
+                target=relay.transmit, args=(frames, folder), daemon=True
+            )
+            t.start()
+            try:
+                frames.put(FRAME)
+                until = time.monotonic() + 4
+                log = folder / "captions.jsonl"
+                while time.monotonic() < until and (
+                    not log.exists() or "One question" not in log.read_text()
+                ):
+                    time.sleep(0.025)
+                self.assertTrue(link.is_file())
+                self.assertEqual(link.stat().st_mode & 0o777, 0o600)
+                key = json.loads(link.read_text())["key"]
+                operator = self.connect(key)
+                with patch.object(client, "Client", return_value=operator):
+
+                    def run(cmd, body=""):
+                        return client.operate(cmd.split(), io.StringIO(body), self.home)
+
+                    self.assertEqual(run("context")["question_at"], "2")
+                    run("answer operator 2", "First answer")
+                    self.assertEqual(run("context")["response"]["text"], "First answer")
+                    run("stream operator 2", "One\nTwo\n.\n")
+                    self.assertEqual(run("context")["response"]["text"], "One\nTwo")
+                    with self.assertRaises(client.Unavailable):
+                        run("answer operator 1", "Stale")
+                    with self.assertRaises(ValueError):
+                        run("stream operator 2", "Partial")
+                    self.assertEqual(run("context")["response"]["phase"], "interrupted")
+            finally:
+                frames.put(None)
+                t.join(5)
+        self.assertFalse(link.exists())
+        self.assertNotIn(key, (self.home / ".last-context.json").read_text())
+        self.assertEqual(run("context")["status"], "Session ended")
+        self.assertEqual(len(log.read_text().splitlines()), 3)
+
+    def test_wrong_certificate_fails(self):
+        with tempfile.TemporaryDirectory() as other:
+            script = Path(__file__).resolve().parents[1] / "deploy/certificate.sh"
+            subprocess.run([str(script), other], check=True, stdout=subprocess.DEVNULL)
+            bad = client.Client(
+                certificate=Path(other) / "server.pem",
+                host="localhost",
+                port=self.server.server_port,
+            )
+            with self.assertRaises(ssl.SSLCertVerificationError):
+                bad.request("health")

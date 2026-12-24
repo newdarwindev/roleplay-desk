@@ -1,0 +1,18 @@
+[Unit]
+Description=Roleplay Desk local HTTPS controller
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/roleplay-desk
+ExecStart=/bin/bash %h/.local/share/roleplay-desk/current/deploy/start.sh
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=28
+UMask=0077
+NoNewPrivileges=yes
+KillMode=control-group
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+[Install]
+WantedBy=default.target

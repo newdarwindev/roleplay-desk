@@ -1,6 +1,7 @@
 """Replay a two-track demo recording over the actual relay without playing sound."""
 
 import json
+import secrets
 import struct
 import subprocess
 import sys
@@ -31,7 +32,7 @@ def channel(n):
 
 tracks = [channel(0), channel(1)]
 with tempfile.TemporaryDirectory() as tmp:
-    folder = Path(tmp) / "echo-test"
+    folder = Path(tmp) / ("echo-test-" + secrets.token_hex(8))
     folder.mkdir()
     proc = subprocess.Popen(
         [sys.executable, "scripts/relay.py", str(folder)], stdin=subprocess.PIPE

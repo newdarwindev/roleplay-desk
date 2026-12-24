@@ -1,4 +1,4 @@
-"""One SSH connection owns one recognizer. No listening TCP port."""
+"""Read framed audio from the on-demand HTTP worker and write caption events."""
 
 import json
 import os

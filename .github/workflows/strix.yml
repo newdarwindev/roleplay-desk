@@ -7,18 +7,12 @@ permissions:
   contents: read
 jobs:
   test:
+    if: github.repository == 'newdarwindev/roleplay-desk' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, linux, x64, strix]
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Verify captions, framing, terminal and speech recognition
-        run: |
-          source "$HOME/.roleplay-venv/bin/activate"
-          ruff check src scripts tests
-          python -m unittest discover -s tests -v
-          python tests/speech.py "$HOME/roleplay-desk/reference.wav"
-          python tests/mock_speech.py
-      - name: Play the offline mock in Chromium
-        run: ~/.roleplay-venv/bin/python tests/browser.py
+      - name: Verify HTTPS, operator, speech recognition and browser
+        run: scripts/ci.sh

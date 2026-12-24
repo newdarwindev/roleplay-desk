@@ -63,6 +63,7 @@ class PreflightTest(unittest.TestCase):
                 "session": SID,
                 "targets": ["drive", "slack"],
                 "phase": "captured",
+                "transport": "https",
                 "sha256": gate.digest(clip),
             }
             gate.save(folder / "check.json", record)
@@ -128,7 +129,7 @@ class ControllerTest(unittest.TestCase):
         self.status.write_text(f"starting Starting\ntake {SID}\nphase REC\nlog other\n")
         self.events = self.folder / "captions.jsonl"
         self.log = self.folder / "relay.log"
-        self.log.write_text("dropped 0\nendpoint exit 0\n")
+        self.log.write_text("transport https\ndropped 0\nendpoint exit 0\n")
         self.record = self.folder / "check.json"
         self.write_rows(QUESTION, REPLY)
 
@@ -214,7 +215,7 @@ class ControllerTest(unittest.TestCase):
             self.log.write_text(line)
             with self.assertRaisesRegex(ValueError, "Relay interrupted"):
                 gate.verify_capture(self.folder)
-        self.log.write_text("dropped 0\nendpoint exit 0")
+        self.log.write_text("transport https\ndropped 0\nendpoint exit 0")
         with (
             patch.object(
                 gate.subprocess, "check_output", return_value='{"streams":[]}'
@@ -236,6 +237,7 @@ class ControllerTest(unittest.TestCase):
             {
                 "session": SID,
                 "phase": "captured",
+                "transport": "https",
                 "targets": ["local"],
                 "sha256": gate.digest(self.clip),
             },

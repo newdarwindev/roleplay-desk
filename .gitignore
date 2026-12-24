@@ -5,3 +5,8 @@ build/
 *.wav
 __pycache__/
 .venv/
+
+*.key
+*.pem
+*.app/
+*.zip
