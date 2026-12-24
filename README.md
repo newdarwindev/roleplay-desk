@@ -66,6 +66,7 @@ packets and retries. Some captions can be lost. Recording remains local.
 ```sh
 python3 -m unittest discover -s tests -p test_relay.py
 python3 tests/mac_relay.py build/reference.wav
+python3 tests/latency.py build/reference.wav
 python3 tests/disconnect.py build/reference.wav
 ```
 
