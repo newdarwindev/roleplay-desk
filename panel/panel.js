@@ -166,6 +166,8 @@ function status(s) {
   const reply = s.response || {},
     sound = s.audio || {};
   const ended = s.status === "Session ended";
+  const bank = s.session?.startsWith("questions-");
+  const mock = bank || s.profile?.mode === "short";
   const live = s.status.startsWith("Listening");
   const age = Math.max(
     0,
@@ -193,7 +195,9 @@ function status(s) {
   window.measureDesk(s, s.session && !ended ? soundText : "", stale);
   if (s.replay) return ["archive", "History · " + s.replay, ""];
   if (ended) {
-    return ["ended", "Recording stopped", "Recording stopped."];
+    return bank
+      ? ["ended", "Display check ended", "Waiting for the Mac."]
+      : ["ended", "Recording stopped", "Recording stopped."];
   }
   if (!s.session) {
     return ["idle", "Standing by", "Waiting for the Mac to start."];
@@ -202,7 +206,11 @@ function status(s) {
   if (reply.phase === "ready")
     return [
       "ready",
-      reply.origin === "mock" ? "Mock answer" : "Response ready",
+      bank
+        ? "Display check"
+        : reply.origin === "mock"
+          ? "Mock answer"
+          : "Response ready",
       "",
     ];
   if (reply.phase === "streaming") {
@@ -213,6 +221,8 @@ function status(s) {
   }
   if (reply.phase === "interrupted")
     return ["error", "Response interrupted", "Waiting for the operator…"];
+  if (mock && s.question_at)
+    return ["waiting", "Loading mock answer", "Preparing the example…"];
   if (s.question_at || reply.phase === "waiting")
     return [
       "waiting",

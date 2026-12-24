@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.client import Client
-from scripts.questions import question
+from scripts.questions import question, response
 
 
 def transcribe(client, item):
@@ -83,7 +83,23 @@ def main():
             if selected and item["id"] not in selected:
                 continue
             events = transcribe(client, item)
-            assert question(events, item), item["id"]
+            prompt = question(events, item)
+            assert prompt, item["id"]
+            key = str(prompt["at"])
+            client.answer(key, response(item), "ready", "mock")
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                state = client.request("context")
+                view = state.get("display", {})
+                if view.get("question") == key and view.get("phase") == "ready":
+                    assert state["response"]["text"] == response(item)
+                    assert view["detail"] == (
+                        "math" if item["detail"].startswith("$") else "code"
+                    ), item["id"]
+                    break
+                time.sleep(0.12)
+            else:
+                raise TimeoutError("Display missed " + item["id"])
             print(json.dumps({"id": item["id"], "events": events}), flush=True)
     finally:
         result = client.stop()
