@@ -36,6 +36,6 @@ $$\textcolor{#79D8F7}{\mathbb E[T]}=O(n),\qquad \textcolor{#F6C487}{S}=O(k)$$
 .
 ~~~
 
-Python runs in a fresh isolated interpreter. A final expression is shown once. Use a small explicit call for function definitions. NumPy, SciPy and pandas are available on the configured Strix host. JavaScript, Bash, SQLite, C and C++ also support local execution. The terminal appears to the right and stays open for inspection. History is read-only.
+Python runs in a fresh isolated interpreter. A final expression is shown once. Use a small explicit call for function definitions. NumPy, SciPy and pandas are available on the configured Strix host. JavaScript, Bash, SQLite, C and C++ also support local execution. The terminal appears to the right and waits for Return before closing. History is read-only.
 
 For behavioral questions, briefly tell what happened, what the candidate personally did, and how they knew it worked. Use the same concise Markdown emphasis. A factual anecdote rarely needs an illustration.

@@ -159,7 +159,6 @@ def launch(language, code, desktop):
         "background=#08141e",
         "-o",
         "foreground=#dae9ed",
-        "--hold",
         sys.executable,
         "-I",
         str(Path(__file__).resolve()),
@@ -237,4 +236,9 @@ def execute(language, path):
 
 
 if __name__ == "__main__":
-    raise SystemExit(execute(sys.argv[1], Path(sys.argv[2])))
+    status = execute(sys.argv[1], Path(sys.argv[2]))
+    # Keep only the result visible. Kitty --hold would open a host shell here.
+    if sys.stdin.isatty():
+        print("\n\033[38;5;109mPress Return to close this example.\033[0m", flush=True)
+        sys.stdin.readline()
+    raise SystemExit(status)

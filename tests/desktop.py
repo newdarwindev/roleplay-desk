@@ -42,6 +42,7 @@ def desktop():
         content = response(item)
         rich_panel.desk.submit(sid, content, str(at))
         logbook.answer(root, str(at), content, "mock")
+        rich_panel.configure_profile(Path(tmp) / "profile")
         ctx = pw.chromium.launch_persistent_context(
             str(Path(tmp) / "profile"),
             executable_path="/usr/bin/chromium",
@@ -52,7 +53,7 @@ def desktop():
             args=[
                 "--app=" + rich_panel.URL,
                 "--class=RoleplayDeskDisplay",
-                "--start-maximized",
+                "--window-size=1024,780",
             ],
         )
         try:
@@ -83,6 +84,9 @@ def desktop():
             assert "_NET_WM_STATE_FULLSCREEN" not in workspace.read(
                 "xprop", "-id", window[0], "_NET_WM_STATE"
             )
+            extents = workspace.read("xprop", "-id", window[0], "_NET_FRAME_EXTENTS")
+            assert "0, 0, 0, 0" in extents, extents
+            assert page.evaluate("outerHeight-innerHeight") == 0, "Chromium title bar"
             ack = telemetry.load(root / "display.json")
             assert (
                 ack["detail"] == "code" and ack["profile"] and ack["phase"] == "ready"
@@ -143,8 +147,17 @@ def desktop():
                 keys.terminate()
                 keys.wait(timeout=3)
             # Closing the terminal must leave the desk window and the selected workspace intact.
-            workspace.run("wmctrl", "-ic", windows[0].split()[0])
-            page.wait_for_timeout(500)
+            workspace.run("wmctrl", "-ia", windows[0].split()[0])
+            workspace.run("xdotool", "windowfocus", "--sync", windows[0].split()[0])
+            page.wait_for_timeout(170)
+            workspace.run("xdotool", "key", "--clearmodifiers", "Return")
+            for _ in range(40):
+                if windows[0].split()[0] not in workspace.read("wmctrl", "-lpx"):
+                    break
+                page.wait_for_timeout(80)
+            assert windows[0].split()[0] not in workspace.read("wmctrl", "-lpx"), (
+                "Return must close the example"
+            )
             emit("YOU", "A live reply")
             emit("STATUS", "Session ended")
             logbook.save(sid, root, final=True)

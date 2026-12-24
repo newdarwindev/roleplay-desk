@@ -851,11 +851,12 @@ body[data-state="archive"] #activity {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  height: 9.06rem;
+  height: 9.2rem;
   max-height: none;
   overflow: clip;
 }
 #history .turn {
+  align-items: start;
   flex-shrink: 0;
   line-height: 1.5rem;
 }

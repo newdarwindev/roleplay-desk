@@ -149,6 +149,12 @@ def find_window():
     return None
 
 
+def configure_profile(profile):
+    preferences = Path(profile) / "Default/Preferences"
+    preferences.parent.mkdir(exist_ok=True, parents=True)
+    preferences.write_text(json.dumps({"browser": {"custom_chrome_frame": False}}))
+
+
 def main():
     os.umask(0o077)
     desktop = workspace.ensure()
@@ -160,9 +166,7 @@ def main():
     ):
         # The isolated app window asks XFCE for system borders, then workspace.tile
         # removes those borders without removing the user's toolbar.
-        preferences = Path(profile) / "Default/Preferences"
-        preferences.parent.mkdir(exist_ok=True)
-        preferences.write_text(json.dumps({"browser": {"custom_chrome_frame": False}}))
+        configure_profile(profile)
         ctx = pw.chromium.launch_persistent_context(
             profile,
             executable_path="/usr/bin/chromium",

@@ -66,17 +66,9 @@ def tile(window, desktop, *, terminal=False):
     left, w = (x + split + 3, width - split - 3) if terminal else (x, split - 3)
     run("wmctrl", "-ir", window, "-b", "remove,fullscreen")
     run("wmctrl", "-ir", window, "-b", "remove,maximized_vert,maximized_horz")
-    run(
-        "xprop",
-        "-id",
-        window,
-        "-f",
-        "_MOTIF_WM_HINTS",
-        "32c",
-        "-set",
-        "_MOTIF_WM_HINTS",
-        "2, 0, 0, 0, 0",
-    )
+    # xfwm ignores CARDINAL hints. Send the real Motif property type using
+    # distribution Python, which also supplies python3-xlib for the shortcut.
+    run("/usr/bin/python3", "-B", __file__, "--borderless", window)
     time.sleep(0.07)
     run("wmctrl", "-ir", window, "-e", f"0,{left},{y},{w},{height}")
     time.sleep(0.06)
@@ -91,8 +83,23 @@ def move(window, desktop, *, focus=False, terminal=False):
     tile(window, desktop, terminal=terminal)
 
 
+def borderless(window):
+    from Xlib import display
+
+    server = display.Display()
+    try:
+        resource = server.create_resource_object("window", int(window, 16))
+        atom = server.intern_atom("_MOTIF_WM_HINTS")
+        resource.change_property(atom, atom, 32, [2, 0, 0, 0, 0])
+        server.sync()
+    finally:
+        server.close()
+
+
 if __name__ == "__main__":
-    if len(sys.argv) == 3:
+    if len(sys.argv) == 3 and sys.argv[1] == "--borderless":
+        borderless(sys.argv[2])
+    elif len(sys.argv) == 3:
         move(sys.argv[1], sys.argv[2], focus=True)
     else:
         print(ensure())
