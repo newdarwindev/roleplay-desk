@@ -10,3 +10,10 @@ __pycache__/
 *.pem
 *.app/
 *.zip
+
+node_modules/
+panel/token-count.js*
+*.sqlite3*
+*.dat
+sessions/
+panel-window.json
