@@ -55,6 +55,7 @@ def field_shortcuts(display):
                 workspace.read(
                     "xdotool",
                     "search",
+                    "--sync",  # bounded by workspace.read's subprocess timeout
                     "--onlyvisible",
                     "--name",
                     "Roleplay Desk test fields",
