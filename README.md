@@ -1,164 +1,66 @@
-# Roleplay Desk
+<p align="center">
+  <img src="https://newdarwindev.github.io/roleplay-desk/icon.png" width="84" alt="">
+</p>
 
-![Strix CI](https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml/badge.svg)
+<h1 align="center">Roleplay Desk</h1>
+<p align="center"><strong>Record on a Mac. Read live captions and worked examples on Strix.</strong></p>
 
-The Mac records the main display, system sound and default microphone. A temporary
-English speech recognizer on Strix receives two audio channels over HTTPS. The Term
-workspace shows the transcript and a manually supplied answer. No model API key
-or inbound network access is required. The one-question check serves its page
-only on the Mac's loopback interface.
+<p align="center">
+  <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.0.0"><img alt="Release 1.0.0" src="https://img.shields.io/badge/1.0.0-Apple%20Silicon-163847?style=flat-square"></a>
+  <a href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml"><img alt="Strix CI" src="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml/badge.svg"></a>
+  <a href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml"><img alt="Release deployment" src="https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml/badge.svg"></a>
+</p>
 
-## Installation
+<p align="center"><a href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/Roleplay-Desk-1.0.0-macos-arm64.zip"><strong>Download for Mac ↓</strong></a> · <a href="https://newdarwindev.github.io/roleplay-desk/"><strong>Illustrated guide</strong></a> · <a href="https://github.com/newdarwindev/roleplay-desk/releases/latest">Release notes</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
-On the Mac use macOS 27 or later, Xcode with Swift and Python 3.9, Homebrew
-FFmpeg at `/opt/homebrew/bin`, and the public certificate from the Strix release job.
-Strix needs Python 3.14 with venv, tmux, kitty, wmctrl, an X11 session on :0,
-and the Term desktop at index zero.
+## Version 1.0.0
 
-```sh
-scripts/build.sh
-scripts/display.sh
-open "$HOME/Applications/Roleplay Desk.app"
-```
+**24 December 2026** · [Verified build](https://github.com/newdarwindev/roleplay-desk/actions/runs/51613920742) · [Source at v1.0.0](https://github.com/newdarwindev/roleplay-desk/tree/v1.0.0) · [Checksum](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/SHA256SUMS)
 
-Grant the app Microphone and Screen & System Audio Recording access in
-Privacy & Security. Quit and reopen if requested. The local build is ad hoc
-signed, so rebuilding may require a new grant. Quit Desk before rebuilding.
+The first release brings the menu bar recorder, Codex operator skill, practice website and private Strix caption service together. Speech recognition runs on demand. A persistent Codex session reads the interview, writes the responses and verifies delivery.
 
-Run `scripts/strix.sh` once on the Strix desktop account. Deploy the controller using the Release workflow. It advertises `roleplay-desk.local` on the private network. The Mac requests a new worker without a login, keeps a temporary session key, and sends audio in ordered HTTPS requests. The release client includes the public TLS certificate.
+[![The desk pairs highlighted Python and cost formulas with a spoken explanation and an isolated terminal](https://raw.githubusercontent.com/newdarwindev/roleplay-desk/guide-media/strix/terminal.png)](https://newdarwindev.github.io/roleplay-desk/#workspace)
 
-The default recognizer is faster-whisper base.en in CPU int8 mode.
-For the tested NVIDIA setup install nvidia-cublas-cu12==12.4.5.8 and
-nvidia-cudnn-cu12==9.1.0.70 in ~/.roleplay-venv on Strix, then create
-~/roleplay-desk/gpu. A file named cpu-only in the same directory forces CPU.
-Only enable GPU after a successful replay.
+**The words to say are at the bottom.** The answer integrates the question’s subject and assumptions directly into a short spoken explanation. The microphone drives a word-by-word reading cue. Highlighted code and typeset math sit above the answer. Color connects each expression to the matching cost or variable. Execute opens an isolated terminal tab inside the desk.
 
-## Required one-question check
+## First run
 
-The [Codex skill](.agents/skills/roleplay-desk/SKILL.md) requires a job description
-and résumé. Practice and the mic check use the [fictional pair](mock/profile.json).
-For a real interview supply both actual documents separately. Keep them private.
+1. On an Apple Silicon Mac running macOS 27 or later, [download the ZIP](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/Roleplay-Desk-1.0.0-macos-arm64.zip), verify its [SHA-256](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/SHA256SUMS), unzip and move **Roleplay Desk** to Applications. This build is ad hoc signed and has no Apple notarization. See [Apple's first-open guidance](https://support.apple.com/en-us/102445).
+2. Open the app. Choose **Desk → Check permissions**, allow microphone and screen/system audio recording, then choose **Check Strix**. The Mac and the configured Strix host must share the private network.
+3. Choose **Copy Codex request → 1 Short mock + upload**. Paste it into a persistent Codex session on this Mac. Confirm the restricted Drive folder and Slack destination. Keep unrelated content off the main display.
+4. On the local practice site, press **Start mic check**. Read the line once when **SPEAK NOW** appears. Wait for **PASSED**. A pending result still needs review and delivery verification.
 
-1. The operator checks the Mac grants and Strix Term display, then runs
-   `scripts/desk preflight drive slack` and opens its temporary URL in Chrome.
-   Use the destination scope authorized for the upcoming session.
-2. Click **Start mic check** on the mock website. Wait for **YOUR TURN** and
-   read the single line aloud. The Mac stops automatically. The browser never
-   plays a candidate answer in this mode.
-3. The operator reviews the clip, verifies the restricted Drive upload and
-   reads back the Slack link before confirming the check. **Pending** means
-   recording stopped and review or delivery is outstanding.
-4. A **Passed** check allows one matching real start through `scripts/desk real`
-   once the user asks to start and supplies both real documents. A different
-   setup, a later recording or a failed test requires another check.
+| Mode | Required context | Outcome |
+|---|---|---|
+| [01 · Short check](https://newdarwindev.github.io/roleplay-desk/#short) | Fictional résumé and vacancy | One of 100 prerecorded AI/ML questions, one live mic reply and a verified upload |
+| [02 · Two-question practice](https://newdarwindev.github.io/roleplay-desk/#practice) | Your real résumé and a fictional vacancy | A job scenario and a question grounded in your experience, then delivery |
+| [03 · User-opened interview](https://newdarwindev.github.io/roleplay-desk/#interview) | Your real résumé, actual job description, consent and an unused short pass | The user opens the site and authorizes the take. The interview gets its own recording and verified upload |
 
-Follow [the operator procedure](.agents/skills/roleplay-desk/references/mic-check.md)
-for inputs, delivery evidence, retries and handoff. The skill and the real-start
-command enforce this sequence. The raw recorder controls below remain available
-for practice and diagnostics.
+### Controls
 
-## Run a practice session
+| Action | Mac | Strix |
+|---|---|---|
+| Reset the current problem | **⌃ ⌥ P** or menu | **Ctrl Alt P** or **Reset problem** |
+| Start or stop manual recording | **⌃ ⌥ R** or menu | Mac only |
+| Close completed terminal | — | **Return** in a focused tab or **×** |
+| Open instructions | **Desk → Open usage guide** | [Guide](https://newdarwindev.github.io/roleplay-desk/) |
 
-1. Open the browser and check that unrelated notifications are hidden.
-2. Use **Control + Option + R** or **◉ Desk → Start / Stop**. Wait for
-   **REC** on the Mac and **Listening** on Strix. The shortcut toggles recording.
-3. System audio is labeled INTERVIEWER. The microphone starts as YOU.
-   For one-person roleplay say “Interviewer” or “Candidate” at the beginning
-   of a turn, with a short pause before changing roles. These are channel and
-   spoken labels. They cannot identify people from voice alone. Speaker sound
-   can also appear in the mic transcript. The operator should ignore duplicates.
-4. The operator reads `scripts/desk listen` and pipes a short first-person
-   response to `scripts/desk answer SESSION_ID`. The ID is the timestamp
-   directory in the listener's first line. The answer replaces the previous
-   one. Use `scripts/desk snapshot` for a single local latest.png during
-   recording if a coding exercise needs visual context. The relay sends no video.
-5. Stop recording. The Mac finalizes original.mp4, stops the HTTPS session,
-   mixes audio, scales to 1440 pixels wide at 15 fps, and checks the entire MP4.
-   Look in `~/Movies/Roleplay Desk/SESSION_ID/` for Roleplay-SESSION_ID.mp4,
-   captions.jsonl and relay.log. Use `scripts/desk status` to diagnose grants.
-   If encoding fails, retry with `python3 scripts/compress.py "SESSION_DIR"`.
-6. The operator uploads the verified MP4 via Google Drive, confirms the
-   remote file and access, sends its link to the agreed Slack destination
-   and verifies the message. Only then remove that session's original.mp4.
-   The app does not hold cloud credentials, upload on its own or delete originals.
+Follow-ups retain the problem and previous answer. Reset clears the working problem and terminals. It preserves the ongoing recording, résumé, vacancy and interview history. Use the guided workflow for checked interviews.
 
-The operator must remain active to answer. The terminal retains its last answer.
-Transcripts and that answer remain in ~/roleplay-desk/sessions on Strix.
-The temporary recognizer exits on stop or idle timeout. During interruptions the Mac queues up to 6000 audio
-packets and retries. Some captions can be lost. Recording remains local.
+## Local checks
 
-## Verification
+The system audio track carries the interviewer and the microphone carries your reply. For solo roleplay, begin a turn with “Interviewer” or “Candidate” to switch the microphone label. Use headphones if the room produces echo.
 
-```sh
-python3 -m unittest discover -s tests -p test_relay.py
-python3 -m unittest discover -s tests -p test_preflight.py
-python3 tests/mac_relay.py build/reference.wav
-python3 tests/latency.py build/reference.wav
-python3 tests/disconnect.py build/reference.wav
-```
+The bundled [offline demo](mock/index.html) can play both voices for a sound check. A guided mic check always requires your own spoken reply on the one-question page. The [operator instructions](.agents/skills/roleplay-desk/references/mic-check.md) cover check receipts, retries and delivery.
 
-The replay uses the existing [Whisper speech sample](https://github.com/ggml-org/whisper.cpp/tree/master/samples)
-downloaded by scripts/strix.sh. It exercises both channel formats and replaces the
-active display. Run only outside a session. Main-branch CI uses the repository's
-self-hosted Strix runner and its prepared venv. It tests framing, resampling,
-speaker labels, terminal output and recognition on CPU. The Mac still needs a
-live display and mic check with audible playback. Verify input levels on both
-tracks, a readable screenshot, a manual answer on Term, the compressed file,
-endpoint shutdown and private delivery before a user trial.
+## Deployment and privacy
 
-## Offline browser mock
+The release client includes the public trust certificate for the configured LAN service. A short-lived key is issued for each recording over HTTPS. No client SSH login, model API key or system certificate import is required. An independent installation needs its own service and a matching client build.
 
-Open [mock/index.html](mock/index.html) directly from a local checkout. The page
-plays six bundled MP3 clips with two synthetic voices made using OpenAI Sound.
-It has no live AI, microphone access, external imports or uploads.
+- **Mac** uses system Python and Homebrew FFmpeg/FFprobe. The default export is a readable 1440-pixel-wide, 15 fps MP4. Full video stays on the Mac through review.
+- **Strix** receives separate microphone and system audio streams, structured context and operator-requested previews. Its local SQLite history stores interview text and résumé metadata. The temporary screenshot gallery clears at stop.
+- **Delivery** uses the operator's authorized connectors. The operator checks the Drive checksum and access, posts the agreed link and reads it back in Slack. Obtain permission to record, assist and share before starting.
 
-- **Start practice** asks three engineering questions. Answer on the Mac mic.
-  Select **Next question** at your own pace. **Replay** repeats the current clip.
-- **Play both roles** runs the scripted exchange for a hands-free sound check.
-  The recognizer marks recognizable sample replies as SAMPLE based on their words.
-  Both voices come from system sound. This mode cannot verify real speaker identity.
-- **Show transcript** reveals the current script. **End** stops playback and resets.
-  Recording in the menu-bar app is independent. Stop that separately.
+[Operator skill](.agents/skills/roleplay-desk/SKILL.md) · [Release procedure](RELEASING.md) · [Public changes](CHANGELOG.md) · [Release archive](https://github.com/newdarwindev/roleplay-desk/releases)
 
-The recognizer filters similar mic transcripts close to system speech to reduce
-speaker echo. The original video retains both tracks. Real simultaneous speech
-or an immediate spoken repetition can still lead to imperfect labels.
-
-Run tests/browser.py with Playwright 1.66.1 and /usr/bin/chromium on Strix.
-It plays all six files, tests manual and automatic turns, exercises replay and
-reset, checks a narrow viewport, and simulates a missing clip. It also checks
-the mic page with the actual question audio and simulated controller states.
-Only a live check can verify the hardware and delivery.
-
-The speaker filter attenuates quiet mic input for captions while the computer is
-playing audio and for 250 ms afterwards. Speak after the prompt for best results.
-Run `python tests/mock_speech.py` in the Strix venv for the six-clip voice check
-with simulated speaker leakage. Run `python3 tests/replay_capture.py PATH` on
-the Mac with the two-track original of a hands-free demo to check real leakage
-through the temporary recognizer. This sends both audio tracks to Strix.
-
-## Codex operator
-
-Open Codex in this repository and invoke [`$roleplay-desk`](.agents/skills/roleplay-desk/SKILL.md)
-with the practice context or a handoff. For example, “Use $roleplay-desk to resume
-the active practice session. Use the background above and wait for the next
-interviewer question.” Start a new Codex session if the skill list predates
-the checkout.
-
-`scripts/desk context` reports the selected Strix session, question timestamp,
-recent turns, audio activity and response phase. Check the Mac recording state
-with `scripts/desk status` too. The last Strix session can be stopped.
-
-For live output run `scripts/desk stream SESSION QUESTION_AT` interactively.
-Send each bullet on its own line, then a lone period to finish. A new
-interviewer segment hides the previous answer and rejects stale streams.
-Closing input early shows an interruption. A single complete response can
-still be piped to `scripts/desk answer SESSION QUESTION_AT`. This is a manual
-line stream. The app does not access the model's private generation state.
-
-The display uses Kitty's OSC 66 protocol to render SAY THIS and the answer
-at twice the transcript size. It shows speech activity, connection loss,
-waiting time, line arrival and completion. A stale audio heartbeat warns of
-a lost relay. The Strix GPU can use the larger English model by caching
-`small.en` with faster-whisper in the same venv, then creating
-`~/roleplay-desk/small-en`. Removing this marker restores base.en.
+[Guide screenshots](https://github.com/newdarwindev/roleplay-desk/actions/workflows/guide.yml) are generated from fictional sessions on disposable macOS and virtual XFCE displays.
