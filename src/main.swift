@@ -32,15 +32,54 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
   var hot: EventHotKeyRef?
   var timer: Timer?
   var count = [0, 0]
+  let permissions = NSMenuItem(
+    title: "Microphone and screen · unchecked", action: nil, keyEquivalent: "")
+  let connection = NSMenuItem(title: "Checking Strix…", action: nil, keyEquivalent: "")
+  let guide = URL(string: "https://newdarwindev.github.io/roleplay-desk/")!
+  let resources = Bundle.main.resourceURL!
   func applicationDidFinishLaunching(_ notification: Notification) {
     signal(SIGPIPE, SIG_IGN)
     let menu = NSMenu()
+    let version =
+      Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    menu.addItem(withTitle: "Roleplay Desk  " + version, action: nil, keyEquivalent: "")
+    menu.addItem(connection)
+    menu.addItem(permissions)
+    describePermissions()
+    menu.addItem(.separator())
+    let requests = NSMenu()
+    for (index, title) in [
+      "1   Short mock + upload", "2   Two-question mock + upload", "3   Real interview + upload",
+    ].enumerated() {
+      let entry = requests.addItem(
+        withTitle: title, action: #selector(copyRequest(_:)), keyEquivalent: "")
+      entry.target = self
+      entry.tag = index
+    }
+    let copy = menu.addItem(withTitle: "Copy Codex request", action: nil, keyEquivalent: "")
+    copy.submenu = requests
     for (title, action) in [
-      ("Start / Stop    ⌃⌥R", #selector(toggle)), ("Check permissions", #selector(check)),
-      ("Show recordings", #selector(show)), ("Quit", #selector(quit)),
+      ("Open usage guide", #selector(openGuide)), ("Check permissions", #selector(check)),
+      ("Check Strix", #selector(health)), ("Show recordings", #selector(show)),
     ] {
       menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
     }
+    menu.addItem(.separator())
+    for (title, action) in [
+      ("Start / stop recording    ⌃⌥R", #selector(toggle)), ("Quit", #selector(quit)),
+    ] {
+      menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
+    }
+    let symbols: [Selector: String] = [
+      #selector(openGuide): "book", #selector(check): "lock.shield", #selector(health): "network",
+      #selector(show): "folder", #selector(toggle): "record.circle", #selector(quit): "power",
+    ]
+    for item in menu.items {
+      if let action = item.action, let symbol = symbols[action] {
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+      }
+    }
+    copy.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
     icon.menu = menu
     set("Ready")
     var spec = EventTypeSpec(
@@ -73,11 +112,64 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       default: break
       }
     }
-    check()
+    health()
+  }
+  @objc func openGuide() { NSWorkspace.shared.open(guide) }
+  @objc func copyRequest(_ item: NSMenuItem) {
+    let tasks = [
+      "Run mode 1, the one-question website mic check with fictional context.",
+      "Run mode 2, exactly two mock questions. Require my actual résumé, use the fictional vacancy and select a shareable excerpt from my résumé.",
+      "Run mode 3. Require my actual résumé and a verified one-question website mic check. Wait for me to open my interview site, then read the visible job details. Wait for my instruction before the real recording.",
+    ]
+    let path = resources.appendingPathComponent(".agents/skills/roleplay-desk/SKILL.md").path
+    let request =
+      "Use the $roleplay-desk skill at " + path + ". " + tasks[item.tag]
+      + " Send the structured résumé and vacancy. Stream concise, specific, speakable answers. Include KaTeX formulas or runnable fenced programs on request. Show progress for screenshots and delivery."
+      + " Ask for missing context and delivery destinations. Tell me when to speak. Stay until the reviewed recording is uploaded to my agreed Drive folder and its link is verified in my agreed Slack destination."
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(request, forType: .string)
+  }
+  func describePermissions() {
+    let mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+    let screen = CGPreflightScreenCaptureAccess()
+    permissions.title = "Mic " + (mic ? "✓" : "—") + "    Screen " + (screen ? "✓" : "—")
+  }
+  @objc func health() {
+    let began = ProcessInfo.processInfo.systemUptime
+    connection.title = "Checking Strix…"
+    let probe = Process()
+    let output = Pipe()
+    probe.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+    probe.arguments = ["-B", resources.appendingPathComponent("scripts/client.py").path, "health"]
+    probe.standardOutput = output
+    probe.standardError = FileHandle.nullDevice
+    probe.terminationHandler = { task in
+      let data = output.fileHandleForReading.readDataToEndOfFile()
+      let info = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+      let ready = task.terminationStatus == 0 && info?["transport"] as? String == "https"
+      let busy = info?["busy"] as? Bool == true
+      let result =
+        ready
+        ? (busy ? "Strix · session active" : "Strix · connected via HTTPS") : "Strix · unavailable"
+      DispatchQueue.main.async {
+        let ms = Int((ProcessInfo.processInfo.systemUptime - began) * 1000)
+        self.connection.title = result + " · " + String(ms) + " ms"
+        log(result)
+      }
+    }
+    do { try probe.run() } catch {
+      connection.title = "Strix · Python unavailable"
+      log("Could not run the Strix connection check")
+    }
   }
   func set(_ newState: String) {
     state = newState
-    icon.button?.title = newState == "Ready" ? "◉ Desk" : "◉ \(state)"
+    let symbol =
+      newState == "REC" ? "record.circle" : (newState == "Ready" ? "waveform" : "hourglass")
+    icon.button?.image = NSImage(
+      systemSymbolName: symbol, accessibilityDescription: "Roleplay Desk")
+    icon.button?.imagePosition = .imageLeading
+    icon.button?.title = newState == "Ready" ? "Desk" : state
     log(state)
   }
   @objc func show() { NSWorkspace.shared.open(home) }
@@ -89,6 +181,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     AVCaptureDevice.requestAccess(for: .audio) { granted in
       DispatchQueue.main.async {
         let screen = CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess()
+        self.describePermissions()
         log("mic granted=\(granted) screen granted=\(screen)")
       }
     }
@@ -169,7 +262,10 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     let p = Process()
     let input = Pipe()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-    p.arguments = [Bundle.main.resourceURL!.appendingPathComponent("relay.py").path, dir.path]
+    p.arguments = ["-B", resources.appendingPathComponent("scripts/relay.py").path, dir.path]
+    p.environment = ProcessInfo.processInfo.environment.merging(
+      ["ROLEPLAY_RECORDER_PID": String(ProcessInfo.processInfo.processIdentifier)]
+    ) { _, new in new }
     p.standardInput = input
     let path = dir.appendingPathComponent("relay.log")
     FileManager.default.createFile(atPath: path.path, contents: nil)

@@ -1,10 +1,52 @@
 #!/bin/bash
-set -eu
+# Build an isolated bundle. Installation and publication are separate operations.
+set -euo pipefail
 cd "$(dirname "$0")/.."
-app="$HOME/Applications/Roleplay Desk.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" build
-swiftc -swift-version 5 src/main.swift -o build/RoleplayDesk
+version=$(cat VERSION)
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+revision=$(git rev-parse HEAD)
+test "$(uname -m)" = arm64
+if [[ ! -s build/server.pem ]]; then
+  echo 'Run scripts/trust.sh with the matching successful Release run first.' >&2
+  exit 1
+fi
+openssl verify -CAfile build/server.pem build/server.pem
+openssl x509 -in build/server.pem -noout -checkend 604800
+stage=$(mktemp -d build/bundle.XXXXXXXX)
+app="$stage/Roleplay Desk.app"
+resources="$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$resources/scripts" "$resources/src"
+swiftc -O -swift-version 5 -target arm64-apple-macos27.0 src/main.swift -o "$app/Contents/MacOS/RoleplayDesk"
+swift scripts/icon.swift "$stage/RoleplayDesk.iconset"
+iconutil -c icns "$stage/RoleplayDesk.iconset" -o "$resources/RoleplayDesk.icns"
 cp src/Info.plist "$app/Contents/"
-cp build/RoleplayDesk "$app/Contents/MacOS/"
-cp scripts/relay.py scripts/compress.py "$app/Contents/Resources/"
-codesign --force -s - --identifier dev.newdarwin.RoleplayDesk "$app"
+for field in CFBundleVersion CFBundleShortVersionString; do
+  plutil -replace "$field" -string "$version" "$app/Contents/Info.plist"
+done
+plutil -lint "$app/Contents/Info.plist"
+cp build/server.pem VERSION "$resources/"
+printf '%s\n' "$revision" >"$resources/REVISION"
+cp scripts/{desk,client.py,compress.py,preflight.py,questions.py,relay.py} "$resources/scripts/"
+cp src/profile_schema.py "$resources/src/"
+# Copy only the intended inputs. No untracked files, sessions, caches or local settings.
+while IFS= read -r path; do
+  mkdir -p "$resources/$(dirname "$path")"
+  cp "$path" "$resources/$path"
+done < <(git ls-files -- mock .agents/skills/roleplay-desk)
+# Local development can validate skill edits before their commit.
+cp .agents/skills/roleplay-desk/references/*.md "$resources/.agents/skills/roleplay-desk/references/"
+test -e "$resources/.agents/skills/roleplay-desk/SKILL.md"
+test -x "$resources/scripts/desk"
+test "$(find "$resources/mock/audio/short" -type f -name '*.mp3'|wc -l|tr -d ' ')" = 100
+if grep -q 'PRIVATE KEY' "$resources/server.pem" || find "$resources" \( -name '*.key' -o -name '*.wav' -o -name '*.dat' -o -name '*.sqlite3' \) | grep -q .; then
+  echo "Unexpected material in the application" >&2
+  exit 1
+fi
+if [[ -n "${SIGNING_IDENTITY:-}" ]]; then
+  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$app"
+else
+  codesign --force --sign - --identifier dev.newdarwin.RoleplayDesk "$app"
+fi
+codesign --verify --strict --verbose=2 "$app"
+printf '%s\n' "$PWD/$app" > build/current-app
+printf '%s\n' "$PWD/$app"

@@ -3,7 +3,11 @@
 <key>CFBundleName</key><string>Roleplay Desk</string>
 <key>CFBundleExecutable</key><string>RoleplayDesk</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
+<key>CFBundleVersion</key><string>1.0.0</string>
+<key>LSMinimumSystemVersion</key><string>27.0</string>
+<key>CFBundleIconFile</key><string>RoleplayDesk.icns</string>
+<key>NSLocalNetworkUsageDescription</key><string>Connect to your private Strix caption service over HTTPS during a Roleplay Desk session.</string>
 <key>LSUIElement</key><true/>
 <key>NSMicrophoneUsageDescription</key><string>Include your voice in the roleplay recording and send it to Strix for live captions.</string>
 <key>NSAudioCaptureUsageDescription</key><string>Record browser audio and caption it on Strix.</string>
