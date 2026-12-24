@@ -1,6 +1,11 @@
 name: Guide screenshots
 on:
   workflow_dispatch:
+    inputs:
+      apple_silicon:
+        description: Use Apple Silicon for menu screenshots if the Intel pool is unavailable
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -50,7 +55,8 @@ jobs:
   mac:
     if: github.repository == 'newdarwindev/roleplay-desk' && github.ref == 'refs/heads/main'
     needs: strix
-    runs-on: macos-latest
+    # The fixture uses AppKit only. It never builds or ships the recorder.
+    runs-on: ${{ inputs.apple_silicon && 'macos-latest' || 'macos-26-intel' }}
     timeout-minutes: 10
     permissions:
       contents: write
