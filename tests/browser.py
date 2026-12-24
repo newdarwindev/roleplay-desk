@@ -77,7 +77,9 @@ with sync_playwright() as pw:
         if name == "profile.json":
             route.fulfill(json=json.loads((root / "questions.json").read_text())[0])
         elif name == "played":
-            route.fulfill(json={"phase": "answer"})
+            global phase
+            phase = "answer"
+            route.fulfill(json={"phase": phase})
         elif name == "excerpt":
             route.fulfill(json={"highlight": "Reduced staged deployment time"})
         elif name == "advance":
@@ -99,7 +101,9 @@ with sync_playwright() as pw:
                     }
                 )
             else:
-                route.fulfill(json={"accepted": True, "reason": "", "phase": "listening"})
+                route.fulfill(
+                    json={"accepted": True, "reason": "", "phase": "listening"}
+                )
         elif name == "start":
             starts.append(route.request.method)
             route.fulfill(json={"phase": "listening"})
@@ -107,7 +111,7 @@ with sync_playwright() as pw:
             shown.append(route.request.method)
             route.fulfill(json={"phase": phase, "mode": mode})
         elif name == "status":
-            route.fulfill(json={"phase": phase, "mode": mode})
+            route.fulfill(json={"phase": phase, "mode": mode, "seconds_left": 17})
         elif name.endswith(".mp3"):
             played.append(name)
             route.fulfill(
@@ -125,8 +129,11 @@ with sync_playwright() as pw:
     expect(page.locator("#line")).to_contain_text("predicted positives")
     expect(page.locator("#begin")).to_be_disabled()
     assert starts == ["POST"]
+    expect(page.locator("#state")).to_have_text("RECORDING · 17 s")
     phase = "saving"
     expect(page.locator("#state")).to_have_text("SAVING")
+    expect(page.locator("#line")).to_contain_text("transcript and video")
+    expect(page.locator("#speaker")).to_have_text("FINISHING RECORDING")
     phase = "captured"
     expect(page.locator("#state")).to_have_text("PENDING")
     page.reload()

@@ -45,9 +45,17 @@ async function follow(status) {
   ui("highlight").hidden = true;
   while (true) {
     if (status.phase === "failed") return fail();
+    if (status.phase === "answer" && Number.isInteger(status.seconds_left)) {
+      const label = "RECORDING · " + status.seconds_left + " s";
+      if (ui("state").textContent !== label) ui("state").textContent = label;
+    }
     if (status.phase === "saving") {
-      ui("speaker").textContent = "MIC RESPONSE RECEIVED";
-      show("SAVING", "Checking the video…", "No further action needed.");
+      ui("speaker").textContent = "FINISHING RECORDING";
+      show(
+        "SAVING",
+        "Checking the transcript and video…",
+        "No further action needed.",
+      );
     }
     if (status.phase === "captured" || status.phase === "passed") {
       ui("speaker").textContent = "RECORDING STOPPED";

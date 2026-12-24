@@ -200,6 +200,8 @@ class ControllerTest(unittest.TestCase):
         self.events.write_text("".join(json.dumps(row) + "\n" for row in events))
 
     def handle(self, action, *args, **kwargs):
+        if action == "stop":
+            self.status.write_text(f"take {SID}\nphase Ready\n")
         if action == "profile":
             return json.dumps({"session": SID, "mode": "short", "saved": True})
         if action == "context":
@@ -246,6 +248,92 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(
             json.loads(self.record.read_text())["sha256"], gate.digest(self.clip)
         )
+
+    def run_to_reply_deadline(self, on_stop):
+        self.write_rows(QUESTION, REPLY | {"text": "Precision is"})
+        original = self.check.poll
+
+        def expire_reply(fn, seconds, reason):
+            if self.check.phase == "answer":
+                self.assertFalse(fn(gate.rows(self.folder)))
+                raise gate.PollTimeout(reason)
+            return original(fn, seconds, reason)
+
+        def finish(action, *args, **kwargs):
+            result = self.handle(action, *args, **kwargs)
+            if action == "stop":
+                on_stop()
+            return result
+
+        self.command.side_effect = finish
+        with (
+            patch.object(self.check, "poll", side_effect=expire_reply),
+            patch.object(
+                gate.subprocess,
+                "check_output",
+                return_value=json.dumps(
+                    {
+                        "streams": [
+                            {"codec_type": "video", "width": 1440, "height": 934},
+                            {"codec_type": "audio"},
+                            {"codec_type": "audio"},
+                        ]
+                    }
+                ),
+            ),
+            patch.object(gate.subprocess, "run"),
+        ):
+            self.check.run()
+        self.command.assert_called_with("stop")
+
+    def test_reply_timer_is_bounded_and_visible_only_while_answering(self):
+        self.check.phase = "answer"
+        self.check.answer_deadline = 23.4
+        with patch.object(gate.time, "monotonic", side_effect=[20.0, 24.0]):
+            self.assertEqual(self.check.public_status()["seconds_left"], 4)
+            self.assertEqual(self.check.public_status()["seconds_left"], 0)
+        self.check.phase = "saving"
+        self.assertEqual(self.check.public_status(), {"phase": "saving"})
+
+    def test_last_mic_segment_arrives_on_stop(self):
+        self.run_to_reply_deadline(
+            lambda: self.write_rows(
+                QUESTION,
+                REPLY | {"text": "Precision is"},
+                REPLY
+                | {
+                    "at": 10,
+                    "text": "the share of predicted positives that are correct.",
+                },
+            )
+        )
+        self.assertEqual(self.check.status(), "captured")
+        self.assertEqual(self.latest.read_text(), SID)
+        self.assertNotIn("links", json.loads(self.record.read_text()))
+
+    def test_incomplete_reply_still_fails_after_stop(self):
+        self.run_to_reply_deadline(lambda: None)
+        self.assertEqual(self.check.status(), "failed")
+        self.assertFalse(self.record.exists())
+        self.assertEqual(self.latest.read_text(), "")
+
+    def test_cancel_during_finalization_cannot_save(self):
+        def cancel():
+            self.write_rows(QUESTION, REPLY)
+            self.check.cancelled.set()
+
+        self.run_to_reply_deadline(cancel)
+        self.assertEqual(self.check.status(), "failed")
+        self.assertFalse(self.record.exists())
+
+    def test_other_take_during_finalization_cannot_save(self):
+        def replaced():
+            self.write_rows(QUESTION, REPLY)
+            self.status.write_text("take 20261224-000000-002\nphase REC\n")
+
+        self.run_to_reply_deadline(replaced)
+        self.assertEqual(self.check.status(), "failed")
+        self.assertFalse(self.record.exists())
 
     def test_abort_stops_only_own_capture(self):
         self.check.cancelled.set()

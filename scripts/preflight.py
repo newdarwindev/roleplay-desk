@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import mimetypes
 import os
 import re
@@ -23,6 +24,7 @@ MOCK = ROOT / "mock"
 HOME = Path.home() / "Movies/Roleplay Desk"
 DESK = ROOT / "scripts/desk"
 PROFILE = json.loads((MOCK / "profile.json").read_text())
+REPLY_SECONDS = 20
 SID = re.compile(r"\d{8}-\d{6}-\d{3}")
 
 
@@ -57,6 +59,10 @@ def state():
     return mode, sid
 
 
+class PollTimeout(ValueError):
+    """The wait ended before its condition became true."""
+
+
 def wait_for(fn, seconds, reason):
     until = time.monotonic() + seconds
     while time.monotonic() < until:
@@ -64,7 +70,7 @@ def wait_for(fn, seconds, reason):
         if value:
             return value
         time.sleep(0.1)
-    raise ValueError(reason)
+    raise PollTimeout(reason)
 
 
 def start():
@@ -294,6 +300,7 @@ class Check:
         self.mode = "short"
         self.item = choose(tag)
         self.meta = profile(dict(PROFILE, mode=self.mode, question_id=self.item["id"]))
+        self.answer_deadline = None
         self.played = threading.Event()
         self.targets = targets
         self.phase = "idle"
@@ -323,33 +330,43 @@ class Check:
         key = str(q["at"])
         command("example", self.sid, key, content=text)
 
-        def displayed(_):
-            ctx = json.loads(command("context"))
-            panel = ctx.get("display", {})
-            return (
-                ctx["session"] == self.sid
-                and ctx["question_at"] == key
-                and ctx["response"].get("text") == text
-                and ctx["response"].get("phase") == "ready"
-                and panel.get("question") == key
-                and panel.get("phase") == "ready"
-                and panel.get("detail")
-                == ("math" if self.item["detail"].startswith("$") else "code")
-                and panel.get("math") is True
-                and panel.get("profile") is True
-            )
-
-        self.poll(displayed, 7, "Answer, profile or illustration not visible on Strix")
-        self.phase = "answer"
         self.poll(
-            lambda events: heard(events, self.item), 14, "Live reply not recognized"
+            lambda _: self.displayed(json.loads(command("context")), key),
+            7,
+            "Answer, profile or illustration not visible on Strix",
+        )
+        self.answer_deadline = time.monotonic() + REPLY_SECONDS
+        self.phase = "answer"
+        try:
+            self.poll(
+                lambda events: heard(events, self.item),
+                REPLY_SECONDS,
+                "Live reply not recognized",
+            )
+        except PollTimeout:
+            # Closing the audio stream can produce the last mic segment. Only
+            # the completed transcript can decide whether the reply was heard.
+            pass
+
+    def displayed(self, ctx, key):
+        panel = ctx.get("display", {})
+        return (
+            ctx["session"] == self.sid
+            and ctx["question_at"] == key
+            and ctx["response"].get("text") == response(self.item)
+            and ctx["response"].get("phase") == "ready"
+            and panel.get("question") == key
+            and panel.get("phase") == "ready"
+            and panel.get("detail")
+            == ("math" if self.item["detail"].startswith("$") else "code")
+            and panel.get("math") is True
+            and panel.get("profile") is True
         )
 
     def run(self):
         try:
             (HOME / ".latest-check").write_text("")
             self.sid = start()
-            folder = HOME / self.sid
             try:
                 self.poll(
                     lambda events: any(
@@ -362,30 +379,13 @@ class Check:
                 send_profile(self.sid, self.meta)
                 self.phase = "listening"
                 self.interview()
+                require(not self.cancelled.is_set(), "Cancelled")
+                require(state() == ("REC", self.sid), "Capture changed")
                 self.phase = "saving"
             finally:
                 if state() == ("REC", self.sid):
                     command("stop")
-            video = folder / f"Roleplay-{self.sid}.mp4"
-            wait_for(video.exists, 45, "Export timeout")
-            checksum = verify_capture(
-                folder, longer=self.mode == "longer", item=self.item
-            )
-            save(
-                folder / "check.json",
-                {
-                    "session": self.sid,
-                    "phase": "captured",
-                    "mode": self.mode,
-                    "question_id": self.item["id"] if self.mode == "short" else None,
-                    "transport": "https",
-                    "targets": self.targets,
-                    "sha256": checksum,
-                },
-            )
-            (HOME / ".latest-check").write_text(self.sid)
-            self.phase = "captured"
-            print("CAPTURED", video, checksum, flush=True)
+            self.finalize_capture()
         except (
             ValueError,
             OSError,
@@ -396,8 +396,42 @@ class Check:
             self.phase = "failed"
             print("FAILED", exc, flush=True)
 
+    def finalize_capture(self):
+        folder = HOME / self.sid
+        video = folder / f"Roleplay-{self.sid}.mp4"
+
+        def exported():
+            require(not self.cancelled.is_set(), "Cancelled")
+            mode, sid = state()
+            require(sid == self.sid and mode != "Starting", "Capture changed")
+            return mode == "Ready" and video.exists()
+
+        wait_for(exported, 45, "Export timeout")
+        checksum = verify_capture(folder, longer=self.mode == "longer", item=self.item)
+        require(exported(), "Capture changed")
+        require(not (folder / "check.json").exists(), "Check already saved")
+        save(
+            folder / "check.json",
+            {
+                "session": self.sid,
+                "phase": "captured",
+                "mode": self.mode,
+                "question_id": self.item["id"] if self.mode == "short" else None,
+                "transport": "https",
+                "targets": self.targets,
+                "sha256": checksum,
+            },
+        )
+        (HOME / ".latest-check").write_text(self.sid)
+        self.phase = "captured"
+        print("CAPTURED", video, checksum, flush=True)
+
     def public_status(self):
         result = {"phase": self.status()}
+        if result["phase"] == "answer" and self.answer_deadline is not None:
+            result["seconds_left"] = max(
+                0, math.ceil(self.answer_deadline - time.monotonic())
+            )
         if self.mode == "longer":
             result["mode"] = self.mode
         return result
