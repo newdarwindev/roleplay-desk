@@ -6,7 +6,7 @@ A deployment updates the private Strix service. A release attaches the matching 
 
 The Strix runner runs under the signed-in XFCE user on a private LAN. Use the trusted main branch only. Keep the workflow triggers restricted to main pushes and maintainer dispatches. Never execute pull request code on the desktop runner.
 
-- Install the Linux distribution packages providing Python with venv, Git, OpenSSL, curl, avahi-utils, iproute2, systemd user services, X11, XFCE with Xfconf, wmctrl, Chromium, Xvfb, D-Bus, xclip, Kitty, bubblewrap, prlimit, Node and npm, GCC, G++ and SQLite.
+- Install the Linux distribution packages providing Python with venv, system NumPy, SciPy, pandas and python3-xlib, Git, OpenSSL, curl, avahi-utils, iproute2, systemd user services, X11, XFCE with Xfconf, wmctrl, xprop, Chromium, Xvfb, xdotool, D-Bus, xclip, Kitty, bubblewrap, prlimit, Node and npm, GCC, G++ and SQLite.
 - Run `scripts/strix.sh` on that account once to create the speech environment, cache English recognition and verify the reference speech fixture. The optional CUDA setup requires a compatible GPU, matching runtime libraries and a locally cached model. Keep the CPU model for fallback.
 - Use an Apple Silicon Mac with macOS 27 or later, Xcode, GitHub CLI, the system Python 3.9 interpreter, FFmpeg and FFprobe in `/opt/homebrew/bin`. Check the Mac and Strix share the intended private LAN.
 - Bump `VERSION`, update the display package and lockfile version, document changes in [CHANGELOG.md](CHANGELOG.md) and prepare `releases/vVERSION.md`. Include signing status, compatibility, instructions and known limitations.
@@ -43,6 +43,7 @@ On the test Mac, check permission status from the menu. Run the following with t
 ~~~sh
 scripts/desk health
 /usr/bin/python3 tests/live_http.py build/reference.wav
+/usr/bin/python3 tests/read_along.py
 /usr/bin/python3 tests/disconnect.py build/reference.wav
 /usr/bin/python3 tests/mac_relay.py build/reference.wav
 /usr/bin/python3 tests/latency.py build/reference.wav

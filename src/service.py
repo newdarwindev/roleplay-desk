@@ -151,6 +151,8 @@ class Take:
             self.writer.join(1)
             self.network.update({}, 0, self.number, 0, ended=True)
             (self.directory / "processes.json").unlink(missing_ok=True)
+            for name in ("partial.json", "clients.json"):
+                (self.directory / name).unlink(missing_ok=True)
             telemetry.clear_previews(self.sid)
             if self.profile:
                 logbook.save(self.sid, self.directory, final=True)
@@ -208,7 +210,7 @@ class Controller:
                     )
                 return {"session": sid, "key": take.key}
 
-            if path == "/v1/activity" and not take and self.delivery:
+            if path in ("/v1/activity", "/v1/presence") and not take and self.delivery:
                 sid, key, expires = self.delivery
                 require(
                     time.monotonic() < expires
@@ -220,6 +222,9 @@ class Controller:
                     "Delivery status unavailable",
                 )
                 data = json.loads(body)
+                if path == "/v1/presence":
+                    require(data["role"] == "upload", 400, "Delivery only")
+                    return telemetry.presence(Path("sessions") / sid, data)
                 require(
                     data["job"] in ("encode", "review", "drive", "slack"),
                     400,
@@ -261,6 +266,8 @@ class Controller:
                 return result
 
             require(desk.session() == take.sid, 409, "Recognizer starting")
+            if path == "/v1/presence":
+                return telemetry.presence(take.directory, json.loads(body))
             if path == "/v1/activity":
                 data = json.loads(body)
                 return telemetry.report(
@@ -279,6 +286,25 @@ class Controller:
                 }
             if path == "/v1/preview":
                 return take.preview(body)
+            if path == "/v1/problem":
+                return desk.problem_context(take.sid)
+            if path == "/v1/reset":
+                data = json.loads(body)
+                number = data["number"]
+                require(type(number) is int and number > 0, 400, "Invalid problem")
+                previous = desk.context()["problem"]
+                if number + 1 == previous["number"]:
+                    return {
+                        "session": take.sid,
+                        "problem": previous,
+                        "question_at": desk.context()["question_at"],
+                    }
+                return desk.reset_problem(
+                    take.sid,
+                    number,
+                    question=data.get("question"),
+                    origin="codex" if data.get("question") else "mac",
+                )
             if path == "/v1/context":
                 ctx = desk.context()
                 telemetry.report(
@@ -303,9 +329,10 @@ class Controller:
                     origin = request.get("origin", "codex")
                     require(origin in ("codex", "mock"), 400, "Unknown answer source")
                     desk.publish(take.sid, question, text, phase, origin)
-                    if phase == "ready" and take.profile:
+                    if phase == "ready" and (take.profile or origin == "codex"):
                         logbook.answer(take.directory, question, text, origin)
-                        logbook.save(take.sid, take.directory)
+                        if take.profile:
+                            logbook.save(take.sid, take.directory)
                     telemetry.report(
                         take.directory, "response", "done", len(text.encode())
                     )

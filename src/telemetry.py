@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -54,6 +55,39 @@ def report(root, job, phase, size=0):
     }
     write(file, jobs)
     return jobs[job]
+
+
+def recent_clients(root):
+    cutoff = time.time() - 9
+    return {
+        key: seen for key, seen in load(root / "clients.json").items() if seen > cutoff
+    }
+
+
+def presence_summary(root):
+    summary = {"codex": [], "upload": []}
+    for key, seen in recent_clients(root).items():
+        summary[key.split(":")[0]].append(seen)
+    return summary
+
+
+def presence(root, data):
+    role, client, online = data["role"], data["client"], data["online"]
+    if (
+        role not in ("codex", "upload")
+        or not re.fullmatch(r"[a-f0-9]{16}", client)
+        or type(online) is not bool
+    ):
+        raise ValueError("Invalid client presence")
+    active = recent_clients(root)
+    key = role + ":" + client
+    active.pop(key, None)
+    if online:
+        if len(active) >= 64:
+            raise ValueError("Too many clients")
+        active[key] = time.time()
+    write(root / "clients.json", active)
+    return {"online": online}
 
 
 class Network:

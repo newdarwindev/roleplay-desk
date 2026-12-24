@@ -30,6 +30,9 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
   var state = "Ready"
   var dir = home
   var hot: EventHotKeyRef?
+  var resetHot: EventHotKeyRef?
+  let resetItem = NSMenuItem(
+    title: "Reset problem context    ⌃⌥P", action: #selector(resetProblem), keyEquivalent: "")
   var timer: Timer?
   var count = [0, 0]
   let permissions = NSMenuItem(
@@ -40,9 +43,13 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
   func applicationDidFinishLaunching(_ notification: Notification) {
     signal(SIGPIPE, SIG_IGN)
     let menu = NSMenu()
+    menu.autoenablesItems = false
     let version =
       Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     menu.addItem(withTitle: "Roleplay Desk  " + version, action: nil, keyEquivalent: "")
+    connection.isEnabled = false
+    permissions.isEnabled = false
+    menu.items.first?.isEnabled = false
     menu.addItem(connection)
     menu.addItem(permissions)
     describePermissions()
@@ -65,6 +72,8 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
     }
     menu.addItem(.separator())
+    resetItem.target = self
+    menu.addItem(resetItem)
     for (title, action) in [
       ("Start / stop recording    ⌃⌥R", #selector(toggle)), ("Quit", #selector(quit)),
     ] {
@@ -72,7 +81,8 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     }
     let symbols: [Selector: String] = [
       #selector(openGuide): "book", #selector(check): "lock.shield", #selector(health): "network",
-      #selector(show): "folder", #selector(toggle): "record.circle", #selector(quit): "power",
+      #selector(resetProblem): "arrow.counterclockwise", #selector(show): "folder",
+      #selector(toggle): "record.circle", #selector(quit): "power",
     ]
     for item in menu.items {
       if let action = item.action, let symbol = symbols[action] {
@@ -86,14 +96,27 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
     InstallEventHandler(
       GetApplicationEventTarget(),
-      { _, _, _ in
-        desk.toggle()
+      { _, event, _ in
+        var key = EventHotKeyID()
+        guard
+          GetEventParameter(
+            event, EventParamName(kEventParamDirectObject),
+            EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &key)
+            == noErr, key.signature == 1234
+        else { return OSStatus(eventNotHandledErr) }
+        if key.id == 2 { desk.resetProblem() }
+        if key.id == 1 { desk.toggle() }
         return noErr
       }, 1, &spec, nil, nil)
     let result = RegisterEventHotKey(
       UInt32(kVK_ANSI_R), UInt32(controlKey | optionKey), EventHotKeyID(signature: 1234, id: 1),
       GetApplicationEventTarget(), 0, &hot)
     log("hotkey \(result)")
+    let resetResult = RegisterEventHotKey(
+      UInt32(kVK_ANSI_P), UInt32(controlKey | optionKey), EventHotKeyID(signature: 1234, id: 2),
+      GetApplicationEventTarget(), 0, &resetHot)
+    log("reset hotkey \(resetResult)")
+    if resetResult != noErr { resetItem.title = "Reset problem context    Shortcut in use" }
     timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
       let path = home.appendingPathComponent("command")
       guard
@@ -114,6 +137,27 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     }
     health()
   }
+  @objc func resetProblem() {
+    guard state == "REC" else { return }
+    let task = Process()
+    let sid = dir.lastPathComponent
+    task.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+    task.arguments = [
+      "-B", resources.appendingPathComponent("scripts/client.py").path, "reset", sid,
+    ]
+    task.standardOutput = FileHandle.nullDevice
+    task.standardError = FileHandle.nullDevice
+    task.terminationHandler = { proc in
+      DispatchQueue.main.async {
+        guard self.state == "REC", self.dir.lastPathComponent == sid else { return }
+        self.connection.title =
+          proc.terminationStatus == 0
+          ? "Strix · problem context reset" : "Strix · no reset, check session"
+        log(self.connection.title)
+      }
+    }
+    do { try task.run() } catch { log("Problem reset unavailable") }
+  }
   @objc func openGuide() { NSWorkspace.shared.open(guide) }
   @objc func copyRequest(_ item: NSMenuItem) {
     let tasks = [
@@ -124,7 +168,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     let path = resources.appendingPathComponent(".agents/skills/roleplay-desk/SKILL.md").path
     let request =
       "Use the $roleplay-desk skill at " + path + ". " + tasks[item.tag]
-      + " Send the structured résumé and vacancy. Stream concise, specific, speakable answers. Include KaTeX formulas or runnable fenced programs on request. Show progress for screenshots and delivery."
+      + " Send the structured résumé and vacancy. Stream concise, richly formatted Markdown speech that explains every example. Pair prose concepts with matching KaTeX colors. Include spoken Big O time and memory costs with runnable code when useful. Keep the same problem and example through follow-ups, and reset on a clear change of problem. Show progress for screenshots and delivery."
       + " Ask for missing context and delivery destinations. Tell me when to speak. Stay until the reviewed recording is uploaded to my agreed Drive folder and its link is verified in my agreed Slack destination."
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(request, forType: .string)
@@ -164,6 +208,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
   }
   func set(_ newState: String) {
     state = newState
+    resetItem.isEnabled = newState == "REC"
     let symbol =
       newState == "REC" ? "record.circle" : (newState == "Ready" ? "waveform" : "hourglass")
     icon.button?.image = NSImage(

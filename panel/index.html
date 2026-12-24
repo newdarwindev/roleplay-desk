@@ -30,7 +30,8 @@
   <body>
     <header>
       <div class="rail">
-        <strong><i data-glyph="Speech"></i>SAY THIS</strong>
+        <strong><i data-glyph="Speech"></i>Roleplay Desk</strong>
+        <div id="clients" aria-label="Connected clients"></div>
         <span id="phase" role="status">Standing by</span>
         <button id="jump" hidden><i data-glyph="ArrowDown"></i>Latest</button>
         <span id="tokens" class="number" hidden></span>
@@ -38,6 +39,7 @@
         <div id="activity" aria-label="Activity" aria-live="polite"></div>
         <span id="link" hidden></span>
         <span id="sound"></span>
+        <span id="decode" class="number"></span>
         <span id="backend"></span>
         <button
           class="icon"
@@ -71,6 +73,16 @@
         <time id="clock" class="number" title="Session duration"></time>
       </div>
       <div id="strip">
+        <button
+          id="reset-problem"
+          disabled
+          aria-label="Reset problem context"
+          aria-keyshortcuts="Control+Alt+P"
+        >
+          <span id="problem-number"></span
+          ><span><i data-glyph="RotateCcw"></i>Reset problem</span>
+          <kbd>Ctrl Alt P</kbd>
+        </button>
         <section id="history" aria-label="Recent transcript"></section>
         <button id="thumb" title="Open this take’s screenshots" hidden>
           <img alt="" /><span></span>
@@ -122,6 +134,7 @@
     <script src="token-count.js"></script>
     <script src="instruments.js"></script>
     <script src="archive.js"></script>
+    <script src="karaoke.js"></script>
     <script src="panel.js"></script>
   </body>
 </html>

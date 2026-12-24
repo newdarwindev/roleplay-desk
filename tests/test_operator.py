@@ -25,6 +25,67 @@ class OperatorTest(unittest.TestCase):
         with (self.root / "events.jsonl").open("a") as f:
             print(json.dumps({"role": role, "text": text, "at": at}), file=f)
 
+    def test_problem_memory_and_reset(self):
+        from src import logbook
+
+        self.entry("INTERVIEWER", "Original", 2)
+        desk.submit("demo", "Original example", "2")
+        logbook.answer(self.root, "2", "Original example", "codex")
+        for i in range(12):
+            self.entry("YOU", f"Follow up {i}", i + 3)
+        self.entry("INTERVIEWER", "Can it be faster?", 15)
+        state = desk.context(local=True)
+        self.assertEqual(state["response"]["phase"], "retained")
+        self.assertEqual(state["response"]["text"], "Original example")
+        self.assertEqual(len(state["recent"]), 8)
+        self.assertEqual(len(desk.problem_context("demo")["turns"]), 15)
+        result = desk.reset_problem("demo", 1, question="15", origin="codex")
+        self.assertEqual(result["question_at"], "15~2")
+        self.assertEqual(
+            [x["text"] for x in desk.problem_context("demo")["turns"]],
+            ["Can it be faster?"],
+        )
+        with self.assertRaises(ValueError):
+            desk.submit("demo", "Stale", "15")
+        with self.assertRaises(ValueError):
+            desk.reset_problem("demo", 1)
+        desk.submit("demo", "New example", "15~2")
+        self.assertEqual(desk.context()["response"]["text"], "New example")
+        desk.reset_problem("demo", 2)
+        self.assertFalse(desk.problem_context("demo")["turns"])
+        self.assertFalse(desk.context(local=True)["response"])
+        self.assertFalse(desk.context()["question_at"])
+        self.assertIn("Original", self.root.joinpath("events.jsonl").read_text())
+
+    def test_interviewee_progress_is_local(self):
+        from src import endpoint
+
+        self.entry("INTERVIEWER", "What is precision?", 2)
+        desk.submit("demo", "I count true positives.", "2")
+        progress = endpoint.MicProgress(self.root)
+        progress.reset("2")
+        captions = endpoint.Captions(lambda *_a, **_k: None)
+        captions.add(0, "What is precision?", 80)
+        for text in ["What is precision?", "What is", "Interviewer. I count"]:
+            progress.show(text, captions, 45)
+            self.assertNotIn("partial", desk.context(local=True))
+        progress.show("I count", captions, 37)
+        self.assertEqual(desk.context(local=True)["partial"]["text"], "I count")
+        self.assertNotIn("partial", desk.context())
+        progress.reset()
+        with self.root.joinpath("events.jsonl").open("a") as f:
+            for role, source in [("YOU", 0), ("SAMPLE", 0), ("YOU", 1)]:
+                print(
+                    json.dumps(
+                        {"at": 3, "role": role, "text": "I count", "source": source}
+                    ),
+                    file=f,
+                )
+        self.assertEqual(desk.context(local=True)["spoken"], "I count")
+        self.entry("INTERVIEWER", "Next", 4)
+        desk.submit("demo", "New", "4")
+        self.assertFalse(desk.context(local=True)["spoken"])
+
     def test_progress(self):
         self.assertIn("READY FOR QUESTION", desk.render())
         self.entry("INTERVIEWER", "Why?", 2)

@@ -2,6 +2,15 @@ import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
 window.answerTokens = (text) =>
   countTokens(text, { disallowedSpecial: new Set() });
 import {
+  RotateCcw,
+  CircleStop,
+  CircleCheck,
+  CirclePause,
+  TriangleAlert,
+  LoaderCircle,
+  Captions,
+  Bot,
+  Laptop,
   History,
   Speech,
   ArrowDown,
@@ -39,6 +48,15 @@ import {
 } from "lucide";
 
 const icons = {
+  RotateCcw,
+  CircleStop,
+  CircleCheck,
+  CirclePause,
+  TriangleAlert,
+  LoaderCircle,
+  Captions,
+  Bot,
+  Laptop,
   History,
   Speech,
   ArrowDown,

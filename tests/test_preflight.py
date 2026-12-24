@@ -212,6 +212,7 @@ class ControllerTest(unittest.TestCase):
                         "question": "4",
                         "phase": "ready",
                         "detail": "math",
+                        "math": True,
                         "profile": True,
                     },
                 }

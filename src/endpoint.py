@@ -11,6 +11,11 @@ from pathlib import Path
 
 import numpy as np
 
+if __package__:
+    from . import telemetry
+else:
+    import telemetry
+
 SAMPLE_REPLIES = [
     "I'd compare traces from both versions to find which step got slower.",
     "I'd check database compatibility, then roll back a small share of traffic first.",
@@ -183,6 +188,70 @@ def recognize(model, samples):
     return text if plausible(text) else ""
 
 
+class MicProgress:
+    """Disposable partials for the local reader. Never emit a provisional caption."""
+
+    def __init__(self, directory):
+        self.file = directory / "partial.json"
+        self.answer = directory / "response.json"
+        self.question = ""
+        self.next_frame = 14
+        self.next_time = 0.0
+
+    def reset(self, question=None):
+        if question is not None:
+            self.question = question
+        self.file.unlink(missing_ok=True)
+        self.next_frame = 14
+
+    def preview(self, model, mic, captions, heartbeat):
+        count = len(mic.frames)
+        now = time.monotonic()
+        if (
+            not self.question
+            or captions.roles.mic != "YOU"
+            or mic.voiced < 8
+            or mic.silence > 5
+            or count < self.next_frame
+            or now < self.next_time
+        ):
+            return
+        self.next_frame = count + 12
+        reply = telemetry.load(self.answer)
+        if reply.get("question", "").split("~")[0] != self.question or reply.get(
+            "phase"
+        ) not in (
+            "streaming",
+            "ready",
+        ):
+            return
+        self.next_time = now + (0.50 if getattr(model, "desk_small", False) else 1.0)
+        heartbeat("Transcribing mic")
+        text = recognize(model, np.concatenate(mic.frames))
+        self.show(text, captions, round(1000 * (time.monotonic() - now)))
+
+    def show(self, text, captions, ms):
+        if not text or not self.question or captions.roles.mic != "YOU":
+            return
+        if re.match(r"^\s*interviewer\b", text, re.IGNORECASE):
+            self.reset()
+            return
+        if any(
+            matches(text, other)
+            or (
+                len(words(text)) >= 2
+                and words(other)[: len(words(text))] == words(text)
+            )
+            for _, other in captions.recent
+        ):
+            self.reset()
+            return
+        telemetry.write(
+            self.file,
+            {"question": self.question, "at": time.time(), "text": text, "ms": ms},
+        )
+
+
 def serve(session):
 
     if not re.fullmatch(r"[a-zA-Z0-9-]{1,64}", session):
@@ -192,8 +261,15 @@ def serve(session):
     path.mkdir(parents=True, exist_ok=True)
     journal = (path / "events.jsonl").open("a", buffering=1)
 
+    progress = MicProgress(path)
+
     def emit(role, text, **extra):
-        row = json.dumps(dict(at=time.time(), role=role, text=text, **extra))
+        now = time.time()
+        if role == "INTERVIEWER":
+            progress.reset(str(now))
+        elif role == "YOU" or role == "SAMPLE" or text == "Session ended":
+            progress.reset()
+        row = json.dumps(dict(at=now, role=role, text=text, **extra))
         print(row, file=journal)
         print(row, flush=True)
 
@@ -259,8 +335,15 @@ def serve(session):
         heartbeat("Transcribing mic" if source else "Transcribing browser audio")
         start = time.monotonic()
         text = recognize(model, audio)
+        ms = round(1000 * (time.monotonic() - start))
+        if source == 1:
+            progress.next_frame = 14
+            if not text:
+                progress.reset()
+            elif not gate.hold and not segments[0].voiced:
+                progress.show(text, captions, ms)
         if text:
-            captions.add(source, text, round(1000 * (time.monotonic() - start)))
+            captions.add(source, text, ms)
 
     for channel, data in read_frames(sys.stdin.buffer):
         captions.advance(len(data))
@@ -269,6 +352,8 @@ def serve(session):
         if segments[0].voiced:
             heartbeat("Interviewer speaking")
         elif segments[1].voiced:
+            if channel == 1 and not gate.hold:
+                progress.preview(model, segments[1], captions, heartbeat)
             heartbeat("Mic speech detected")
         else:
             heartbeat("Listening")

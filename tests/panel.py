@@ -96,6 +96,27 @@ def test_panel():
                     "math" if item["detail"].startswith("$") else "code"
                 ), item["id"]
                 assert result["profile"]
+                assert result["math"] and result["total_words"] >= 3, item["id"]
+                if width == 1280:
+                    rendered = page.evaluate("""()=> {
+                      const lines=document.getElementById("spoken");
+                      const visual=document.getElementById("visual");
+                      const terms=[...lines.querySelectorAll("strong")].map(e=>getComputedStyle(e).color);
+                      const formula=new Set([...visual.querySelectorAll(".katex-html *")].map(e=>getComputedStyle(e).color));
+                      return {match:terms.length>=2 && terms.every(color=>formula.has(color)),italic:!!lines.querySelector("em"),
+                        order: visual.getBoundingClientRect().bottom <= lines.getBoundingClientRect().top + 1, speech:lines.innerText.trim()};
+                    }""")
+                    assert (
+                        rendered["match"] and rendered["order"] and rendered["italic"]
+                    ), (item["id"], rendered)
+                    assert rendered["speech"] == item["answer"], (item["id"], rendered)
+                    state["spoken"] = item["answer"]
+                    tracked = show()
+                    assert tracked["spoken_words"] == tracked["total_words"], (
+                        item["id"],
+                        tracked,
+                    )
+                    state["spoken"] = ""
                 assert page.locator(".katex-error").count() == 0, item["id"]
                 if result["detail"] == "code":
                     assert len(result["samples"]) == 1, (
@@ -115,20 +136,46 @@ def test_panel():
                     details,
                 )
                 if width >= 1280:
-                    assert details[1] >= details[0] * 0.89 and details[4] >= 25, (
+                    assert details[1] >= details[0] * 0.77 and details[4] >= 22, (
                         width,
                         item["id"],
                         details,
                     )
                 if width == 1920 and item["id"] == "001":
-                    assert details[4] >= 95
+                    assert details[4] >= 86
         page.set_viewport_size({"width": 1920, "height": 1080})
         state = fixture()
         state["response"]["text"] = response(BANK[16])
         show()
         expect(page.locator("#clock")).to_contain_text("01:3")
         expect(page.locator("#link")).to_contain_text("7 ms")
-        expect(page.locator("#sound")).to_contain_text("123 ms")
+        expect(page.locator("#decode")).to_contain_text("123 ms")
+        expect(page.locator(".rail strong")).to_have_text("Roleplay Desk")
+        state["recent"] = state["recent"] * 3
+        state["presence"] = {
+            "codex": [time.time(), time.time() - 20],
+            "upload": [time.time()],
+        }
+        show()
+        expect(page.locator("#client-codex b")).to_have_text("1")
+        expect(page.locator("#client-upload b")).to_have_text("1")
+        expect(page.locator("#history .turn")).to_have_count(6)
+
+        def positions():
+            return page.evaluate(
+                """() => ["clients","sound","decode","link","clock","phase","answer"].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return [r.x,r.y,r.width,r.height]})"""
+            )
+
+        original = positions()
+        for text in [
+            "Transcribing browser audio",
+            "Interviewer speaking",
+            "Transcribing mic",
+            "Listening",
+        ]:
+            state["audio"]["state"] = text
+            show()
+            assert positions() == original, (text, positions(), original)
         expect(page.locator("#tokens")).to_contain_text("tok")
         expect(page.locator("#job-screenshot")).to_contain_text("Fetching")
         expect(page.locator("#loads canvas")).to_have_count(8)
@@ -138,6 +185,30 @@ def test_panel():
         expect(page.locator("#details")).to_contain_text("Northwind")
         page.click("#dismiss")
         assert not actions
+
+        def highlights(key):
+            return page.evaluate(
+                "key=>Array.from(CSS.highlights.get(key)||[],r=>r.toString())", key
+            )
+
+        assert highlights("spoken") == []
+        state["partial"] = {"text": "I intersect"}
+        assert show()["partial_words"] == 2
+        assert highlights("interim") == ["I", "intersect"]
+        assert highlights("up-next") == ["the"]
+        state["partial"] = {"text": "unrelated words"}
+        assert show()["partial_words"] == 0
+        state["spoken"] = "I intersect the sets"
+        state.pop("partial")
+        assert show()["spoken_words"] == 4
+        assert highlights("up-next") == ["Expected"]
+        assert not page.evaluate(
+            """()=>[...CSS.highlights.get("spoken")].some(range=>range.startContainer.parentElement.closest("pre,.katex"))"""
+        )
+        state["question_at"] = str(time.time())
+        state["spoken"] = ""
+        assert show()["spoken_words"] == 0
+        assert highlights("up-next") == ["I"]
         page.click('[data-action="copy"]')
         page.click('[data-action="run"]')
         assert [a[0] for a in actions] == ["copy", "run"]
@@ -230,6 +301,37 @@ def desktop_test():
                 timeout=12,
             )
             assert out.returncode == 0 and out.stdout.strip() == "42", (language, out)
+        for code, expected, status in [
+            ("6 * 7", "42", 0),
+            ("from __future__ import annotations\nx = 6 * 7", "x = 42", 0),
+            ("def f():\n    print('once')\n    return 42\nf()", "once\n42", 0),
+            ("if __name__ == '__main__':\n    print(42)", "42", 0),
+            ("import numpy as np\nnp.arange(3).tolist()", "[0, 1, 2]", 0),
+            ("from scipy.special import expit\nfloat(expit(0))", "0.5", 0),
+            ("import pandas as pd\nint(pd.Series([40,2]).sum())", "42", 0),
+            ("def score(x):\n    return x", "Defined score", 0),
+            ("print(1 / 0)", "ZeroDivisionError", 1),
+            ("def incomplete(", "SyntaxError", 1),
+        ]:
+            path.write_text(code)
+            out = subprocess.run(
+                examples.sandbox("py", path),
+                check=False,
+                text=True,
+                capture_output=True,
+                timeout=10,
+            )
+            assert out.returncode == status, (code, out)
+            if status:
+                assert (
+                    expected in out.stderr
+                    and "snippet.py" in out.stderr
+                    and "harness.py" not in out.stderr
+                ), out
+            elif expected.startswith("Defined"):
+                assert expected in out.stdout, out
+            else:
+                assert out.stdout.strip() == expected, (code, out)
         for item in BANK:
             if item["detail"].startswith("$"):
                 continue

@@ -65,9 +65,24 @@ def desktop():
             display.update()
             window = rich_panel.find_window()
             assert window, workspace.read("wmctrl", "-lpx")
-            workspace.move(window[0], target, focus=True, fullscreen=True)
+            workspace.move(window[0], target, focus=True)
             page.wait_for_timeout(150)
             assert rich_panel.find_window()[1] == target
+            placement = workspace.read("wmctrl", "-lG")
+
+            def rectangle(wid):
+                row = next(
+                    line
+                    for line in workspace.read("wmctrl", "-lG").splitlines()
+                    if line.split()[0] == wid
+                )
+                return tuple(map(int, row.split()[2:6]))
+
+            x, _y, w, h = rectangle(window[0])
+            assert x < 10 and 1260 <= w <= 1330 and h > 1000, placement
+            assert "_NET_WM_STATE_FULLSCREEN" not in workspace.read(
+                "xprop", "-id", window[0], "_NET_WM_STATE"
+            )
             ack = telemetry.load(root / "display.json")
             assert (
                 ack["detail"] == "code" and ack["profile"] and ack["phase"] == "ready"
@@ -86,6 +101,47 @@ def desktop():
                 if "RoleplayExample" in r
             ]
             assert len(windows) == 1 and windows[0].split()[1] == target, windows
+            page.wait_for_timeout(200)
+            tx, _ty, tw, th = rectangle(windows[0].split()[0])
+            assert tx >= x + w - 2 and tx + tw <= 1922 and th > 990, (x, w, tx, tw, th)
+            # Capture only this isolated Xvfb fixture, with a real running Kitty.
+            if os.environ.get("ROLEPLAY_GUIDE"):
+                page.wait_for_timeout(700)
+                workspace.run(
+                    "import",
+                    "-window",
+                    "root",
+                    str(Path(os.environ["ROLEPLAY_GUIDE"]) / "terminal.png"),
+                )
+            keys = rich_panel.shortcut()
+            try:
+                workspace.run("wmctrl", "-ia", windows[0].split()[0])
+                workspace.run("xdotool", "key", "ctrl+alt+p")
+                for _ in range(35):
+                    if rich_panel.desk.context()["problem"]["number"] == 2:
+                        break
+                    page.wait_for_timeout(60)
+                display.update()
+                expect(page.locator("#problem-number")).to_have_text("P2 · 0")
+                expect(page.locator("#spoken")).to_have_count(0)
+                assert not display.samples
+                at2 = time.time()
+                with events.open("a") as f:
+                    print(
+                        json.dumps(
+                            {"at": at2, "role": "INTERVIEWER", "text": "Next problem?"}
+                        ),
+                        file=f,
+                    )
+                display.update()
+                page.click("#reset-problem")
+                page.wait_for_timeout(180)
+                display.update()
+                expect(page.locator("#problem-number")).to_have_text("P3 · 1")
+                assert rich_panel.desk.context()["question_at"] == str(at2) + "~3"
+            finally:
+                keys.terminate()
+                keys.wait(timeout=3)
             # Closing the terminal must leave the desk window and the selected workspace intact.
             workspace.run("wmctrl", "-ic", windows[0].split()[0])
             page.wait_for_timeout(500)

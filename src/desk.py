@@ -1,5 +1,6 @@
 """Strix practice display. A response belongs to one session and one question."""
 
+import fcntl
 import json
 import os
 import shutil
@@ -7,6 +8,12 @@ import sys
 import textwrap
 import time
 from pathlib import Path
+
+if __package__:
+    from . import logbook, telemetry
+else:
+    import logbook
+    import telemetry
 
 RESET = "\033[0m"
 
@@ -25,13 +32,15 @@ def read_json(path):
         return {}
 
 
-def context():
+def context(*, local=False):
     current = session()
     root = Path("sessions") / current
     events = root / "events.jsonl"
     rows = []
+    spoken = []
     status = "Standing by"
     question = ""
+    problem = {"number": 1, "since": 0.0, "questions": 0}
     started = stopped = None
     if current and events.exists():
         for line in events.read_text().splitlines():
@@ -45,14 +54,68 @@ def context():
                     started = row["at"]
                 if status == "Session ended":
                     stopped = row["at"]
+            elif row["role"] == "PROBLEM":
+                anchor = row.get("anchor", "")
+                problem = {
+                    "number": row["number"],
+                    "since": row["at"],
+                    "questions": int(bool(anchor)),
+                    "anchor": anchor,
+                }
+                # Keep a just-asked prompt when the operator flags a new topic.
+                # Give it a new key so a stream from the previous problem fails.
+                question = f"{anchor}~{row['number']}" if anchor else ""
+                rows = [r for r in rows if str(r["at"]) == anchor]
+                spoken.clear()
             else:
                 if row["role"] == "INTERVIEWER":
+                    problem["questions"] += 1
                     question = str(row["at"])
+                    spoken.clear()
+                elif (
+                    local
+                    and question
+                    and row["role"] == "YOU"
+                    and row.get("source") == 1
+                ):
+                    spoken.append(row["text"])
                 rows.append(row)
     response = read_json(root / "response.json")
-    if response.get("question") != question:
+    if (
+        response.get("question") != question
+        or response.get("problem", 1) != problem["number"]
+    ):
         response = {}
+    if local and not response.get("text") and question:
+        previous = read_json(root / "stable.json")
+        if (
+            previous.get("problem") == problem["number"]
+            and previous.get("origin") == "codex"
+            and previous["question"] != question
+        ):
+            response = dict(previous, phase="retained")
+    problem["can_reset"] = bool(
+        current and question and not stopped and not current.startswith("questions-")
+    )
+    reading = {}
+    if (
+        local
+        and question
+        and not stopped
+        and response
+        and response.get("phase") != "retained"
+    ):
+        reading["spoken"] = " ".join(spoken)
+        partial = read_json(root / "partial.json")
+        if (
+            partial.get("question") == question.split("~")[0]
+            and 0 <= time.time() - partial["at"] < 3
+        ):
+            reading["partial"] = partial
     return {
+        **reading,
+        "problem": problem,
+        "presence": telemetry.presence_summary(root),
         "session": current,
         "status": status,
         "question_at": question,
@@ -80,9 +143,71 @@ def check(expected, question=None):
     return state["question_at"]
 
 
+def problem_context(expected):
+    check(expected)
+    state = context()
+    problem = state["problem"]
+    turns = logbook.collect(expected, Path("sessions") / expected, None)["turns"]
+    # Include the full discussion, even after the six-line visible strip rolls over.
+    current = [
+        row
+        for row in turns
+        if row["role"] not in ("STATUS", "PROBLEM")
+        and (row["at"] >= problem["since"] or str(row["at"]) == problem.get("anchor"))
+    ]
+    return {
+        "session": expected,
+        "question_at": state["question_at"],
+        "problem": problem,
+        "turns": current,
+    }
+
+
+def reset_problem(expected, number, *, question=None, origin="strix"):
+    if not expected or expected != session():
+        raise ValueError("Session changed")
+    root = Path("sessions") / expected
+    # Both the local Strix shortcut and the HTTPS controller write boundaries.
+    with (root / "problem.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        check(expected)
+        state = context()
+        problem = state["problem"]
+        if number != problem["number"] or not problem["can_reset"]:
+            raise ValueError("Problem changed or empty")
+        if question is not None and question != state["question_at"]:
+            raise ValueError("Question changed")
+        carry = question is not None or state["response"].get("phase") != "ready"
+        anchor = state["question_at"].split("~")[0] if carry else ""
+        row = {
+            "role": "PROBLEM",
+            "at": time.time(),
+            "text": "Problem context reset",
+            "number": number + 1,
+            "anchor": anchor,
+            "origin": origin,
+        }
+        with (root / "events.jsonl").open("a") as journal:
+            print(json.dumps(row), file=journal)
+        (root / "partial.json").unlink(missing_ok=True)
+        updated = context()
+        return {
+            "problem": updated["problem"],
+            "question_at": updated["question_at"],
+            "session": expected,
+        }
+
+
 def publish(expected, question, message, phase, origin="codex"):
     check(expected, question)
     root = Path("sessions") / expected
+    with (root / "problem.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        check(expected, question)
+        _publish(root, question, message, phase, origin, context()["problem"]["number"])
+
+
+def _publish(root, question, message, phase, origin, number):
     tmp = root / f".draft-{os.getpid()}"
     prev = read_json(root / "response.json")
     if (
@@ -97,6 +222,7 @@ def publish(expected, question, message, phase, origin="codex"):
         json.dumps(
             {
                 "question": question,
+                "problem": number,
                 "phase": phase,
                 "text": message,
                 "at": now,
@@ -109,6 +235,8 @@ def publish(expected, question, message, phase, origin="codex"):
             }
         )
     )
+    if phase == "ready":
+        telemetry.write(root / "stable.json", read_json(tmp))
     tmp.replace(root / "response.json")
 
 

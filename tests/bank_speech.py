@@ -15,7 +15,7 @@ from scripts.client import Client
 from scripts.questions import question, response
 
 
-def transcribe(client, item):
+def waveform(item):
     filename = ROOT / "mock/audio/short" / (item["id"] + ".mp3")
     if shutil.which("ffmpeg"):
         pcm = subprocess.check_output(
@@ -49,7 +49,11 @@ def transcribe(client, item):
                 part.to_ndarray().tobytes() for part in resampler.resample(None)
             )
             pcm = b"".join(chunks)
-    pcm += bytes(38400)
+    return pcm
+
+
+def transcribe(client, item):
+    pcm = waveform(item) + bytes(38400)
     rows = []
     for offset in range(0, len(pcm), 48000):
         block = pcm[offset : offset + 48000]
@@ -93,6 +97,7 @@ def main():
                 view = state.get("display", {})
                 if view.get("question") == key and view.get("phase") == "ready":
                     assert state["response"]["text"] == response(item)
+                    assert view["math"] and view["total_words"] >= 3, item["id"]
                     assert view["detail"] == (
                         "math" if item["detail"].startswith("$") else "code"
                     ), item["id"]

@@ -80,6 +80,66 @@ class TransportTest(unittest.TestCase):
         self.addCleanup(c.http.close)
         return c
 
+    def test_authenticated_reset_preserves_active_prompt(self):
+        self.session.start("reset")
+        deadline = time.monotonic() + 3
+        while (
+            not Path("sessions/reset/events.jsonl").exists()
+            or not Path("sessions/reset/events.jsonl").stat().st_size
+        ):
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.03)
+        info = {"number": 1, "question": "2"}
+        with self.assertRaises(client.Unavailable):
+            self.connect().request("reset", info)
+        self.session.answer("2", "Older solution", "ready")
+        self.assertEqual(len(self.session.request("problem")["turns"]), 2)
+        for _ in range(2):
+            updated = self.session.request("reset", info)
+            self.assertEqual(updated["question_at"], "2~2")
+        self.assertEqual(len(self.session.request("problem")["turns"]), 1)
+        with self.assertRaises(client.Unavailable):
+            self.session.answer("2", "Wrong problem", "ready")
+        self.session.answer("2~2", "New solution", "ready")
+        self.assertEqual(
+            self.session.request("context")["response"]["text"], "New solution"
+        )
+        self.assertEqual(self.session.audio(b"")[-1]["role"], "PROBLEM")
+        self.session.stop()
+
+    def test_reader_and_delivery_presence(self):
+        from src import telemetry
+
+        self.session.start("presence")
+        deadline = time.monotonic() + 3
+        while not Path("active").exists():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.03)
+        root = Path("sessions/presence")
+        info = {"client": "a" * 16, "role": "codex", "online": True}
+        with self.assertRaises(client.Unavailable):
+            self.connect().request("presence", info)
+        for _ in range(2):
+            self.session.request("presence", info)
+        self.assertEqual(len(self.session.request("context")["presence"]["codex"]), 1)
+        self.session.request("presence", dict(info, client="b" * 16))
+        self.assertEqual(len(telemetry.presence_summary(root)["codex"]), 2)
+        self.session.request("presence", dict(info, online=False))
+        with patch.object(telemetry.time, "time", return_value=time.time() + 10):
+            self.assertFalse(telemetry.presence_summary(root)["codex"])
+        for changes in ({"role": "mac"}, {"client": "x"}, {"online": 1}):
+            with self.assertRaises(client.Unavailable):
+                self.session.request("presence", dict(info, **changes))
+        auth = self.session.stop()["delivery"]
+        self.assertFalse(telemetry.presence_summary(root)["codex"])
+        post = self.connect(auth["key"])
+        with self.assertRaises(client.Unavailable):
+            post.request("presence", info)
+        post.request("presence", dict(info, role="upload"))
+        self.assertEqual(len(telemetry.presence_summary(root)["upload"]), 1)
+        with self.assertRaises(client.Unavailable):
+            post.request("context")
+
     def test_session_lifetime_and_recovery(self):
         self.assertFalse(self.session.request("health")["busy"])
         auth = self.session.start("check")

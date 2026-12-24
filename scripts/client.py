@@ -1,5 +1,6 @@
 """Small HTTPS client shared by the recorder, the operator CLI and release tests."""
 
+import contextlib
 import http.client
 import json
 import os
@@ -195,8 +196,75 @@ def snapshot(client, state, home):
         raise
 
 
+def follow(action, sid=None, home=MAIN):
+    """An attached reader follows one recorder, a delivery operator one export."""
+    delivery = action == "delivery"
+    link = home / (".delivery.json" if delivery else ".connection.json")
+    if delivery and not sid:
+        raise ValueError("Delivery requires a session ID")
+    if not sid and not link.exists():
+        print("Waiting for the next recording", flush=True)
+        while not link.exists():
+            time.sleep(0.2)
+    state = json.loads(link.read_text())
+    if sid and state["session"] != sid:
+        raise ValueError("Session changed")
+    sid = state["session"]
+    folder = home / sid
+    log = folder / "captions.jsonl"
+    receipt = folder / "check.json"
+    client = Client(state["key"])
+    info = {"role": "upload" if delivery else "codex", "client": secrets.token_hex(8)}
+    cursor = 0
+    last = None
+
+    def display():
+        nonlocal cursor
+        if delivery or not log.is_file():
+            return
+        with log.open("rb") as journal:
+            journal.seek(cursor)
+            lines = []
+            for line in journal:
+                if not line.endswith(b"\n"):
+                    break
+                lines.append(line.decode())
+            for line in lines if cursor else lines[-12:]:
+                print(line, end="", flush=True)
+            cursor += sum(len(line.encode()) for line in lines)
+
+    try:
+        while link.exists() and json.loads(link.read_text()) == state:
+            display()
+            if (
+                delivery
+                and receipt.is_file()
+                and json.loads(receipt.read_text()).get("phase") == "passed"
+            ):
+                break
+            if last is None or time.monotonic() - last >= 3:
+                try:
+                    client.request("presence", {**info, "online": True})
+                except Unavailable:
+                    if not link.exists():
+                        break
+                    raise
+                if last is None:
+                    print(f"Connected {info['role']} · {sid}", flush=True)
+                last = time.monotonic()
+            time.sleep(0.18)
+        display()
+    finally:
+        with contextlib.suppress(Unavailable, OSError, http.client.HTTPException):
+            client.request("presence", {**info, "online": False})
+        client.http.close()
+    return {"session": sid, "online": False}
+
+
 def operate(args, lines, home=MAIN):
     action = args[0]
+    if action in ("listen", "delivery"):
+        return follow(action, args[1] if len(args) > 1 else None, home)
     if action == "health":
         return Client().request("health")
     connection = home / ".connection.json"
@@ -221,6 +289,14 @@ def operate(args, lines, home=MAIN):
         return snapshot(client, state, home)
     if state["session"] != args[1]:
         raise ValueError("Session changed")
+    if action == "problem":
+        return client.request("problem")
+    if action == "reset":
+        ctx = client.request("context")
+        payload = {"number": ctx["problem"]["number"]}
+        if len(args) > 2:
+            payload["question"] = args[2]
+        return client.request("reset", payload)
     if action == "profile":
         return client.request("profile", json.load(lines))
     if action == "activity":
@@ -250,6 +326,8 @@ def operate(args, lines, home=MAIN):
 if __name__ == "__main__":
     try:
         print(json.dumps(operate(sys.argv[1:], sys.stdin), ensure_ascii=False))
+    except KeyboardInterrupt:
+        raise SystemExit(0) from None
     except (
         OSError,
         ValueError,

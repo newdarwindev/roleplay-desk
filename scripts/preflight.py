@@ -324,6 +324,7 @@ class Check:
                 and panel.get("phase") == "ready"
                 and panel.get("detail")
                 == ("math" if self.item["detail"].startswith("$") else "code")
+                and panel.get("math") is True
                 and panel.get("profile") is True
             )
 
@@ -455,7 +456,7 @@ class Longer(Check):
         ctx = json.loads(command("context"))
         if not (
             ctx["session"] == self.sid
-            and ctx["question_at"] == str(at)
+            and ctx["question_at"].split("~")[0] == str(at)
             and ctx["response"].get("phase") == "ready"
             and ctx["response"].get("text")
         ):

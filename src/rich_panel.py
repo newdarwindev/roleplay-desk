@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -35,6 +36,15 @@ class Display:
         self.rendered = None
         page.expose_binding("exampleAction", self.button)
         page.expose_binding("readArchive", self.archive)
+        page.expose_binding("resetProblem", self.reset)
+
+    def reset(self, source, sid, number):
+        if not self.local(source):
+            return False
+        try:
+            return desk.reset_problem(sid, number)
+        except ValueError:
+            return False
 
     def local(self, source):
         return (
@@ -50,17 +60,17 @@ class Display:
             or not 0 <= index < len(self.samples)
         ):
             return "Unavailable"
-        state = desk.context()
+        state = desk.context(local=True)
         if (
             version != state["session"] + "@" + state["question_at"]
             or self.reply != state["response"]
-            or self.reply.get("phase") != "ready"
+            or self.reply.get("phase") not in ("ready", "retained")
         ):
             return "Answer changed"
         item = self.samples[index]
         if action == "copy":
             return examples.clipboard(item["code"])
-        if action == "run" and state["status"] != "Session ended":
+        if action == "run":
             return examples.launch(item["language"], item["code"], self.desktop)
         return "Unavailable"
 
@@ -102,7 +112,7 @@ class Display:
             )
 
     def update(self):
-        state = desk.context()
+        state = desk.context(local=True)
         state.pop("display", None)
         sid = state["session"]
         root = Path("sessions") / sid
@@ -148,6 +158,11 @@ def main():
         tempfile.TemporaryDirectory(prefix="roleplay-ui-") as profile,
         sync_playwright() as pw,
     ):
+        # The isolated app window asks XFCE for system borders, then workspace.tile
+        # removes those borders without removing the user's toolbar.
+        preferences = Path(profile) / "Default/Preferences"
+        preferences.parent.mkdir(exist_ok=True)
+        preferences.write_text(json.dumps({"browser": {"custom_chrome_frame": False}}))
         ctx = pw.chromium.launch_persistent_context(
             profile,
             executable_path="/usr/bin/chromium",
@@ -158,7 +173,7 @@ def main():
             args=[
                 "--app=" + URL,
                 "--class=RoleplayDeskDisplay",
-                "--start-maximized",
+                "--window-size=1024,780",
                 "--disable-session-crashed-bubble",
                 "--disable-background-networking",
                 "--disable-background-timer-throttling",
@@ -186,7 +201,7 @@ def main():
             window = find_window()
             if not window:
                 raise RuntimeError("Display window missing")
-            workspace.move(window[0], desktop, fullscreen=True)
+            workspace.move(window[0], desktop)
             telemetry.write(
                 marker, {"window": window[0], "desktop": desktop, "pid": os.getpid()}
             )
@@ -204,5 +219,28 @@ def main():
             ctx.close()
 
 
+def shortcut():
+    marker = Path("shortcut.pid")
+    marker.unlink(missing_ok=True)
+    proc = subprocess.Popen(
+        ["/usr/bin/python3", "-B", str(Path(__file__).with_name("shortcut.py"))]
+    )
+    for _ in range(60):
+        if proc.poll() is not None:
+            raise RuntimeError("Cannot register reset shortcut")
+        if marker.exists() and marker.read_text() == str(proc.pid):
+            return proc
+        time.sleep(0.05)
+    proc.terminate()
+    proc.wait(timeout=4)
+    raise RuntimeError("Reset shortcut did not start")
+
+
 if __name__ == "__main__":
-    main()
+    keys = shortcut()
+    try:
+        main()
+    finally:
+        keys.terminate()
+        keys.wait(timeout=4)
+        Path("shortcut.pid").unlink(missing_ok=True)

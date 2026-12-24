@@ -44,6 +44,43 @@
     el.hidden = !value;
     el.title = title || value;
   }
+  function clients(s, now) {
+    const connected = s.presence || {};
+    const live = !!s.session && !s.stopped && !s.network?.end;
+    const mac = live && now - s.network?.at < 5 ? 1 : 0;
+    const count = (role) =>
+      (connected[role] || []).filter((t) => now - t < 9).length;
+    const specs = [
+      ["mac", "Laptop", "Mac", mac],
+      ["codex", "Bot", "Codex", count("codex")],
+      ["upload", "CloudUpload", "Upload", count("upload")],
+    ];
+    for (const [id, icon, title, total] of specs) {
+      let badge = get("client-" + id);
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.id = "client-" + id;
+        badge.append(
+          glyph(icon),
+          document.createElement("span"),
+          document.createElement("b"),
+        );
+        get("clients").append(badge);
+      }
+      badge.children[1].textContent = title;
+      badge.lastElementChild.textContent = total;
+      badge.classList.toggle("online", total > 0);
+      badge.title =
+        total +
+        " connected " +
+        title +
+        " " +
+        (total === 1 ? "client" : "clients") +
+        (id === "mac" ? " · live HTTPS stream" : " · heartbeat within 9 s");
+      badge.setAttribute("aria-label", badge.title);
+    }
+  }
+
   function activities(s, now) {
     const box = get("activity");
     const active = new Set();
@@ -303,7 +340,7 @@
         (r.text?.length || 0) +
         " characters",
     );
-    const first = r.first - Number(s.question_at);
+    const first = r.first - Number(s.question_at?.split("~")[0]);
     const span = r.at - r.first;
     const rate =
       span >= 0.1 && r.text.length > r.first_chars
@@ -345,13 +382,30 @@
         (net.dropped || 0) +
         " dropped",
     );
-    const ms = s.recent.findLast((row) => Number.isFinite(row.ms))?.ms;
+    const ms =
+      s.partial?.ms ?? s.recent.findLast((row) => Number.isFinite(row.ms))?.ms;
+    const full =
+      online && ms != null ? soundText + " · " + ms + " ms" : soundText;
+    const reduced = soundText
+      .replace("Transcribing browser audio", "Browser → text")
+      .replace("Transcribing mic", "Mic → text")
+      .replace("Interviewer speaking", "Interviewer")
+      .replace("Mic speech detected", "Mic speaking")
+      .replace("Loading speech recognition", "Loading speech");
     label(
       get("sound"),
-      soundText.includes("Mic") ? "Mic" : "AudioLines",
-      soundText + (online && ms != null ? " · " + ms + " ms" : ""),
-      "Last speech recognition time · " + (ms ?? "—") + " ms",
+      soundText.toLowerCase().includes("mic")
+        ? "Mic"
+        : soundText.startsWith("Transcribing")
+          ? "Captions"
+          : "AudioLines",
+      reduced,
+      full,
     );
+    const decode = get("decode");
+    decode.textContent = online && ms != null ? ms + " ms" : "";
+    decode.title = "Last speech recognition time";
+    clients(s, now);
     activities(s, now);
     loads(s);
   };

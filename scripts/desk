@@ -26,13 +26,8 @@ case "${1:-status}" in
   status)
     tail -12 "$base/status.log"
     ;;
-  listen)
-    file=$(ls -t "$base"/*/captions.jsonl | head -1)
-    echo "$file"
-    tail -n 12 -f "$file"
-    ;;
-  health|context|answer|example|stream|snapshot|profile|activity)
+  listen|delivery|problem|reset|health|context|answer|example|stream|snapshot|profile|activity)
     exec /usr/bin/python3 "$(dirname "$0")/client.py" "$@"
     ;;
-  *) echo "desk preflight {drive [slack]|local} | longer | confirm CHECK_ID | result CHECK_ID | real CHECK_ID | start | stop | check | snapshot | activity SESSION JOB PHASE [BYTES] | quit | status | listen | health | context | answer SESSION [QUESTION_AT] | stream SESSION QUESTION_AT" >&2; exit 2 ;;
+  *) echo "desk preflight {drive [slack]|local} | longer | confirm CHECK_ID | result CHECK_ID | real CHECK_ID | start | stop | check | snapshot | activity SESSION JOB PHASE [BYTES] | quit | status | listen [SESSION] | delivery SESSION | problem SESSION | reset SESSION [QUESTION_AT] | health | context | answer SESSION [QUESTION_AT] | stream SESSION QUESTION_AT" >&2; exit 2 ;;
 esac

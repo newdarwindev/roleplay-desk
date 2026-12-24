@@ -9,10 +9,11 @@ dest="$root/releases/$revision"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$UID}"
 export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
 export DISPLAY="${DISPLAY:-:0}"
-for tool in avahi-publish-address systemctl ip openssl npm chromium xclip kitty wmctrl xfconf-query bwrap node gcc g++ sqlite3 prlimit; do
+for tool in avahi-publish-address systemctl ip openssl npm chromium xclip kitty wmctrl xprop xfconf-query bwrap node gcc g++ sqlite3 prlimit; do
   command -v "$tool" >/dev/null || { echo "Missing Strix dependency: $tool" >&2; exit 1; }
 done
 test -x "$HOME/.roleplay-venv/bin/python"
+/usr/bin/python3 -c 'import Xlib'
 test -e "$HOME/roleplay-desk/reference.wav"
 mkdir -p "$HOME/.config/autostart" "$HOME/.config/systemd/user" "$root/releases" "$HOME/roleplay-desk" build
 deploy/certificate.sh "$root/tls/identity"
@@ -68,6 +69,7 @@ done
 python3 -c 'import json; data=json.load(open("build/health.json")); assert data["version"]==open("VERSION").read().strip() and not data["busy"]'
 "$HOME/.roleplay-venv/bin/python" tests/live_http.py "$HOME/roleplay-desk/reference.wav"
 systemctl --user is-active --quiet roleplay-panel.service
+"$HOME/.roleplay-venv/bin/python" tests/read_along.py
 "$HOME/.roleplay-venv/bin/python" tests/bank_speech.py > build/bank.jsonl
 test "$(wc -l <build/bank.jsonl)" -eq 100
 echo "All 100 spoken prompts verified via HTTPS."

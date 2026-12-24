@@ -87,11 +87,21 @@ def collect(sid, root, ended):
                 "YOU",
                 "SAMPLE",
                 "ANSWER",
+                "PROBLEM",
             ):
                 entries.append(
                     {
                         k: event[k]
-                        for k in ("at", "role", "text", "question_at", "origin", "ms")
+                        for k in (
+                            "at",
+                            "role",
+                            "text",
+                            "question_at",
+                            "origin",
+                            "ms",
+                            "number",
+                            "anchor",
+                        )
                         if k in event
                     }
                 )
