@@ -271,7 +271,12 @@ def desk(browser, target):
     state["presence"] = {"upload": [now]}
     for job in ("encode", "review", "drive", "slack"):
         state["activity"] = {
-            job: {"phase": "busy", "at": now - 1, "start": now - 2.6, "size": 3200000}
+            job: {
+                "phase": "busy",
+                "at": now - 1,
+                "start": now - 2.6,
+                "size": 3200000 if job in ("drive", "encode") else 0,
+            }
         }
         render(job)
     state.update(activity={}, presence={})

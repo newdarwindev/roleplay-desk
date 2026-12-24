@@ -298,6 +298,43 @@ figure {
   display: block;
   object-fit: contain;
 }
+/* Keep dense status and inspector text legible in small guide thumbnails.
+   The gallery always opens the full, unmodified screenshot. */
+#delivery .screen {
+  height: clamp(52px, 5vw, 72px);
+}
+#delivery .screen img {
+  width: 555%;
+  max-width: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-55.4%, -1.53%);
+  clip-path: inset(0 0 96.96% 0);
+}
+[data-shot="strix/connected"] .screen,
+[data-shot="strix/reset"] .screen,
+[data-shot="strix/waiting"] .screen {
+  aspect-ratio: 1.84;
+}
+[data-shot="strix/connected"] img,
+[data-shot="strix/reset"] img,
+[data-shot="strix/waiting"] img {
+  width: 226%;
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+[data-shot="strix/context"] img,
+[data-shot="strix/history"] img {
+  transform: scale(2.6);
+}
+[data-shot="strix/stopped"] .screen {
+  aspect-ratio: 7;
+}
+[data-shot="strix/stopped"] img {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
 .screen span {
   position: absolute;
   right: 0.4rem;
