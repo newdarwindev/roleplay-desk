@@ -21,7 +21,7 @@ sys.dont_write_bytecode = True
 
 DEFAULT_RESOURCES = Path.home() / "Applications/Roleplay Desk.app/Contents/Resources"
 EXPECTED_ID = "dev.newdarwin.RoleplayDesk"
-EXPECTED_VERSION = "1.1.0"
+EXPECTED_VERSION = "1.1.1"
 PROMPT_ID = "017"
 
 
@@ -59,6 +59,9 @@ def verify_bundle(resources):
         "panel/companion.js",
         "panel/shortcuts.js",
         "scripts/companion.py",
+        "scripts/browser_link.py",
+        "scripts/browser_trust.py",
+        "src/web_assets.py",
         "src/steps.py",
         "mock/questions.json",
         "mock/audio/short/017.mp3",
@@ -167,6 +170,65 @@ def await_panel(client, predicate, timeout, message):
     fail(message)
 
 
+def browser_request(Client, route, token="", status=200):
+    from scripts.browser_link import ORIGIN
+
+    if ORIGIN != "https://roleplay-desk.local:47652":
+        fail("unexpected browser origin")
+    # Use a fresh connection. No Authorization or native headers go to a page.
+    connection = Client().http
+    try:
+        if token:
+            connection.request(
+                "POST",
+                route,
+                b"{}",
+                {
+                    "Origin": ORIGIN,
+                    "Content-Type": "application/json",
+                    "X-Desk-View": token,
+                },
+            )
+        else:
+            connection.request("GET", route)
+        response = connection.getresponse()
+        payload = response.read()
+        if (
+            response.status != status
+            or response.getheader("Cache-Control") != "no-store"
+        ):
+            fail("Strix browser response")
+        return json.loads(payload) if token else payload
+    finally:
+        connection.close()
+
+
+def paired_view(client, Client, initial):
+    for path, marker in [("/", b"companion.js"), ("/companion.js", b"/desk/")]:
+        if marker not in browser_request(Client, path):
+            fail("Strix browser assets")
+    invite = client.request(
+        "browser",
+        {
+            "owner": secrets.token_urlsafe(32),
+            "action": "open",
+            "keys": ["copy", "run"],
+        },
+    )["invitation"]
+    tab = browser_request(Client, "/desk/claim", invite)["view"]
+    browser_request(Client, "/desk/claim", invite, 410)
+    panel = browser_request(Client, "/desk/view", tab)
+    if (
+        len({client.key, tab, invite}) != 3
+        or not panel["companion"]
+        or panel["session"] != initial["session"]
+        or panel["revision"] != initial["revision"]
+        or panel["examples"] != initial["examples"]
+    ):
+        fail("paired browser view")
+    return tab
+
+
 def live_check(resources, Client, Unavailable, match_question, response_for):
     bank = json.loads((resources / "mock/questions.json").read_text())
     item = next((row for row in bank if row["id"] == PROMPT_ID), None)
@@ -218,6 +280,7 @@ def live_check(resources, Client, Unavailable, match_question, response_for):
         )
         if index is None:
             fail("preapproved Python example")
+        tab = paired_view(client, Client, initial)
         request_id = secrets.token_hex(16)
         queued = client.request(
             "execute",
@@ -260,6 +323,10 @@ def live_check(resources, Client, Unavailable, match_question, response_for):
             except (OSError, RuntimeError, ValueError, KeyError):
                 fail("synthetic session stop")
         client.http.close()
+    browser_request(Client, "/desk/view", tab, 410)
+    print(
+        "Direct Strix HTTPS page, single-use invitation, same example and expiry verified."
+    )
     if client.request("health").get("busy") is not False:
         fail("service did not return to idle")
 

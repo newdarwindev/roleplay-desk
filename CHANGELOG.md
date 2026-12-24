@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.1](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.1) · 24 December 2026
+
+Incremental maintenance release.
+
+- **Control + Option + B** opens Safari at the Strix live view, `https://roleplay-desk.local:47652/`. Desk pairs only that view. The limited pairing is separate from the temporary audio and controller key. A direct unpaired visit shows a safe waiting page.
+- If the certificate is not trusted, Desk asks the user to choose **Trust Strix for Safari…**. macOS then asks them to authenticate. Desk trusts only the verified current Strix server certificate for `roleplay-desk.local` in their login Keychain. Safari opens after trust succeeds. This adds no system-wide authority and does not bypass certificate checks. The Mac app's bundled certificate trust remains separate.
+- Practice interview pages stay on the Mac loopback address for recording start and stop. The translucent overlay remains a private Mac native view. Desk's own capture filtering does not exclude it from every third-party screen-sharing tool.
+- Keep conventional technical names intact and spell out abbreviations in spoken answers.
+
 ## [1.1.0](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.0) · 24 December 2026
 
 - The two-question mock now asks for a Python compatibility check and a revision that counts missing fields. The same editor retains the first answer. Each step checks the submitted code locally and waits for a spoken reply. Bring a real résumé for the follow-up.

@@ -33,7 +33,7 @@
         <div class="wrap hero">
           <div>
             <div class="eyebrow">
-              <span class="status"></span>Mac + Strix &nbsp; / &nbsp; v1.1.0
+              <span class="status"></span>Mac + Strix &nbsp; / &nbsp; v1.1.1
             </div>
             <h1>Your first<br /><em>mic check.</em></h1>
             <p>
@@ -43,8 +43,8 @@
             <div class="actions">
               <a class="primary" href="#start">Set up the Mac ↓</a
               ><a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/Roleplay-Desk-1.1.0-macos-arm64.zip"
-                >Download 1.1.0 ↗</a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.1/Roleplay-Desk-1.1.1-macos-arm64.zip"
+                >Download 1.1.1 ↗</a
               >
             </div>
           </div>
@@ -85,11 +85,11 @@
               <li>
                 <strong>Install the app.</strong> Download
                 <a
-                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/Roleplay-Desk-1.1.0-macos-arm64.zip"
-                  >Roleplay Desk 1.1.0 for Apple Silicon</a
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.1/Roleplay-Desk-1.1.1-macos-arm64.zip"
+                  >Roleplay Desk 1.1.1 for Apple Silicon</a
                 >. Compare the ZIP with
                 <a
-                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/SHA256SUMS"
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.1/SHA256SUMS"
                   >SHA256SUMS</a
                 >, extract it, move the app to Applications and open it. This
                 build is ad hoc signed. If macOS blocks it, verify the source
@@ -108,8 +108,9 @@
               <li>
                 <strong>Check the private link.</strong> Choose
                 <b>Check Strix</b>. A successful check reports HTTPS and
-                latency. The certificate is bundled. The Mac needs no Strix
-                login or manual certificate import.
+                latency. The certificate for the Mac app's service connection
+                is bundled. The Mac needs no Strix login or manual certificate
+                import for this check.
               </li>
             </ol>
             <div class="shots menus">
@@ -138,7 +139,9 @@
 shasum -a 256 -c SHA256SUMS</code></pre>
               <p>
                 The bundled certificate belongs to this deployment. A different
-                network needs its own deployment and matching release. See the
+                network needs its own deployment and matching release. The
+                external browser view uses the current Strix server certificate
+                separately. See the
                 <a
                   href="https://github.com/newdarwindev/roleplay-desk/blob/main/RELEASING.md"
                   >maintainer procedure</a
@@ -207,7 +210,8 @@ shasum -a 256 -c SHA256SUMS</code></pre>
             </p>
             <ol>
               <li>
-                Codex opens the local mock website. Select
+                Codex opens the mock website on the Mac loopback address.
+                Select
                 <strong>Start mic check</strong> once when ready. The Mac starts
                 recording and requests a temporary Strix recognizer over HTTPS.
               </li>
@@ -268,8 +272,10 @@ shasum -a 256 -c SHA256SUMS</code></pre>
             <p>
               Supply your real résumé privately to Codex. The vacancy is
               fictional. Agree on one shareable excerpt to appear in the
-              recording. The practice page shows that excerpt, so leave contact
-              details and confidential figures out.
+              recording. The practice page stays on the Mac loopback address
+              for recording start and stop. It is separate from the Strix
+              browser view. The practice page shows the excerpt, so leave
+              contact details and confidential figures out.
             </p>
             <p>
               Both prompts use one editor. The recording includes your typed
@@ -456,15 +462,28 @@ shasum -a 256 -c SHA256SUMS</code></pre>
             </p>
           </section>
           <section id="shortcuts">
-            <div class="eyebrow">New in 1.1 &nbsp; / &nbsp; Mac and Strix</div>
+            <div class="eyebrow">Version 1.1.1 &nbsp; / &nbsp; Mac and Strix</div>
             <h2>Work from either keyboard</h2>
             <p>
-              Choose <strong>Desk → Open Desk in browser</strong> on the
-              recording Mac or <strong>Toggle floating Desk</strong> for a
-              translucent, movable panel. Both show the live answer, formulas,
-              code and reading cue. Opening a view leaves recording off. The
-              view closes or expires after the take. Reopen it from the menu for
-              another session.
+              Press <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>B</kbd> to
+              open Safari at
+              <code>https://roleplay-desk.local:47652/</code>, served by Strix.
+              Desk pairs only that view. The limited pairing is separate from
+              the temporary audio and controller key. A direct
+              unpaired visit shows a safe waiting page. The local practice
+              interview page stays on the Mac loopback address for recording
+              start and stop. Both the Strix browser view and the translucent
+              Mac native view show the live answer, formulas, code and reading
+              cue. Reopen the appropriate view from Desk for another session.
+            </p>
+            <p>
+              If the certificate is not trusted, Desk asks you to choose
+              <strong>Trust Strix for Safari…</strong>. macOS then asks you to
+              authenticate. Desk trusts only the verified current Strix server
+              certificate for <code>roleplay-desk.local</code> in your login
+              Keychain. Safari opens after trust succeeds. Do not trust a
+              system-wide authority or bypass a certificate warning. The Mac
+              app uses its own bundled trust separately.
             </p>
             <div class="shots">
               <figure data-shot="mac/browser">
@@ -481,10 +500,11 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               </figure>
             </div>
             <aside>
-              <strong>Before sharing your screen</strong> Desk excludes its
-              floating window from its own recordings and snapshots. The browser
-              tab can appear in recordings. Other screen-sharing software can
-              show either view.
+              <strong>Before sharing your screen</strong> The translucent panel
+              is a private Mac native view. Desk filters it from Desk's own
+              recordings and snapshots, but there is no universal exclusion
+              from third-party screen sharing. The browser tab and panel can
+              appear in other apps' display shares.
               <a
                 href="https://developer.apple.com/documentation/appkit/nswindow/sharingtype-swift.enum"
                 >Apple no longer uses the old exclusion flag.</a
@@ -502,7 +522,7 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               </thead>
               <tbody>
                 <tr>
-                  <td>Open browser</td>
+                <td>Open Strix browser view</td>
                   <td><kbd>⌃ ⌥ B</kbd></td>
                   <td>Mac only</td>
                 </tr>
@@ -726,10 +746,13 @@ shasum -a 256 -c SHA256SUMS</code></pre>
             <details>
               <summary>Desk is open, but there is no window</summary>
               <p>
-                The recorder lives in the menu bar. Choose
-                <strong>Open Desk in browser</strong> or
-                <strong>Toggle floating Desk</strong> for a local view. The full
-                display and its terminal tabs stay on the Strix workspace.
+                The recorder lives in the menu bar. Press
+                <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>B</kbd> to open
+                Safari on the Strix browser view, or choose
+                <strong>Toggle floating Desk</strong> for the Mac native panel.
+                The full display and its terminal tabs stay on the Strix
+                workspace. A direct visit to the Strix view without Desk's
+                limited per-view pairing shows only a safe waiting page.
               </p>
             </details>
             <details>
@@ -751,8 +774,13 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               <p>
                 Choose Check Strix on the same private network, allow local
                 network access and verify the deployed service is running. A
-                certificate mismatch calls for the matching release build. Keep
-                certificate verification enabled.
+                certificate mismatch calls for the matching release build. If
+                Desk asks you to choose <strong>Trust Strix for Safari…</strong>,
+                verify that it is the current Strix server certificate for
+                <code>roleplay-desk.local</code>. macOS then asks you to
+                authenticate. Desk trusts only that certificate in the login
+                Keychain, then opens Safari. Never trust a system-wide authority
+                or bypass certificate verification.
               </p>
             </details>
             <details>
@@ -826,21 +854,24 @@ scripts/desk context</code></pre>
           </section>
           <section id="changes">
             <div class="eyebrow">Release notes</div>
-            <h2>Version 1.1.0</h2>
+            <h2>Version 1.1.1</h2>
             <p>
-              This release adds local browser and translucent Mac views,
-              keyboard controls for snippets, one-step text editing and a
-              two-question Python exercise. The spoken examples now expand
-              abbreviations and use short bullets where they help.
+              This incremental maintenance release opens the Strix browser view
+              through a limited per-view pairing, separate from the audio and
+              controller key. Practice pages stay on the Mac loopback address.
+              It retains conventional technical names and spells out
+              abbreviations in spoken answers. Version 1.1.0 added keyboard
+              controls, one-step text editing and the two-question Python
+              exercise.
               <a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.0.0"
-                >Version 1.0.0</a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.0"
+                >Version 1.1.0</a
               >
               introduced the three guided modes and 100 prerecorded questions.
             </p>
             <div class="actions">
               <a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.0"
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.1"
                 >Release &amp; assets ↗</a
               ><a
                 href="https://github.com/newdarwindev/roleplay-desk/blob/main/CHANGELOG.md"
@@ -866,7 +897,7 @@ scripts/desk context</code></pre>
       </div>
     </main>
     <footer class="wrap">
-      <p>Roleplay Desk · 1.1.0</p>
+      <p>Roleplay Desk · 1.1.1</p>
       <a href="#top">Back to top ↑</a>
     </footer>
     <dialog id="lightbox" aria-labelledby="caption">

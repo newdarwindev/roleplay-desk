@@ -6,18 +6,20 @@
 <p align="center"><strong>Record from the Mac menu bar. Follow live answers on Mac and Strix.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.0"><img alt="Release 1.1.0" src="https://img.shields.io/badge/1.1.0-Apple%20Silicon-163847?style=flat-square"></a>
+  <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.1"><img alt="Release 1.1.1" src="https://img.shields.io/badge/1.1.1-Apple%20Silicon-163847?style=flat-square"></a>
   <a href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml"><img alt="Strix CI" src="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml/badge.svg"></a>
   <a href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml"><img alt="Release deployment" src="https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml/badge.svg"></a>
 </p>
 
-<p align="center"><a href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/Roleplay-Desk-1.1.0-macos-arm64.zip"><strong>Download for Mac ↓</strong></a> · <a href="https://newdarwindev.github.io/roleplay-desk/"><strong>Illustrated guide</strong></a> · <a href="https://github.com/newdarwindev/roleplay-desk/releases/latest">Release notes</a> · <a href="CHANGELOG.md">Changelog</a></p>
+<p align="center"><a href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.1/Roleplay-Desk-1.1.1-macos-arm64.zip"><strong>Download for Mac ↓</strong></a> · <a href="https://newdarwindev.github.io/roleplay-desk/"><strong>Illustrated guide</strong></a> · <a href="https://github.com/newdarwindev/roleplay-desk/releases/latest">Release notes</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
-## Version 1.1.0
+## Version 1.1.1
 
-**24 December 2026** · [Deployment checks](https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml) · [Source at v1.1.0](https://github.com/newdarwindev/roleplay-desk/tree/v1.1.0) · [Checksum](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/SHA256SUMS)
+**24 December 2026** · Incremental maintenance release · [Deployment checks](https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml) · [Source at v1.1.1](https://github.com/newdarwindev/roleplay-desk/tree/v1.1.1) · [Checksum](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.1/SHA256SUMS)
 
-**New in 1.1** · See the same live answer in a Mac browser or a resizable translucent window. Copy and execute examples on either keyboard, or work through a snippet in a focused editor one change at a time. [See the shortcuts in action →](https://newdarwindev.github.io/roleplay-desk/#shortcuts)
+**New in 1.1.1** · **⌃ ⌥ B** opens Safari on the Strix live view at `https://roleplay-desk.local:47652/`. Desk pairs only that view. Its limited pairing is separate from the temporary audio and controller key. A direct unpaired visit shows a safe waiting page. Practice interview pages stay on the Mac loopback address for recording start and stop. [See the controls and limits →](https://newdarwindev.github.io/roleplay-desk/#shortcuts)
+
+If the certificate is not trusted, Desk asks you to choose **Trust Strix for Safari…**. macOS then asks you to authenticate. Desk trusts only the verified current Strix server certificate for `roleplay-desk.local` in your login Keychain. Safari opens after trust succeeds. This adds no system-wide authority and does not bypass a certificate warning. The Mac app's bundled certificate trust works separately.
 
 [![The desk pairs highlighted Python and cost formulas with a spoken explanation and an isolated terminal](https://raw.githubusercontent.com/newdarwindev/roleplay-desk/guide-media/strix/terminal.png)](https://newdarwindev.github.io/roleplay-desk/#workspace)
 
@@ -25,10 +27,10 @@
 
 ## First run
 
-1. On an Apple Silicon Mac running macOS 27 or later, [download the ZIP](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/Roleplay-Desk-1.1.0-macos-arm64.zip), verify its [SHA-256](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.0/SHA256SUMS), unzip and move **Roleplay Desk** to Applications. This build is ad hoc signed and has no Apple notarization. See [Apple's first-open guidance](https://support.apple.com/en-us/102445).
+1. On an Apple Silicon Mac running macOS 27 or later, [download the ZIP](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.1/Roleplay-Desk-1.1.1-macos-arm64.zip), verify its [SHA-256](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.1/SHA256SUMS), unzip and move **Roleplay Desk** to Applications. This build is ad hoc signed and has no Apple notarization. See [Apple's first-open guidance](https://support.apple.com/en-us/102445).
 2. Open the app. Choose **Desk → Check permissions**, allow microphone and screen/system audio recording, then choose **Check Strix**. The Mac and the configured Strix host must share the private network.
 3. Choose **Copy Codex request → 1 Short mock + upload**. Paste it into a persistent Codex session on this Mac. Confirm the restricted Drive folder and Slack destination. Keep unrelated content off the main display.
-4. On the local practice site, press **Start mic check**. Read the line once when **SPEAK NOW** appears. Wait for **PASSED**. A pending result still needs review and delivery verification.
+4. On the Mac loopback practice site, press **Start mic check**. Read the line once when **SPEAK NOW** appears. Wait for **PASSED**. A pending result still needs review and delivery verification.
 
 | Mode | Required context | Outcome |
 |---|---|---|
@@ -50,7 +52,7 @@ The website checks the Python structure locally without executing your submissio
 | Execute in a new Strix terminal | **⌃ ⌥ E** | **Ctrl Alt E** |
 | Type next word or symbol | **⌃ ⌥ N** | **Ctrl Alt N** |
 | Apply next edit | **⌃ ⌥ M** | **Ctrl Alt M** |
-| Open the local web view | **⌃ ⌥ B** | — |
+| Open the Strix browser view | **⌃ ⌥ B** | Mac only |
 | Toggle the floating view | **⌃ ⌥ O** | — |
 | Reset the current problem | **⌃ ⌥ P** or menu | **Ctrl Alt P** or **Reset problem** |
 | Start or stop manual recording | **⌃ ⌥ R** or menu | Mac only |
@@ -61,7 +63,7 @@ The website checks the Python structure locally without executing your submissio
 
 **Practise in an editor.** Choose **Desk → Set up text editing…** on Mac to grant Accessibility. Copy with Desk, place the caret in a supported editable field and tap **N** with the modifiers above. To revise an example, copy the replacement with Desk, select the old snippet and tap **M**. Each press changes one word, operator or range. A practice typo takes one more press to correct. Editor text stays on its computer. A reset or stop clears the Mac’s last Desk copy if nothing has replaced it. Some editors lack the required accessibility controls. Secure fields and terminals are excluded.
 
-**Check sharing before presenting.** The floating window is filtered from Desk’s own recordings and snapshots. Browser tabs and other apps’ display shares may show Desk. [Apple describes the old window sharing flag as obsolete](https://developer.apple.com/documentation/appkit/nswindow/sharingtype-swift.enum). Close the panel or share a specific window and check the preview.
+**Check sharing before presenting.** The floating window is a private Mac native view. Desk filters it from its own recordings and snapshots, but there is no universal exclusion from third-party screen sharing. Browser tabs and other apps' display shares may show Desk. [Apple describes the old window sharing flag as obsolete](https://developer.apple.com/documentation/appkit/nswindow/sharingtype-swift.enum). Close the panel or share a specific window and check the preview.
 
 Follow-ups retain the problem and previous answer. Reset clears the working problem and terminals. It preserves the ongoing recording, résumé, vacancy and interview history. Use the guided workflow for checked interviews.
 
@@ -73,7 +75,7 @@ The bundled [offline demo](mock/index.html) can play both voices for a sound che
 
 ## Deployment and privacy
 
-The release client includes the public trust certificate for the configured LAN service. A short-lived key is issued for each recording over HTTPS. No client SSH login, model API key or system certificate import is required. An independent installation needs its own service and a matching client build.
+The release client includes the public trust certificate for the configured LAN service. A short-lived key is issued for each recording over HTTPS. The Strix browser view has a limited pairing for the single view Desk opened, separate from the audio and controller key. A direct unpaired visit receives only a safe waiting page. No client SSH login or model API key is used. If the certificate is not trusted, Desk asks the user to choose **Trust Strix for Safari…**. macOS asks them to authenticate. Desk trusts only the verified current Strix server certificate for `roleplay-desk.local` in their login Keychain, then opens Safari. This does not add a system-wide authority or replace the app's separate bundled trust. Never bypass certificate verification. The practice pages remain on the Mac loopback address.
 
 - **Mac** uses system Python and Homebrew FFmpeg/FFprobe. The default export is a readable 1440-pixel-wide, 15 fps MP4. Full video stays on the Mac through review.
 - **Strix** receives separate microphone and system audio streams, structured context and operator-requested previews. Its local SQLite history stores interview text and résumé metadata. The temporary screenshot gallery clears at stop.

@@ -67,6 +67,11 @@ for try in {1..30}; do
   sleep 1
 done
 python3 -c 'import json; data=json.load(open("build/health.json")); assert data["version"]==open("VERSION").read().strip() and not data["busy"]'
+# The public browser entry point must serve the renderer without session data.
+curl -fsS --max-time 5 --cacert build/server.pem https://roleplay-desk.local:47652/ >build/start-page.html
+cmp "$dest/panel/index.html" build/start-page.html
+curl -fsS --max-time 5 --cacert build/server.pem https://roleplay-desk.local:47652/companion.js >build/desk-browser.js
+cmp "$dest/panel/companion.js" build/desk-browser.js
 "$HOME/.roleplay-venv/bin/python" tests/live_http.py "$HOME/roleplay-desk/reference.wav"
 systemctl --user is-active --quiet roleplay-panel.service
 "$HOME/.roleplay-venv/bin/python" tests/read_along.py
