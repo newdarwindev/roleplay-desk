@@ -1,6 +1,6 @@
 {
   "fictional": true,
-  "job_description": "Backend engineer at Northwind Practice Lab. Own ML service reliability, evaluate model quality and roll out database changes safely.",
+  "job_description": "Backend engineer at Northwind Practice Lab. Own machine learning service reliability, evaluate model quality and roll out database changes safely.",
   "resume": "Sam Lee, fictional backend engineer. Built a tracing dashboard for a Python service, tested rollback compatibility against PostgreSQL snapshots and measured model precision and recall.",
   "candidate": {
     "fictional": true,
@@ -27,6 +27,6 @@
     "fictional": true,
     "title": "Backend engineer",
     "company": "Northwind Practice Lab",
-    "summary": "Own ML service reliability, evaluation and safe database releases."
+    "summary": "Own machine learning service reliability, evaluation and safe database releases."
   }
 }

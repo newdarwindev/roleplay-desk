@@ -19,9 +19,9 @@
     "id": "003",
     "topic": "Evaluation",
     "question": "How does the F one score combine precision and recall?",
-    "answer": "The F one score is the harmonic mean of precision and recall.",
+    "answer": "The F1 score is the harmonic mean of precision and recall.",
     "detail": "$$F_1=\\frac{2\\textcolor{#79D8F7}{P}\\textcolor{#F6C487}{R}}{\\textcolor{#79D8F7}{P}+\\textcolor{#F6C487}{R}}$$",
-    "prose": "The F one score is the *harmonic mean* of **precision** and **recall**."
+    "prose": "The F1 score is the *harmonic mean* of **precision** and **recall**."
   },
   {
     "id": "004",
@@ -67,9 +67,9 @@
     "id": "009",
     "topic": "Evaluation",
     "question": "What does the area under the ROC curve measure?",
-    "answer": "ROC area measures how often a positive outranks a negative, giving ties half credit.",
+    "answer": "The area under the receiver operating characteristic curve measures how often a positive outranks a negative, giving ties half credit.",
     "detail": "$$\\mathrm{AUC}=\\Pr(\\textcolor{#79D8F7}{s_+} > \\textcolor{#F6C487}{s_-})+\\tfrac12\\Pr(\\textcolor{#79D8F7}{s_+}=\\textcolor{#F6C487}{s_-})$$",
-    "prose": "ROC area measures how often a **positive** outranks a **negative**, giving ties *half credit*."
+    "prose": "The area under the receiver operating characteristic curve measures how often a **positive** outranks a **negative**, giving ties *half credit*."
   },
   {
     "id": "010",
@@ -125,24 +125,24 @@
     "question": "What is the effect of changing a decision threshold?",
     "answer": "A prediction is positive when the score reaches the threshold. Raising it can filter out weaker predictions.",
     "detail": "$$\\hat y=\\mathbf 1[\\textcolor{#79D8F7}{p}\\ge \\textcolor{#F6C487}{t}]$$",
-    "prose": "A prediction is positive when the **score** reaches the **threshold**. Raising it can *filter out* weaker predictions."
+    "prose": "- A prediction is positive when the **score** reaches the **threshold**.\n- Raising it can *filter out* weaker predictions."
   },
   {
     "id": "017",
     "topic": "Evaluation",
     "question": "How would you check for overlap between evaluation and training IDs?",
-    "answer": "The set intersection returns ID three. Expected work scales with the smaller set, and memory with the shared IDs.",
+    "answer": "The set intersection returns identifier three. Expected work scales with the smaller set, and memory with the shared identifiers.",
     "detail": "```python [\"train & evaluation\", \"shared\"]\ntrain = {1, 2, 3}\nevaluation = {3, 4}\nshared = train & evaluation\nprint(shared)\n```",
-    "prose": "The set *intersection* returns ID three. **Expected work** scales with the smaller set, and **memory** with the shared IDs.",
+    "prose": "- The set *intersection* returns identifier three.\n- **Expected work** scales with the smaller set, and **memory** with the shared identifiers.",
     "cost": "$$\\textcolor{#79D8F7}{\\mathbb E[T]}=O(\\min(n,m)),\\quad \\textcolor{#F6C487}{S}=O(k)$$"
   },
   {
     "id": "018",
     "topic": "Evaluation",
     "question": "How do you compute exact match accuracy?",
-    "answer": "Exact match accuracy averages the pairs matched by zip. Two of three agree. Storing each comparison takes linear time and linear memory.",
+    "answer": "Exact match accuracy averages equality checks on pairs from zip. Two of three pairs match. Storing the comparisons takes linear time and linear memory.",
     "detail": "```python [\"a == b\", \"hits\"]\npred = [\"yes\", \"no\", \"no\"]\ngold = [\"yes\", \"yes\", \"no\"]\nhits = [a == b for a, b in zip(pred, gold)]\nprint(sum(hits) / len(hits))\n```",
-    "prose": "Exact match accuracy *averages* the pairs matched by `zip`. Two of three agree. Storing each comparison takes **linear time** and **linear memory**.",
+    "prose": "Exact match accuracy *averages* equality checks on pairs from `zip`.\n- Two of three pairs match.\n- Storing the comparisons takes **linear time** and **linear memory**.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
@@ -151,7 +151,7 @@
     "question": "How would you summarize scores across equally important tasks?",
     "answer": "Macro averaging weights tasks equally by averaging their means. Work scales with all scores. With fixed-precision inputs, extra space stays constant.",
     "detail": "```python [\"map(mean, tasks)\", \"overall\"]\nfrom statistics import mean\ntasks = [[0.8, 0.9], [0.5]]\noverall = mean(map(mean, tasks))\nprint(overall)\n```",
-    "prose": "Macro averaging *weights tasks equally* by averaging their means. **Work** scales with all scores. With fixed-precision inputs, **extra space** stays constant.",
+    "prose": "Macro averaging *weights tasks equally* by averaging their means.\n- **Work** scales with all scores.\n- With fixed-precision inputs, **extra space** stays constant.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(n),\\quad \\textcolor{#F6C487}{S}=O(1)$$"
   },
   {
@@ -160,7 +160,7 @@
     "question": "How do you sample evaluation cases with replacement?",
     "answer": "Here, choices samples with replacement, so cases can repeat. Expected work and output size grow linearly with the number of draws.",
     "detail": "```python [\"Random(7).choices\", \"draws\"]\nfrom random import Random\nscores = [1, 0, 1, 1]\ndraws = Random(7).choices(scores, k=len(scores))\nprint(draws)\n```",
-    "prose": "Here, `choices` *samples with replacement*, so cases can repeat. **Expected work** and **output size** grow linearly with the number of draws.",
+    "prose": "- Here, `choices` *samples with replacement*, so cases can repeat.\n- **Expected work** and **output size** grow linearly with the number of draws.",
     "cost": "$$\\textcolor{#79D8F7}{\\mathbb E[T]}=O(n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
@@ -183,9 +183,9 @@
     "id": "023",
     "topic": "Machine learning",
     "question": "How does softmax convert scores into probabilities?",
-    "answer": "Softmax divides each exponentiated score by their sum, so the probabilities add up to one.",
+    "answer": "Softmax divides each exponentiated score by the sum of all exponentiated scores, so the probabilities add up to one.",
     "detail": "$$p_i=\\frac{\\textcolor{#79D8F7}{e^{z_i}}}{\\textcolor{#F6C487}{\\sum_j e^{z_j}}}$$",
-    "prose": "Softmax divides each **exponentiated score** by **their sum**, so the probabilities *add up to one*."
+    "prose": "Softmax divides each **exponentiated score** by **the sum of all exponentiated scores**, so the probabilities *add up to one*."
   },
   {
     "id": "024",
@@ -217,7 +217,7 @@
     "question": "When would you prefer mean absolute error?",
     "answer": "Averaging absolute errors across examples gives outliers linear influence. That helps when large errors would dominate a squared loss.",
     "detail": "$$\\mathrm{MAE}=\\frac{1}{\\textcolor{#F6C487}{n}}\\sum_i \\textcolor{#79D8F7}{\\lvert y_i-\\hat y_i\\rvert}$$",
-    "prose": "Averaging **absolute errors** across **examples** gives outliers *linear influence*. That helps when large errors would dominate a squared loss."
+    "prose": "- Averaging **absolute errors** across **examples** gives outliers *linear influence*.\n- That helps when large errors would dominate a squared loss."
   },
   {
     "id": "028",
@@ -281,7 +281,7 @@
     "question": "How does scaled dot product attention work?",
     "answer": "Softmax normalizes the scaled query and key scores. The resulting weights determine how much each of the values contributes.",
     "detail": "$$\\mathrm{Attention}=\\mathrm{softmax}\\!\\left(\\textcolor{#79D8F7}{\\frac{QK^\\top}{\\sqrt{d_k}}}\\right)\\textcolor{#F6C487}{V}$$",
-    "prose": "Softmax *normalizes* the **scaled query and key scores**. The resulting weights determine how much each of the **values** contributes."
+    "prose": "- Softmax *normalizes* the **scaled query and key scores**.\n- The resulting weights determine how much each of the **values** contributes."
   },
   {
     "id": "036",
@@ -289,7 +289,7 @@
     "question": "What does the bias variance tradeoff describe?",
     "answer": "More flexibility can lower squared bias but raise variance. Both add to irreducible noise.",
     "detail": "$$\\mathbb E[(Y-\\hat f)^2]=\\textcolor{#79D8F7}{\\mathrm{Bias}^2}+\\textcolor{#F6C487}{\\mathrm{Var}}+\\textcolor{#C5ACFF}{\\sigma^2}$$",
-    "prose": "More flexibility can *lower* **squared bias** but *raise* **variance**. Both add to **irreducible noise**."
+    "prose": "- More flexibility can *lower* **squared bias** but *raise* **variance**.\n- Both add to **irreducible noise**."
   },
   {
     "id": "037",
@@ -297,7 +297,7 @@
     "question": "How can you clip a gradient by its norm?",
     "answer": "Norm clipping rescales a gradient of length five to length two. Work and output memory scale linearly with the component count.",
     "detail": "```python [\"hypot(*g)\", \"clipped\"]\nfrom math import hypot\ng = [3.0, 4.0]\nscale = min(1.0, 2.0 / max(hypot(*g), 1e-12))\nclipped = [x * scale for x in g]\nprint(clipped)\n```",
-    "prose": "Norm clipping *rescales* a gradient of length five to length two. **Work** and **output memory** scale linearly with the component count.",
+    "prose": "- Norm clipping *rescales* a gradient of length five to length two.\n- **Work** and **output memory** scale linearly with the component count.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(d),\\quad \\textcolor{#F6C487}{S}=O(d)$$"
   },
   {
@@ -306,7 +306,7 @@
     "question": "How would you implement early stopping?",
     "answer": "Training stops after two checks without improvement. Scanning the losses twice takes linear time and constant extra space.",
     "detail": "```python [\"min(range(len(loss)), key=loss.__getitem__)\", \"best\"]\nloss = [0.9, 0.6, 0.7, 0.8]\nbest = min(range(len(loss)), key=loss.__getitem__)\nprint(\"stop\" if len(loss)-1-best >= 2 else \"continue\")\n```",
-    "prose": "Training *stops* after two checks without improvement. Scanning the losses twice takes **linear time** and **constant extra space**.",
+    "prose": "- Training *stops* after two checks without improvement.\n- Scanning the losses twice takes **linear time** and **constant extra space**.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(n),\\quad \\textcolor{#F6C487}{S}=O(1)$$"
   },
   {
@@ -315,7 +315,7 @@
     "question": "How would you initialize a reproducible random split?",
     "answer": "A fixed seed makes the index shuffle reproducible. Shuffling and splitting the list take linear time and linear memory.",
     "detail": "```python [\"Random(7).shuffle(ids)\", \"ids = list(range(10))\"]\nfrom random import Random\nids = list(range(10))\nRandom(7).shuffle(ids)\nprint(ids[:8], ids[8:])\n```",
-    "prose": "A fixed seed makes the index *shuffle* reproducible. Shuffling and splitting the list take **linear time** and **linear memory**.",
+    "prose": "- A fixed seed makes the index *shuffle* reproducible.\n- Shuffling and splitting the list take **linear time** and **linear memory**.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
@@ -324,7 +324,7 @@
     "question": "How can you compute a stable log sum of exponentials?",
     "answer": "Stable log sum exp subtracts the maximum before exponentiation and restores it after the logarithm. Two scans require linear time and constant extra space.",
     "detail": "```python [\"sum(exp(t - m) for t in x)\", \"m = max(x)\"]\nfrom math import exp, log\nx = [1000, 999]\nm = max(x)\nprint(m + log(sum(exp(t - m) for t in x)))\n```",
-    "prose": "Stable log sum exp *subtracts* the maximum before exponentiation and restores it after the logarithm. Two scans require **linear time** and **constant extra space**.",
+    "prose": "- Stable log sum exp *subtracts* the maximum before exponentiation and restores it after the logarithm.\n- Two scans require **linear time** and **constant extra space**.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(n),\\quad \\textcolor{#F6C487}{S}=O(1)$$"
   },
   {
@@ -349,7 +349,7 @@
     "question": "How do you compare tokenizers by compression?",
     "answer": "For the same corpus, dividing the byte count by the token count gives bytes per token. Higher means better compression.",
     "detail": "$$\\mathrm{BPT}=\\frac{\\textcolor{#79D8F7}{\\text{UTF-8 bytes}}}{\\textcolor{#F6C487}{\\text{tokens}}}$$",
-    "prose": "For the same corpus, dividing the **byte count** by the **token count** gives bytes per token. Higher means *better compression*."
+    "prose": "- For the same corpus, dividing the **byte count** by the **token count** gives bytes per token.\n- Higher means *better compression*."
   },
   {
     "id": "044",
@@ -389,7 +389,7 @@
     "question": "How do you measure padding waste in a batch?",
     "answer": "The ratio of real tokens to padded capacity measures utilization. Subtracting it from one gives padding waste.",
     "detail": "$$w=1-\\frac{\\textcolor{#79D8F7}{\\sum_i L_i}}{\\textcolor{#F6C487}{B\\max_i L_i}}$$",
-    "prose": "The ratio of **real tokens** to **padded capacity** measures utilization. *Subtracting it from one* gives padding waste."
+    "prose": "- The ratio of **real tokens** to **padded capacity** measures utilization.\n- *Subtracting it from one* gives padding waste."
   },
   {
     "id": "049",
@@ -437,7 +437,7 @@
     "question": "How do you measure the extra cost of tokenizing another language?",
     "answer": "The translated token count divided by the original count measures the relative cost. A ratio above one means more tokens.",
     "detail": "$$r=\\frac{\\textcolor{#79D8F7}{N_{\\mathrm{translation}}}}{\\textcolor{#F6C487}{N_{\\mathrm{source}}}}$$",
-    "prose": "The **translated token count** *divided by* the **original count** measures the relative cost. A ratio above one means more tokens."
+    "prose": "- The **translated token count** *divided by* the **original count** measures the relative cost.\n- A ratio above one means more tokens."
   },
   {
     "id": "055",
@@ -445,7 +445,7 @@
     "question": "How does overlapping chunk size affect the stride?",
     "answer": "Subtracting the overlap from the chunk length gives the stride. More overlap means a smaller step.",
     "detail": "$$\\textcolor{#C5ACFF}{s}=\\textcolor{#F6C487}{L_{\\mathrm{chunk}}}-\\textcolor{#79D8F7}{L_{\\mathrm{overlap}}}$$",
-    "prose": "Subtracting the **overlap** from the **chunk length** gives the **stride**. More overlap means a *smaller step*."
+    "prose": "- Subtracting the **overlap** from the **chunk length** gives the **stride**.\n- More overlap means a *smaller step*."
   },
   {
     "id": "056",
@@ -459,9 +459,9 @@
     "id": "057",
     "topic": "Tokenizers",
     "question": "How do you test a tokenizer round trip?",
-    "answer": "The UTF-8 example decodes the bytes and checks for an exact match. Time and buffer space scale linearly with byte count.",
+    "answer": "The code decodes bytes in the 8-bit Unicode Transformation Format and checks for an exact match. Time and buffer space grow linearly with input size.",
     "detail": "```python [\"bytes(tokens).decode\", \"tokens\"]\ntext = \"café\"\ntokens = list(text.encode(\"utf-8\"))\nprint(bytes(tokens).decode(\"utf-8\") == text)\n```",
-    "prose": "The `UTF-8` example *decodes* the bytes and checks for an exact match. **Time** and **buffer space** scale linearly with byte count.",
+    "prose": "- The code *decodes* bytes in the 8-bit Unicode Transformation Format and checks for an exact match.\n- **Time** and **buffer space** grow linearly with input size.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(b),\\quad \\textcolor{#F6C487}{S}=O(b)$$"
   },
   {
@@ -470,16 +470,16 @@
     "question": "How would you count adjacent token pairs in Python?",
     "answer": "Here, zip pairs neighboring tokens. Counting takes linear expected time. Space covers the shifted copy and the distinct pairs.",
     "detail": "```python [\"Counter(zip\", \"tokens[1:]\"]\nfrom collections import Counter\ntokens = [1, 2, 1, 2, 3]\nprint(Counter(zip(tokens, tokens[1:])))\n```",
-    "prose": "Here, `zip` *pairs* neighboring tokens. Counting takes **linear expected time**. **Space** covers the shifted copy and the distinct pairs.",
+    "prose": "Here, `zip` *pairs* neighboring tokens.\n- Counting takes **linear expected time**.\n- **Space** covers the shifted copy and the distinct pairs.",
     "cost": "$$\\textcolor{#79D8F7}{\\mathbb E[T]}=O(n),\\quad \\textcolor{#F6C487}{S}=O(n+k)$$"
   },
   {
     "id": "059",
     "topic": "Tokenizers",
     "question": "How can you normalize equivalent Unicode spellings?",
-    "answer": "Normalizing both strings to NFC merges equivalent spellings. Work is typically linear, and space scales with text length.",
+    "answer": "Unicode Normalization Form C combines equivalent spellings into one canonical form. Work is typically linear, and space scales with text length.",
     "detail": "```python [\"normalize(\\\"NFC\\\", s)\", \"canonical\"]\nfrom unicodedata import normalize\nforms = [\"café\", \"cafe\\u0301\"]\ncanonical = len({normalize(\"NFC\", s) for s in forms})\nprint(canonical)\n```",
-    "prose": "Normalizing both strings to `NFC` *merges* equivalent spellings. **Work** is typically linear, and **space** scales with text length.",
+    "prose": "- Unicode Normalization Form C *combines* equivalent spellings into one canonical form.\n- **Work** is typically linear, and **space** scales with text length.",
     "cost": "$$\\textcolor{#79D8F7}{T_{\\mathrm{typical}}}=O(n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
@@ -488,7 +488,7 @@
     "question": "How can you spot tokens missing from a vocabulary?",
     "answer": "Set subtraction leaves only green. With a prebuilt vocabulary, expected work and space grow at most linearly with observed tokens.",
     "detail": "```python [\"set(tokens) - vocabulary\", \"unknown\"]\nvocabulary = {\"red\", \"blue\"}\ntokens = [\"red\", \"green\", \"blue\"]\nunknown = set(tokens) - vocabulary\nprint(unknown)\n```",
-    "prose": "Set *subtraction* leaves only green. With a prebuilt vocabulary, **expected work** and **space** grow at most linearly with observed tokens.",
+    "prose": "- Set *subtraction* leaves only green.\n- With a prebuilt vocabulary, **expected work** and **space** grow at most linearly with observed tokens.",
     "cost": "$$\\textcolor{#79D8F7}{\\mathbb E[T]}=O(n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
@@ -497,7 +497,7 @@
     "question": "What limits parallel speedup in Amdahl's law?",
     "answer": "Only the parallel part shrinks with more workers. The serial fraction sets the speedup ceiling.",
     "detail": "$$S(p)=\\frac1{\\textcolor{#F6C487}{s}+\\textcolor{#79D8F7}{(1-s)/p}}$$",
-    "prose": "Only the **parallel part** shrinks with more workers. The **serial fraction** sets the *speedup ceiling*."
+    "prose": "- Only the **parallel part** shrinks with more workers.\n- The **serial fraction** sets the *speedup ceiling*."
   },
   {
     "id": "062",
@@ -553,7 +553,7 @@
     "question": "How does a ring all reduce scale in bytes per worker?",
     "answer": "A ring sends shards in two phases. As the worker count grows, bytes sent per worker approach twice the message size.",
     "detail": "$$\\textcolor{#F6C487}{V_{\\mathrm{sent}}}=2\\frac{\\textcolor{#79D8F7}{p}-1}{\\textcolor{#79D8F7}{p}}\\textcolor{#C5ACFF}{M}$$",
-    "prose": "A ring sends shards in two phases. As the **worker count** grows, **bytes sent** per worker approach *twice* the **message size**."
+    "prose": "- A ring sends shards in two phases.\n- As the **worker count** grows, **bytes sent** per worker approach *twice* the **message size**."
   },
   {
     "id": "069",
@@ -569,15 +569,15 @@
     "question": "How do you average gradients from equal sized replicas?",
     "answer": "For equal batches, the replica gradients get equal weight. Their sum is divided by the replica count.",
     "detail": "$$\\bar g=\\frac{1}{\\textcolor{#F6C487}{p}}\\sum_{i=1}^{p}\\textcolor{#79D8F7}{g_i}$$",
-    "prose": "For equal batches, the **replica gradients** get *equal weight*. Their sum is divided by the **replica count**."
+    "prose": "- For equal batches, the **replica gradients** get *equal weight*.\n- Their sum is divided by the **replica count**."
   },
   {
     "id": "071",
     "topic": "Parallel computing",
     "question": "How much memory does a half precision tensor use?",
-    "answer": "Half precision needs the element count times two bytes per value.",
+    "answer": "The element count times two bytes gives the memory needed for a half-precision tensor.",
     "detail": "$$M=\\textcolor{#79D8F7}{\\prod_i d_i}\\times \\textcolor{#F6C487}{2}\\ \\mathrm{bytes}$$",
-    "prose": "Half precision needs the **element count** *times* **two bytes** per value."
+    "prose": "The **element count** *times* **two bytes** gives the memory needed for a half-precision tensor."
   },
   {
     "id": "072",
@@ -601,7 +601,7 @@
     "question": "What is the pipeline bubble fraction for a simple forward pipeline?",
     "answer": "The pipeline bubble fraction is idle time slots divided by total time slots. More microbatches reduce that fraction.",
     "detail": "$$f_{\\mathrm{idle}}=\\frac{\\textcolor{#79D8F7}{p-1}}{\\textcolor{#F6C487}{m+p-1}}$$",
-    "prose": "The pipeline bubble fraction is **idle time slots** *divided by* **total time slots**. More microbatches reduce that fraction."
+    "prose": "- The pipeline bubble fraction is **idle time slots** *divided by* **total time slots**.\n- More microbatches reduce that fraction."
   },
   {
     "id": "075",
@@ -625,16 +625,16 @@
     "question": "How would you split examples across workers without overlap?",
     "answer": "Each worker takes every third item from a different offset. Work and storage scale with the number of items plus workers.",
     "detail": "```python [\"items[i::workers]\", \"shards\"]\nitems = list(range(11))\nworkers = 3\nshards = [items[i::workers] for i in range(workers)]\nprint(shards)\n```",
-    "prose": "Each worker takes every third item from a *different offset*. **Work** and **storage** scale with the number of items plus workers.",
+    "prose": "- Each worker takes every third item from a *different offset*.\n- **Work** and **storage** scale with the number of items plus workers.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(n+p),\\quad \\textcolor{#F6C487}{S}=O(n+p)$$"
   },
   {
     "id": "078",
     "topic": "Parallel computing",
     "question": "How can you verify that parallel shards cover every item once?",
-    "answer": "The code sorts the combined IDs and checks the full range. Sorting costs n log n time and memory is linear.",
+    "answer": "The code sorts all identifiers and checks for gaps and duplicates. Sorting takes n log n time and memory grows linearly.",
     "detail": "```python [\"sorted(ids)\", \"ids = [i for shard in shards for i in shard]\"]\nshards = [[0, 2], [1, 3]]\nids = [i for shard in shards for i in shard]\nprint(sorted(ids) == list(range(4)))\n```",
-    "prose": "The code *sorts* the combined IDs and checks the full range. **Sorting** costs n log n time and **memory** is linear.",
+    "prose": "- The code *sorts* all identifiers and checks for gaps and duplicates.\n- **Sorting** takes n log n time and **memory** grows linearly.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(n\\log n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
@@ -643,7 +643,7 @@
     "question": "How can you combine partial means from uneven batches?",
     "answer": "The code weights each mean by its sample count. Two passes over the batches take linear time and constant extra space.",
     "detail": "```python [\"sum(n * avg for n, avg in parts)\", \"total\"]\nparts = [(2, 4.0), (3, 9.0)]\ntotal = sum(n * avg for n, avg in parts)\nprint(total / sum(n for n, avg in parts))\n```",
-    "prose": "The code *weights* each mean by its sample count. Two passes over the batches take **linear time** and **constant extra space**.",
+    "prose": "- The code *weights* each mean by its sample count.\n- Two passes over the batches take **linear time** and **constant extra space**.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(b),\\quad \\textcolor{#F6C487}{S}=O(1)$$"
   },
   {
@@ -652,7 +652,7 @@
     "question": "How do you measure load imbalance between workers?",
     "answer": "Load imbalance is the slowest time divided by the average. Scanning worker times takes linear time and constant extra space.",
     "detail": "```python [\"max(times)\", \"average\"]\nfrom statistics import mean\ntimes = [1.1, 1.3, 2.4]\naverage = mean(times)\nprint(max(times) / average)\n```",
-    "prose": "Load imbalance is the slowest time *divided by* the average. Scanning worker times takes **linear time** and **constant extra space**.",
+    "prose": "- Load imbalance is the slowest time *divided by* the average.\n- Scanning worker times takes **linear time** and **constant extra space**.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(p),\\quad \\textcolor{#F6C487}{S}=O(1)$$"
   },
   {
@@ -669,7 +669,7 @@
     "question": "How do you estimate the utilization of a single server?",
     "answer": "Utilization is the arrival rate divided by the service rate. A stable single server needs utilization below one.",
     "detail": "$$\\rho=\\frac{\\textcolor{#79D8F7}{\\lambda}}{\\textcolor{#F6C487}{\\mu}}$$",
-    "prose": "Utilization is the **arrival rate** *divided by* the **service rate**. A stable single server needs utilization below one."
+    "prose": "- Utilization is the **arrival rate** *divided by* the **service rate**.\n- A stable single server needs utilization below one."
   },
   {
     "id": "083",
@@ -685,7 +685,7 @@
     "question": "What is an error budget for a reliability target?",
     "answer": "The error budget is the fraction allowed to fail. It equals one minus the reliability target.",
     "detail": "$$\\textcolor{#79D8F7}{B_{\\mathrm{error}}}=1-\\textcolor{#F6C487}{\\mathrm{SLO}}$$",
-    "prose": "The **error budget** is the *fraction allowed to fail*. It equals one minus the **reliability target**."
+    "prose": "- The **error budget** is the *fraction allowed to fail*.\n- It equals one minus the **reliability target**."
   },
   {
     "id": "085",
@@ -733,7 +733,7 @@
     "question": "What is the benefit of two independent redundant replicas?",
     "answer": "Either replica can serve. Multiplying their independent failure probabilities gives the outage risk. Availability is one minus that risk.",
     "detail": "$$\\textcolor{#F6C487}{A_{\\mathrm{pair}}}=1-\\textcolor{#79D8F7}{(1-A_1)(1-A_2)}$$",
-    "prose": "Either replica can serve. Multiplying their **independent failure probabilities** gives the outage risk. **Availability** is *one minus that risk*."
+    "prose": "Either replica can serve.\n- Multiplying their **independent failure probabilities** gives the outage risk.\n- **Availability** is *one minus that risk*."
   },
   {
     "id": "091",
@@ -741,15 +741,15 @@
     "question": "How do you size replicas for a target request rate?",
     "answer": "The request rate is divided by usable per-replica capacity at target utilization. The result rounds up to whole replicas.",
     "detail": "$$N=\\left\\lceil\\frac{\\textcolor{#79D8F7}{\\lambda}}{\\textcolor{#F6C487}{\\mu}\\,\\textcolor{#C5ACFF}{u_{\\mathrm{target}}}}\\right\\rceil$$",
-    "prose": "The **request rate** is divided by usable **per-replica capacity** at **target utilization**. The result *rounds up* to whole replicas."
+    "prose": "- The **request rate** is divided by usable **per-replica capacity** at **target utilization**.\n- The result *rounds up* to whole replicas."
   },
   {
     "id": "092",
     "topic": "System design",
     "question": "How much memory does a transformer key value cache need?",
-    "answer": "Cache size doubles the product of batch size, layers, tokens, and bytes per key across all heads to include values.",
+    "answer": "Multiply batch size, layers, tokens, and bytes per key across all heads. Then double the result to include values.",
     "detail": "$$M=2\\,\\textcolor{#79D8F7}{B}\\,\\textcolor{#F6C487}{L}\\,\\textcolor{#C5ACFF}{T}\\,\\textcolor{#96E4B1}{H_{\\mathrm{KV}}\\,d_h\\,b}$$",
-    "prose": "Cache size *doubles* the product of **batch size**, **layers**, **tokens**, and **bytes per key across all heads** to include values."
+    "prose": "Multiply **batch size**, **layers**, **tokens**, and **bytes per key across all heads**. Then *double* the result to include values."
   },
   {
     "id": "093",
@@ -765,7 +765,7 @@
     "question": "How do you estimate the time to drain a backlog?",
     "answer": "Drain time divides the backlog by spare capacity, the service rate minus the arrival rate. That difference must be positive.",
     "detail": "$$T=\\frac{\\textcolor{#79D8F7}{Q}}{\\textcolor{#F6C487}{\\mu}-\\textcolor{#C5ACFF}{\\lambda}},\\quad\\mu>\\lambda$$",
-    "prose": "Drain time divides the **backlog** by *spare capacity*, the **service rate** minus the **arrival rate**. That difference must be positive."
+    "prose": "- Drain time divides the **backlog** by *spare capacity*, the **service rate** minus the **arrival rate**.\n- That difference must be positive."
   },
   {
     "id": "095",
@@ -789,7 +789,7 @@
     "question": "How can you measure a ninety fifth percentile latency?",
     "answer": "The nearest rank gives a ninety-fifth percentile of 42 milliseconds. Sorting takes n log n time and memory grows linearly.",
     "detail": "```python [\"sorted\", \"ms\"]\nfrom math import ceil\nms = sorted([42, 3, 12, 8, 21, 30])\nprint(ms[ceil(0.95 * len(ms)) - 1])\n```",
-    "prose": "The *nearest rank* gives a ninety-fifth percentile of 42 milliseconds. **Sorting** takes n log n time and **memory** grows linearly.",
+    "prose": "- The *nearest rank* gives a ninety-fifth percentile of 42 milliseconds.\n- **Sorting** takes n log n time and **memory** grows linearly.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(n\\log n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
@@ -798,7 +798,7 @@
     "question": "How would you remove duplicate requests in a small batch?",
     "answer": "The dictionary keeps the first occurrence of each key. Expected time is linear, and memory scales with distinct keys.",
     "detail": "```python [\"dict.fromkeys(keys)\", \"unique\"]\nkeys = [\"a\", \"b\", \"a\", \"c\"]\nunique = list(dict.fromkeys(keys))\nprint(unique)\n```",
-    "prose": "The dictionary *keeps the first occurrence* of each key. **Expected time** is linear, and **memory** scales with distinct keys.",
+    "prose": "- The dictionary *keeps the first occurrence* of each key.\n- **Expected time** is linear, and **memory** scales with distinct keys.",
     "cost": "$$\\textcolor{#79D8F7}{\\mathbb E[T]}=O(n),\\quad \\textcolor{#F6C487}{S}=O(k)$$"
   },
   {
@@ -807,7 +807,7 @@
     "question": "How would you route a numeric key across fixed shards?",
     "answer": "Taking the key modulo eight selects shard five. For fixed-width keys, time and extra memory are constant.",
     "detail": "```python [\"key % shards\", \"bucket\"]\nkey = 517\nshards = 8\nbucket = key % shards\nprint(bucket)\n```",
-    "prose": "Taking the key *modulo* eight selects shard five. For fixed-width keys, **time** and **extra memory** are constant.",
+    "prose": "- Taking the key *modulo* eight selects shard five.\n- For fixed-width keys, **time** and **extra memory** are constant.",
     "cost": "$$\\textcolor{#79D8F7}{T}=O(1),\\quad \\textcolor{#F6C487}{S}=O(1)$$"
   },
   {
@@ -816,7 +816,7 @@
     "question": "How would you bound a growing request queue?",
     "answer": "A full queue rejects the third job. Each enqueue takes constant work, and memory is bounded by capacity.",
     "detail": "```python [\"q.put_nowait(job)\", \"Queue(maxsize=2)\"]\nfrom queue import Queue, Full\nq = Queue(maxsize=2)\ntry:\n    for job in [\"A\", \"B\", \"C\"]:\n        q.put_nowait(job)\nexcept Full:\n    print(\"Apply backpressure\")\n```",
-    "prose": "A full queue *rejects* the third job. Each enqueue takes **constant work**, and **memory** is bounded by capacity.",
+    "prose": "- A full queue *rejects* the third job.\n- Each enqueue takes **constant work**, and **memory** is bounded by capacity.",
     "cost": "$$\\textcolor{#79D8F7}{T_{\\mathrm{enqueue}}}=O(1),\\quad \\textcolor{#F6C487}{S}=O(C)$$"
   }
 ]

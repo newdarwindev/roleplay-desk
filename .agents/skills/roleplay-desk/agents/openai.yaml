@@ -1,4 +1,4 @@
 interface:
   display_name: "Roleplay Desk"
   short_description: "Run a mic check, résumé practice or a real interview"
-  default_prompt: "Use $roleplay-desk for the mode I selected, verify its required context, keep cumulative problem context through follow-ups, stream impersonal, speakable Markdown that integrates the question and explains every example, color-match prose and KaTeX, include spoken Big O time and space costs for code when relevant, show activity, and deliver the reviewed recording to my approved Drive and Slack destinations."
+  default_prompt: "Use $roleplay-desk for my selected mode. Verify the required context, keep one problem through follow-ups and wait for both typed edits in the longer mock. Stream impersonal, speakable Markdown that integrates the question. Use sentence case, preserve names like NumPy and PyTorch, spell out every abbreviation in each answer and prefer short bullets for distinct steps. Explain and color-match prose, code and KaTeX, including relevant time and memory costs. Show activity and deliver the reviewed recording to the approved Drive and Slack destinations."

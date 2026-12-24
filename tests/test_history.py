@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sqlite3
 import tempfile
 import time
@@ -112,6 +113,7 @@ class BankTest(unittest.TestCase):
         for item in data:
             self.assertEqual(questions.choose(item["id"]), item)
             spoken = item["prose"].replace("*", "").replace("`", "")
+            spoken = " ".join(re.sub(r"(?m)^\s*[-+]\s+", "", spoken).split())
             self.assertEqual(spoken, item["answer"])
             self.assertNotRegex(spoken, r"(?i)\b(i|me|my|mine|we|our|ours)\b")
             self.assertIn("**", item["prose"])

@@ -5,9 +5,9 @@ const turns = [
     "What would you change to catch this problem before the next release?",
   ],
   [
-    "I'd compare traces from both versions to find which step got slower.",
-    "I'd check database compatibility, then roll back a small share of traffic first.",
-    "I'd add a load test and block releases that exceed our latency budget.",
+    "Comparing traces from both versions shows which step slowed down.",
+    "Check database compatibility first, then roll back a small share of traffic.",
+    "A load test can block any release that exceeds the latency budget.",
   ],
 ];
 const $ = (id) => document.getElementById(id);

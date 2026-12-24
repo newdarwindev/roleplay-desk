@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import tempfile
 import time
 import unittest
@@ -7,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src import desk
-from src.endpoint import plausible
+from src.endpoint import SAMPLE_REPLIES, plausible
 
 
 class OperatorTest(unittest.TestCase):
@@ -143,3 +144,49 @@ class OperatorTest(unittest.TestCase):
     def test_repetition(self):
         self.assertFalse(plausible("I am going to " + "make a motion to " * 12))
         self.assertTrue(plausible("I'd pause the rollout and check errors."))
+
+    def test_diagnostic_subtitles_match_speaker_classification(self):
+        text = (Path(__file__).resolve().parents[1] / "mock/app.js").read_text()
+        for sentence in SAMPLE_REPLIES:
+            self.assertIn(json.dumps(sentence), text)
+            self.assertNotRegex(sentence, r"(?i)\b(i|me|my|mine|we|our|ours)\b")
+
+    def test_canned_speech_expands_abbreviations_and_uses_readable_lists(self):
+        from scripts.questions import BANK
+
+        self.assertIn("receiver operating characteristic", BANK[8]["answer"].lower())
+        self.assertIn("identifier three", BANK[16]["answer"].lower())
+        self.assertIn("8-bit unicode transformation format", BANK[56]["answer"].lower())
+        self.assertIn("unicode normalization form c", BANK[58]["answer"].lower())
+        for item in BANK:
+            with self.subTest(question=item["id"]):
+                answer = item["answer"]
+                prose = item["prose"]
+                self.assertLessEqual(len(answer.split()), 26)
+                self.assertTrue(answer[:1].isupper())
+                plain_prose = re.sub(r"[*`]", "", prose)
+                self.assertTrue(plain_prose.removeprefix("- ")[:1].isupper())
+                self.assertNotEqual(len(re.findall(r"(?m)^- ", prose)), 1)
+                self.assertNotRegex(
+                    answer + " " + prose,
+                    r"(?i)\b(?:ROC|IDs?|UTF-8|NFC)\b",
+                )
+                speech_text = re.sub(r"(?m)^\s*[-*]\s+", "", prose)
+                speech_text = speech_text.replace("*", "").replace("`", "")
+                speech_text = " ".join(speech_text.split())
+                self.assertEqual(speech_text, answer)
+                for line in prose.splitlines():
+                    if line.startswith("- "):
+                        fragment = re.sub(r"^\*+", "", line[2:])
+                        if fragment.endswith("."):
+                            self.assertTrue(fragment[:1].isupper(), fragment)
+                        else:
+                            self.assertTrue(fragment[:1].islower(), fragment)
+                self.assertNotRegex(
+                    answer,
+                    r"(?i)\b(?:id|roc|nfc|utf-8)\b",
+                )
+                self.assertNotRegex(
+                    answer,
+                    r"(?i)\b(?:i|me|my|mine|we|our|ours)\b",
+                )

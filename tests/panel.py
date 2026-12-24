@@ -98,13 +98,14 @@ def test_panel():
                 assert result["profile"]
                 assert result["math"] and result["total_words"] >= 3, item["id"]
                 if width == 1280:
-                    rendered = page.evaluate("""()=> {
+                    rendered = page.evaluate(r"""()=> {
                       const lines=document.getElementById("spoken");
                       const visual=document.getElementById("visual");
                       const terms=[...lines.querySelectorAll("strong")].map(e=>getComputedStyle(e).color);
                       const formula=new Set([...visual.querySelectorAll(".katex-html *")].map(e=>getComputedStyle(e).color));
+                      const speech=lines.innerText.replace(/^\s*[-*]\s+/gm, " ").replace(/\s+/g, " ").trim();
                       return {match:terms.length>=2 && terms.every(color=>formula.has(color)),italic:!!lines.querySelector("em"),
-                        order: visual.getBoundingClientRect().bottom <= lines.getBoundingClientRect().top + 1, speech:lines.innerText.trim()};
+                        order: visual.getBoundingClientRect().bottom <= lines.getBoundingClientRect().top + 1, speech};
                     }""")
                     assert (
                         rendered["match"] and rendered["order"] and rendered["italic"]
@@ -210,7 +211,7 @@ def test_panel():
         assert highlights("up-next") == ["intersection"]
         state["partial"] = {"text": "unrelated words"}
         assert show()["partial_words"] == 0
-        state["spoken"] = "The set intersection returns ID three"
+        state["spoken"] = "The set intersection returns identifier three."
         state.pop("partial")
         assert show()["spoken_words"] == 6
         assert highlights("up-next") == ["Expected"]
