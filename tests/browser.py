@@ -38,7 +38,7 @@ with sync_playwright() as pw:
     page.evaluate("played.length=0")
     page.click("#demo")
     expect(page.locator("#speaker")).to_have_text("SAMPLE CANDIDATE", timeout=6000)
-    expect(page.locator("#line")).to_contain_text("traces")
+    expect(page.locator("#line")).to_contain_text("Comparing traces")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     expect(page.locator("#line")).to_have_text("Interview complete", timeout=20000)
     assert page.evaluate("played") == [
@@ -81,8 +81,25 @@ with sync_playwright() as pw:
         elif name == "excerpt":
             route.fulfill(json={"highlight": "Reduced staged deployment time"})
         elif name == "advance":
-            advances.append(name)
-            route.fulfill(json={"accepted": len(advances) > 1, "phase": "listening"})
+            request = route.request
+            advances.append(
+                {
+                    "method": request.method,
+                    "header": request.headers.get("x-roleplay"),
+                    "content_type": request.headers.get("content-type"),
+                    "body": request.post_data_json,
+                }
+            )
+            if len(advances) == 1:
+                route.fulfill(
+                    json={
+                        "accepted": False,
+                        "reason": "Add a short test for a missing old field, then try again.",
+                        "phase": "listening",
+                    }
+                )
+            else:
+                route.fulfill(json={"accepted": True, "reason": "", "phase": "listening"})
         elif name == "start":
             starts.append(route.request.method)
             route.fulfill(json={"phase": "listening"})
@@ -123,6 +140,7 @@ with sync_playwright() as pw:
     assert shown == ["POST", "POST"]
     assert starts == ["POST"]
     expect(page.locator("#begin")).to_be_hidden()
+    expect(page.locator("#answer-box")).to_be_hidden()
     assert played == ["001.mp3"]
     assert page.locator("#demo").count() == 0
 
@@ -134,19 +152,53 @@ with sync_playwright() as pw:
     page.reload()
     expect(page.locator("#line")).to_have_text("Backend engineer")
     expect(page.locator("#highlight")).to_contain_text("staged deployment")
+    expect(page.locator("#answer-box")).to_be_hidden()
     page.click("#begin")
-    expect(page.locator("#line")).to_contain_text("older clients")
+    expect(page.locator("#line")).to_have_text(
+        "At Northwind, a database change could break older clients. Write a Python check that all the old fields still exist. How would you test it?"
+    )
+    expect(page.locator("#given")).to_contain_text("old_fields = {'id', 'name'}")
     expect(page.locator("#highlight")).to_be_hidden()
     expect(page.locator("#speaker")).to_contain_text("SPEAK NOW")
+    expect(page.locator("#answer-box")).to_be_visible()
+    expect(page.locator("#solution")).to_be_editable()
     page.click("#begin")
-    expect(page.locator("#hint")).to_contain_text("Waiting for both")
+    expect(page.locator("#hint")).to_contain_text("Enter your Python answer")
+    assert advances == []
+    page.locator("#solution").fill("result = old_fields <= new_fields")
     page.click("#begin")
-    expect(page.locator("#line")).to_contain_text("résumé")
+    expect(page.locator("#hint")).to_contain_text("Add a short test")
+    assert advances == [
+        {
+            "method": "POST",
+            "header": "mic",
+            "content_type": "application/json",
+            "body": {"turn": 0, "solution": "result = old_fields <= new_fields"},
+        }
+    ]
+    page.click("#begin")
+    expect(page.locator("#line")).to_have_text(
+        "Now change the check to count missing fields. In the résumé example on screen, what did you own, and how did you measure the result?"
+    )
     expect(page.locator("#highlight")).to_be_visible()
+    expect(page.locator("#solution")).to_have_value("result = old_fields <= new_fields")
     expect(page.locator("#speaker")).to_contain_text("SPEAK NOW")
     expect(page.locator("#begin")).to_have_text("Finish")
-    phase = "captured"
     page.click("#begin")
+    expect(page.locator("#hint")).to_contain_text("Change the code meaningfully")
+    assert len(advances) == 2
+    page.locator("#solution").fill("result = len(old_fields - new_fields)")
+    page.set_viewport_size({"width": 360, "height": 720})
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    expect(page.locator("#solution")).to_be_visible()
+    page.click("#begin")
+    assert advances[-1] == {
+        "method": "POST",
+        "header": "mic",
+        "content_type": "application/json",
+        "body": {"turn": 1, "solution": "result = len(old_fields - new_fields)"},
+    }
+    phase = "captured"
     expect(page.locator("#state")).to_have_text("PENDING")
     with page.expect_response("**/shown"):
         phase = "passed"

@@ -395,13 +395,21 @@ class ControllerTest(unittest.TestCase):
                 print(json.dumps(event), file=out)
 
         emit(first)
-        self.assertFalse(check.advance())
+        initial = "result = old_fields <= new_fields"
+        changed = "result = len(old_fields - new_fields)"
+        self.assertFalse(check.advance(0, initial))
         emit(REPLY)
-        self.assertTrue(check.advance())
-        self.assertFalse(check.advance())
+        self.assertFalse(check.advance(0, ""))
+        self.assertFalse(check.advance(0, changed))
+        self.assertFalse(check.advance(False, initial))
+        self.assertTrue(check.advance(0, initial))
+        self.assertFalse(check.advance(0, initial))
+        self.assertFalse(check.advance(1, changed))
         emit(second)
         emit(REPLY | {"at": 15})
-        self.assertFalse(check.advance())  # Old operator response cannot count.
+        self.assertFalse(
+            check.advance(1, changed)
+        )  # Old operator response cannot count.
         self.command.side_effect = None
         self.command.return_value = json.dumps(
             {
@@ -410,6 +418,10 @@ class ControllerTest(unittest.TestCase):
                 "response": {"phase": "ready", "text": "A new response"},
             }
         )
-        self.assertTrue(check.advance())
+        self.assertFalse(check.advance(1, initial + "  # still the old check"))
+        self.assertIn("Change the check", check.reason)
+        self.assertFalse(check.advance(1, "result = 1"))
+        self.assertTrue(check.advance(1, changed))
         self.assertEqual(check.turn, 2)
-        self.assertFalse(check.advance())
+        self.assertIsNone(check.previous)
+        self.assertFalse(check.advance(1, changed))

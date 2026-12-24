@@ -13,7 +13,32 @@
       <div id="bars"></div>
       <p id="speaker">ONE QUESTION · LIVE MICROPHONE</p>
       <h1 id="line">Ready to practice?</h1>
-      <blockquote id="highlight" hidden></blockquote>
+      <div id="exercise">
+        <div id="inputs">
+          <blockquote id="highlight" hidden></blockquote>
+          <pre id="given" hidden></pre>
+        </div>
+        <div id="answer-box" hidden>
+          <label for="solution">Your Python answer</label>
+          <textarea
+            id="solution"
+            name="solution"
+            maxlength="2048"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            placeholder="Write your check here…"
+          ></textarea>
+          <p id="answer-help">
+            Write a Python assignment to <code>result</code>. Use a subset
+            check. After the question, explain how you would test it aloud.
+          </p>
+          <p id="shortcut-help">
+            Copy a Desk snippet with ⌃⌥C, then use ⌃⌥N to insert or ⌃⌥M to edit.
+          </p>
+        </div>
+      </div>
       <p id="hint">
         The Mac records your screen, system audio and mic. Read one short answer
         aloud when prompted.

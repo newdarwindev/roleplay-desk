@@ -74,5 +74,5 @@ prompts = [
 ]
 assert all(e["role"] == "INTERVIEWER" for e in prompts)
 words = " ".join(e["text"].lower() for e in prompts)
-assert "database" in words and "measure" in words, words
+assert all(word in words for word in ("database", "python", "missing", "measure")), words
 print("Both longer mock prompts recognized.")

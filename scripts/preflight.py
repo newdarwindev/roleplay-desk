@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from scripts.exercise import validate as validate_exercise
 from scripts.questions import BANK, choose, heard, question, response
 from src.profile_schema import profile
 
@@ -398,7 +399,7 @@ class Check:
 
 
 class Longer(Check):
-    """Two spoken prompts, each requiring a mic answer and a manual operator reply."""
+    """Two linked edits, each with a spoken answer and a manual operator reply."""
 
     def __init__(self, data):
         super().__init__(["drive", "slack"])
@@ -423,14 +424,28 @@ class Longer(Check):
         )
         self.turn = 0
         self.offset = 0
+        self.previous = None
+        self.reason = ""
 
     def interview(self):
         self.poll(lambda _: self.turn == 2, 480, "Two-question practice timed out")
         self.highlight = ""
 
-    def advance(self):
-        if self.phase != "listening" or self.turn >= 2:
+    def advance(self, turn, solution):
+        self.reason = "This question has already changed. Check the current turn."
+        if (
+            self.phase != "listening"
+            or self.turn >= 2
+            or type(turn) is not int
+            or self.turn != turn
+        ):
             return False
+        try:
+            value = validate_exercise(solution, turn, self.previous)
+        except ValueError as error:
+            self.reason = str(error)
+            return False
+        self.reason = "Waiting for the spoken question, your microphone answer and the completed suggestion on Strix."
         events = rows(HOME / self.sid)
         current = events[self.offset :]
         prompts = [
@@ -461,6 +476,10 @@ class Longer(Check):
             and ctx["response"].get("text")
         ):
             return False
+        # Keep only the recognized expression shape until the second turn.
+        # Never write the contents of the user's editor to disk or send them to Strix.
+        self.previous = value if turn == 0 else None
+        self.reason = ""
         self.turn += 1
         self.offset = len(events)
         return True
@@ -549,14 +568,30 @@ def web_server(check):
                 check.played.set()
                 wait_for(lambda: check.phase != "listening", 24, "Answer timeout")
             elif self.path == "/advance" and isinstance(check, Longer):
+                try:
+                    size = int(self.headers.get("Content-Length", "0"))
+                    if self.headers.get("Transfer-Encoding") or not 2 <= size <= 16384:
+                        return self.send_error(400)
+                    self.connection.settimeout(3)
+                    body = json.loads(self.rfile.read(size))
+                    if not isinstance(body, dict) or set(body) != {"turn", "solution"}:
+                        return self.send_error(400)
+                except (ValueError, OSError, RecursionError):
+                    return self.send_error(400)
                 with check.lock:
                     try:
-                        accepted = check.advance()
+                        accepted = check.advance(body["turn"], body["solution"])
+                        reason = check.reason
                     except (KeyError, ValueError, OSError, subprocess.SubprocessError):
                         accepted = False
+                        reason = "Check the connection and try again."
                     return self.send(
                         json.dumps(
-                            {"accepted": accepted, "phase": check.status()}
+                            {
+                                "accepted": accepted,
+                                "phase": check.status(),
+                                "reason": reason,
+                            }
                         ).encode()
                     )
             elif self.path == "/shown" and check.status() == "passed":
