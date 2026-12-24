@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#081821" />
+    <title>Roleplay Desk · Mac and Strix guide</title>
+    <meta
+      name="description"
+      content="Install the Mac menu bar recorder, verify the mic and delivery, and use the live Roleplay Desk display on Strix."
+    />
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="guide.css" />
+    <script defer src="guide.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#start">Skip to setup</a>
+    <header>
+      <div class="wrap">
+        <a href="#top" class="brand"
+          ><img width="42" height="42" src="icon.png" alt="" />Roleplay Desk</a
+        >
+        <nav aria-label="Project">
+          <a href="#changes">Changelog</a
+          ><a href="https://github.com/newdarwindev/roleplay-desk/releases"
+            >Releases ↗</a
+          ><a href="https://github.com/newdarwindev/roleplay-desk">GitHub ↗</a>
+        </nav>
+      </div>
+    </header>
+    <main id="top">
+      <section class="intro">
+        <div class="wrap hero">
+          <div>
+            <div class="eyebrow">
+              <span class="status"></span>Mac + Strix &nbsp; / &nbsp; v1.0.0
+            </div>
+            <h1>Your first<br /><em>mic check.</em></h1>
+            <p>
+              One browser question. One spoken line. A recording you can verify
+              from capture to delivery.
+            </p>
+            <div class="actions">
+              <a class="primary" href="#start">Set up the Mac ↓</a
+              ><a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/Roleplay-Desk-1.0.0-macos-arm64.zip"
+                >Download 1.0.0 ↗</a
+              >
+            </div>
+          </div>
+          <figure data-shot="strix/reading" class="lead">
+            <figcaption>
+              The Strix display follows the microphone word by word.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <div class="wrap spread">
+        <nav class="toc" aria-label="Guide sections">
+          <p>In this guide</p>
+          <a href="#start">Set up the Mac</a>
+          <a href="#mode">Choose a mode</a>
+          <a href="#short">01 &nbsp; Short mic check</a>
+          <a href="#practice">02 &nbsp; Two questions</a>
+          <a href="#interview">03 &nbsp; Your interview</a>
+          <a href="#workspace">Read the desk</a>
+          <a href="#code">Run examples</a>
+          <a href="#problem">Continue or reset</a>
+          <a href="#delivery">Verify delivery</a>
+          <a href="#history">Privacy &amp; history</a>
+          <a href="#trouble">Troubleshooting</a>
+          <a href="#changes">Release notes</a>
+        </nav>
+        <article>
+          <section id="start">
+            <div class="eyebrow">Installation &nbsp; / &nbsp; Mac</div>
+            <h2>Start in the menu bar</h2>
+            <p class="prominent">
+              Already installed on this Mac? Look for the waveform and
+              <strong>Desk</strong> next to the clock. Opening the app leaves
+              recording off.
+            </p>
+            <ol>
+              <li>
+                <strong>Install the app.</strong> Download
+                <a
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/Roleplay-Desk-1.0.0-macos-arm64.zip"
+                  >Roleplay Desk 1.0.0 for Apple Silicon</a
+                >. Compare the ZIP with
+                <a
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.0.0/SHA256SUMS"
+                  >SHA256SUMS</a
+                >, extract it, move the app to Applications and open it. This
+                build is ad hoc signed. If macOS blocks it, verify the source
+                and follow
+                <a href="https://support.apple.com/en-us/102445"
+                  >Apple’s guidance for opening a trusted app</a
+                >.
+              </li>
+              <li>
+                <strong>Allow capture.</strong> Choose
+                <b>Desk → Check permissions</b>. Allow Microphone, Screen &amp;
+                System Audio Recording and local network access when macOS asks.
+                If prompted, quit and reopen. Check that the menu shows both
+                ticks.
+              </li>
+              <li>
+                <strong>Check the private link.</strong> Choose
+                <b>Check Strix</b>. A successful check reports HTTPS and
+                latency. The certificate is bundled. The Mac needs no Strix
+                login or manual certificate import.
+              </li>
+            </ol>
+            <div class="shots menus">
+              <figure data-shot="mac/permissions">
+                <figcaption>Check the two permissions first.</figcaption>
+              </figure>
+              <figure data-shot="mac/menu">
+                <figcaption>
+                  During capture, the menu also offers problem reset.
+                </figcaption>
+              </figure>
+            </div>
+            <details>
+              <summary>Requirements and checksum verification</summary>
+              <p>
+                Use macOS 27 or newer on Apple Silicon, system Python, Homebrew
+                FFmpeg and FFprobe in <code>/opt/homebrew/bin</code>, the
+                configured Strix network and a persistent Codex session with
+                authorized Drive and Slack connections.
+              </p>
+              <p>
+                Download both release assets to Downloads, then verify them in
+                Terminal.
+              </p>
+              <pre><code>cd ~/Downloads
+shasum -a 256 -c SHA256SUMS</code></pre>
+              <p>
+                The bundled certificate belongs to this deployment. A different
+                network needs its own deployment and matching release. See the
+                <a
+                  href="https://github.com/newdarwindev/roleplay-desk/blob/main/RELEASING.md"
+                  >maintainer procedure</a
+                >.
+              </p>
+            </details>
+          </section>
+          <section id="mode">
+            <div class="eyebrow">Before recording</div>
+            <h2>Choose the run</h2>
+            <p>
+              Choose <strong>Desk → Copy Codex request</strong> and select a
+              mode. Paste into a persistent Codex session on this Mac. Confirm
+              the recording scope, restricted Drive folder and Slack channel or
+              thread. Leave the session running. Codex operates the workflow,
+              writes live responses and checks delivery.
+            </p>
+            <div class="choice">
+              <div>
+                <a href="#short"
+                  ><b>01</b> One-question check
+                  <span>Fictional profile</span></a
+                >
+                <a href="#practice"
+                  ><b>02</b> Longer practice <span>Real résumé</span></a
+                >
+                <a href="#interview"
+                  ><b>03</b> Interview <span>Real résumé + job</span></a
+                >
+              </div>
+              <figure data-shot="mac/modes">
+                <figcaption>The three requests in the Mac menu.</figcaption>
+              </figure>
+            </div>
+            <aside>
+              <strong>Before speaking</strong>Confirm permission to record, use
+              assistance and share the clip. The entire primary display is
+              captured. Hide notifications, personal windows, unrelated tabs and
+              résumé files.
+            </aside>
+          </section>
+          <section id="short">
+            <div class="eyebrow">Mode 01 &nbsp; / &nbsp; One question</div>
+            <h2>Check the full path</h2>
+            <p>
+              The short check uses a fictional role and résumé. One prerecorded
+              question is selected from 100 examples covering evaluation,
+              machine learning, tokenization, parallel computing and system
+              design.
+            </p>
+            <ol>
+              <li>
+                Codex opens the local mock website. Select
+                <strong>Start mic check</strong> once when ready. The Mac starts
+                recording and requests a temporary Strix recognizer over HTTPS.
+              </li>
+              <li>
+                Listen to the question. The browser waits until Strix recognizes
+                it and displays the matching answer and illustration.
+              </li>
+              <li>
+                When <strong>YOUR TURN · SPEAK NOW</strong> appears, say the
+                displayed line aloud once in English. There are 14 seconds to
+                respond. The sample answer must come from your microphone.
+              </li>
+              <li>
+                Let capture stop automatically. Keep the page open through
+                <strong>Saving</strong> and <strong>Pending</strong>. It changes
+                to <strong>Passed</strong> after review and verified delivery.
+              </li>
+            </ol>
+            <div class="shots">
+              <figure data-shot="mac/ready">
+                <figcaption>
+                  Start only when the screen and microphone are ready.
+                </figcaption>
+              </figure>
+              <figure data-shot="mac/question">
+                <figcaption>
+                  Listen while the browser plays the question.
+                </figcaption>
+              </figure>
+              <figure data-shot="mac/speak">
+                <figcaption>Read the displayed sentence aloud once.</figcaption>
+              </figure>
+              <figure data-shot="mac/saving">
+                <figcaption>
+                  Recording stops and the export is checked.
+                </figcaption>
+              </figure>
+              <figure data-shot="mac/captured">
+                <figcaption>
+                  Pending means the recording still needs verification.
+                </figcaption>
+              </figure>
+              <figure data-shot="mac/passed">
+                <figcaption>
+                  Passed confirms the required checks and delivery.
+                </figcaption>
+              </figure>
+            </div>
+            <p>
+              For a standalone check, stop here. For a real session, this pass
+              is tied to the Mac, audio setup, display, destination and upcoming
+              interview. Use it only once.
+            </p>
+          </section>
+          <section id="practice">
+            <div class="eyebrow">Mode 02 &nbsp; / &nbsp; Two questions</div>
+            <h2>Practise with your résumé</h2>
+            <p>
+              Supply your real résumé privately to Codex. The vacancy is
+              fictional. Agree on one shareable excerpt to appear in the
+              recording. The practice page shows that excerpt, so leave contact
+              details and confidential figures out.
+            </p>
+            <div class="shots">
+              <figure data-shot="mac/longer">
+                <figcaption>
+                  Review the vacancy and selected excerpt.
+                </figcaption>
+              </figure>
+              <figure data-shot="mac/vacancy">
+                <figcaption>
+                  First, address release safety for older clients.
+                </figcaption>
+              </figure>
+              <figure data-shot="mac/resume">
+                <figcaption>
+                  Then explain personal responsibility and the measured outcome.
+                </figcaption>
+              </figure>
+              <figure data-shot="mac/delivered">
+                <figcaption>
+                  Finish after the second reply and wait for delivery.
+                </figcaption>
+              </figure>
+            </div>
+            <p>
+              Wait for both the spoken response and the desk suggestion before
+              advancing. Choose <strong>Finish</strong> after the second
+              question. This take receives its own upload. Only a passed
+              one-question check can unlock mode 03.
+            </p>
+          </section>
+          <section id="interview">
+            <div class="eyebrow">Mode 03 &nbsp; / &nbsp; Your website</div>
+            <h2>Open the interview yourself</h2>
+            <p>
+              Supply your actual résumé and complete a fresh short check with
+              the same devices, browser and destinations.
+              <strong>You open the interview site.</strong> Codex reads the
+              visible role and requirements, confirms missing job details with
+              you, and waits for your instruction to begin.
+            </p>
+            <p>
+              Ask Codex to start the verified real take. Check the résumé and
+              vacancy using the contact icon on Strix. Look for
+              <strong>REC</strong> on the Mac and the matching live connection
+              on Strix. Use <strong>Desk → Start / stop recording</strong> or
+              ask Codex to stop at the agreed endpoint. This recording has its
+              own review and delivery.
+            </p>
+            <div class="shots">
+              <figure data-shot="strix/context">
+                <figcaption>
+                  The profile inspector shows the filename, contacts, work
+                  periods and vacancy. Fictional example shown.
+                </figcaption>
+              </figure>
+              <figure data-shot="strix/connected">
+                <figcaption>
+                  Confirm the Mac stream, operator and listening status before
+                  the first question.
+                </figcaption>
+              </figure>
+            </div>
+            <aside>
+              <strong>Keep the pass valid</strong>Repeat the short check if a
+              device, display, destination or browser changes, another take
+              intervenes, or the prior attempt failed. The manual recording
+              shortcut does not validate a real session.
+            </aside>
+          </section>
+          <section id="workspace">
+            <div class="eyebrow">Strix &nbsp; / &nbsp; The workspace</div>
+            <h2>Read the answer at the bottom</h2>
+            <p>
+              The dedicated <strong>🎙 Roleplay Desk</strong> workspace starts
+              at login. The maximized window leaves the XFCE panel visible. The
+              first row counts the active Mac stream, attached Codex readers and
+              upload operators. A zero means that client has no recent
+              connection. The session timer and speech state remain in fixed
+              positions.
+            </p>
+            <p>
+              Each answer weaves the subject and any assumptions into the
+              explanation. For example, “With <em>independent gradients</em>,
+              doubling the <strong>batch size</strong> halves the
+              <strong>variance of the mean</strong>.” The prose explains what
+              each calculation or program does, even if the interviewer only
+              asks for the formula or code.
+            </p>
+            <div class="shots">
+              <figure data-shot="strix/waiting">
+                <figcaption>
+                  The browser question appears above the answer. A waiting
+                  indicator shows elapsed time.
+                </figcaption>
+              </figure>
+              <figure data-shot="strix/streaming">
+                <figcaption>
+                  Codex sends the answer in parts. The header estimates tokens
+                  and measures first response time.
+                </figcaption>
+              </figure>
+              <figure data-shot="strix/formula">
+                <figcaption>
+                  The formula sits above the lines to say. Matching colors
+                  identify the same concepts.
+                </figcaption>
+              </figure>
+              <figure data-shot="strix/reading">
+                <figcaption>
+                  The live microphone moves the cue. Browser audio and sample
+                  replies do not advance it.
+                </figcaption>
+              </figure>
+            </div>
+            <div class="key">
+              <b class="heard">Matched</b><b class="partial">Interim</b
+              ><b class="next">Next word</b><b>Still to say</b>
+            </div>
+            <p>
+              Speech recognition can revise a provisional word. The counter
+              tracks matched words. The spoken answer follows the voice
+              automatically. Scroll vertically to read earlier lines, then
+              choose <strong>Latest</strong> to resume following.
+            </p>
+            <p>
+              Small graphs track CPU and resident memory for the recorder,
+              service, speech worker and desk. Connection timing, audio
+              throughput, recognition time and delivery progress use live
+              readings. The pictures in this guide use synthetic metrics.
+            </p>
+          </section>
+          <section id="code">
+            <div class="eyebrow">Worked examples</div>
+            <h2>Connect the code to its cost</h2>
+            <p>
+              Matching pastel boxes pair an operation or stored result with its
+              term in the formula. <strong>Copy</strong> copies the original
+              source. <strong>Execute</strong> starts an isolated process in a
+              new terminal tab to the right, inside the desk. Review the
+              complete example before running it.
+            </p>
+            <figure data-shot="strix/terminal">
+              <figcaption>
+                The intersection produces the shared ID. Blue links the
+                operation to expected work. Amber links the result to memory.
+              </figcaption>
+            </figure>
+            <details>
+              <summary>See the code before execution</summary>
+              <figure data-shot="strix/code">
+                <figcaption>
+                  Copy and Execute become available when the answer finishes
+                  streaming.
+                </figcaption>
+              </figure>
+            </details>
+            <p>
+              Python shows the final expression or a printed result. Supply
+              actual test inputs to call a function. NumPy, SciPy and pandas are
+              available on the configured Strix host. JavaScript, Bash, C, C++
+              and SQLite are also supported. Examples run without network or
+              home-directory access for up to 30 seconds. Select a tab to
+              inspect its result. Press <kbd>Return</kbd> in a completed
+              terminal or choose × to close it.
+            </p>
+          </section>
+          <section id="problem">
+            <div class="eyebrow">Conversation</div>
+            <h2>Keep the same problem in view</h2>
+            <p>
+              Clarifications and changes of speaker keep the earlier solution
+              visible. Codex can recover the full discussion, including the
+              original constraints and prior code. A clearly different task
+              starts a new problem. Use the reset control if that boundary was
+              missed.
+            </p>
+            <div class="shots">
+              <figure data-shot="strix/followup">
+                <figcaption>
+                  A follow-up preserves the current example.
+                </figcaption>
+              </figure>
+              <figure data-shot="strix/reset">
+                <figcaption>
+                  Reset advances the problem number and clears the terminal
+                  tabs.
+                </figcaption>
+              </figure>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th>Mac</th>
+                  <th>Strix</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Reset problem</td>
+                  <td><kbd>Ctrl</kbd> <kbd>Option</kbd> <kbd>P</kbd></td>
+                  <td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>P</kbd></td>
+                </tr>
+                <tr>
+                  <td>Manual start / stop</td>
+                  <td><kbd>Ctrl</kbd> <kbd>Option</kbd> <kbd>R</kbd></td>
+                  <td>Mac only</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              Reset is also in the Mac menu and beside the transcript on Strix.
+              It keeps an unanswered prompt as the first turn, or waits for the
+              next question if the previous one was answered. It preserves the
+              résumé, vacancy, recording and interview history.
+            </p>
+          </section>
+          <section id="delivery">
+            <div class="eyebrow">After recording</div>
+            <h2>Verify both destinations</h2>
+            <p>
+              Choose <strong>Desk → Show recordings</strong> to find the session
+              in <code>~/Movies/Roleplay Desk/</code>. The export mixes both
+              audio channels into a 1440-pixel-wide MP4 at 15 frames per second.
+              Keep the original until the reviewed export and requested delivery
+              are confirmed.
+            </p>
+            <div class="shots">
+              <figure data-shot="strix/encode">
+                <figcaption>
+                  Encoding produces the smaller video and checks that it
+                  decodes.
+                </figcaption>
+              </figure>
+              <figure data-shot="strix/review">
+                <figcaption>
+                  Review the picture, speech, timing and boundaries before
+                  sharing.
+                </figcaption>
+              </figure>
+              <figure data-shot="strix/drive">
+                <figcaption>
+                  Verify the intended Drive folder, restricted access and
+                  matching SHA-256.
+                </figcaption>
+              </figure>
+              <figure data-shot="strix/slack">
+                <figcaption>
+                  Post the verified link to the agreed Slack thread and read
+                  back the message.
+                </figcaption>
+              </figure>
+            </div>
+            <p>
+              These indicators show the operator’s current step. A successful
+              upload still needs confirmation. Codex supplies the verified
+              receipt and returns the recording and message links. If
+              interrupted, resume from the existing upload or message to avoid
+              duplicates.
+            </p>
+          </section>
+          <section id="history">
+            <div class="eyebrow">Local data</div>
+            <h2>Know what is saved</h2>
+            <p>
+              The full recording stays on the Mac through review. Strix receives
+              separate audio channels over HTTPS. The controller remains
+              available on the private network and the speech worker stops at
+              the end of each take. The bundled client includes public trust
+              material. Fresh session keys are issued at runtime.
+            </p>
+            <p>
+              When visual context is needed, Codex can request one still. The
+              Strix gallery keeps up to 60 temporary previews during a take and
+              clears them at stop. The full screen video is never streamed to
+              Strix.
+            </p>
+            <div class="shots">
+              <figure data-shot="strix/preview">
+                <figcaption>
+                  A thumbnail and indicators show screenshot activity.
+                </figcaption>
+              </figure>
+              <figure data-shot="strix/gallery">
+                <figcaption>
+                  Select the thumbnail to inspect recent stills. Use the arrows
+                  or Escape.
+                </figcaption>
+              </figure>
+              <figure data-shot="strix/history">
+                <figcaption>
+                  Between sessions, choose the history icon to browse completed
+                  interviews.
+                </figcaption>
+              </figure>
+              <figure data-shot="strix/replay">
+                <figcaption>
+                  Step through captions and suggestions. Replay is read-only.
+                </figcaption>
+              </figure>
+            </div>
+            <p>
+              The private Strix SQLite database stores structured candidate and
+              vacancy fields and a text-only JSON record of each guided
+              interview. These records can include contact details. Restrict
+              access to the desktop account. No real résumé, recording,
+              transcript or receipt belongs in this public repository.
+            </p>
+          </section>
+          <section id="trouble">
+            <div class="eyebrow">Checks &amp; recovery</div>
+            <h2>When a step stalls</h2>
+            <details>
+              <summary>Desk is open, but there is no window</summary>
+              <p>
+                The Mac app lives in the menu bar. The browser opens only when
+                the operator prepares a guided check. The caption window is on
+                the Strix workspace.
+              </p>
+            </details>
+            <details>
+              <summary>
+                The switches are on, but the menu still shows a dash
+              </summary>
+              <p>
+                Quit the idle app and open the copy in Applications. Select
+                <strong>Check permissions</strong> again. macOS may request
+                fresh access after an ad hoc build changes. Use System Settings
+                → Privacy &amp; Security to check Microphone, Screen &amp;
+                System Audio Recording and Local Network for Roleplay Desk. Wait
+                for both checkmarks and a successful HTTPS check before
+                recording.
+              </p>
+            </details>
+            <details>
+              <summary>The Mac cannot reach Strix</summary>
+              <p>
+                Choose Check Strix on the same private network, allow local
+                network access and verify the deployed service is running. A
+                certificate mismatch calls for the matching release build. Keep
+                certificate verification enabled.
+              </p>
+            </details>
+            <details>
+              <summary>How are the speakers identified?</summary>
+              <p>
+                Browser sound is labelled INTERVIEWER. The microphone starts as
+                YOU. For solo practice, say “Interviewer” or “Candidate” at the
+                beginning of a turn to switch roles. Labels come from the input
+                channel and those cues. Speaker echo can cause duplicates.
+                Headphones help keep the channels separate.
+              </p>
+              <p>
+                For an offline playback check, open
+                <code>mock/index.html</code> in the app’s
+                <code>Contents/Resources</code> folder. Select
+                <strong>Play both roles</strong> to hear the sample dialogue.
+                The one-question mic check requires a live spoken reply.
+              </p>
+            </details>
+            <details>
+              <summary>Audio or the expected answer is missing</summary>
+              <p>
+                Recheck both Mac permissions and the selected microphone. Ensure
+                browser playback is audible. Speak the entire displayed line
+                once after the cue. If the check fails, confirm capture has
+                stopped and start a fresh check. Never upload a failed take.
+              </p>
+            </details>
+            <details>
+              <summary>The operator or delivery count is zero</summary>
+              <p>
+                Codex needs an attached listener during recording and an
+                attached delivery session afterward. Stale counts expire after
+                nine seconds. A waiting answer can mean the operator has
+                disconnected. Ask Codex to resume this session.
+              </p>
+            </details>
+            <details>
+              <summary>The page closed after capture</summary>
+              <p>
+                Ask Codex to open the saved result for that recording. A pending
+                receipt can be completed after review. Reopening a result
+                requires no new capture or duplicate post.
+              </p>
+            </details>
+            <details>
+              <summary>Operator commands and release procedure</summary>
+              <p>
+                The menu copies a request pointing at the installed skill. The
+                same
+                <a
+                  href="https://github.com/newdarwindev/roleplay-desk/blob/main/.agents/skills/roleplay-desk/SKILL.md"
+                  >operator guide</a
+                >
+                documents profile fields, manual streaming, secure handoff and
+                verification.
+              </p>
+              <pre><code>cd "$HOME/Applications/Roleplay Desk.app/Contents/Resources"
+scripts/desk health
+scripts/desk status
+scripts/desk context</code></pre>
+              <p>
+                To deploy on a different Strix host, follow the
+                <a
+                  href="https://github.com/newdarwindev/roleplay-desk/blob/main/RELEASING.md"
+                  >release procedure</a
+                >
+                and package the corresponding public certificate.
+              </p>
+            </details>
+          </section>
+          <section id="changes">
+            <div class="eyebrow">Release notes</div>
+            <h2>Version 1.0.0</h2>
+            <p>
+              First public release for Apple Silicon. Includes the menu bar
+              client, three guided modes, 100 voice prompts, a transient HTTPS
+              recognizer, a live reading cue, matched code and math, embedded
+              terminals, problem reset and a private history viewer.
+            </p>
+            <div class="actions">
+              <a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.0.0"
+                >Release &amp; assets ↗</a
+              ><a
+                href="https://github.com/newdarwindev/roleplay-desk/blob/main/CHANGELOG.md"
+                >Full changelog ↗</a
+              >
+            </div>
+            <figure data-shot="strix/stopped">
+              <figcaption>
+                Recording stopped. The service is ready for the next request.
+              </figcaption>
+            </figure>
+            <p class="fine">
+              Every screenshot uses a fictional example.
+              <a
+                href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/guide.yml"
+                >GitHub Actions</a
+              >
+              captures the Mac menu, browser steps and Strix workspace on
+              isolated displays. Select any image to enlarge it.
+            </p>
+          </section>
+        </article>
+      </div>
+    </main>
+    <footer class="wrap">
+      <p>Roleplay Desk · 1.0.0</p>
+      <a href="#top">Back to top ↑</a>
+    </footer>
+    <dialog id="lightbox" aria-labelledby="caption">
+      <form method="dialog"><button aria-label="Close image">×</button></form>
+      <img alt="" />
+      <div>
+        <button id="prev" aria-label="Previous image">←</button>
+        <p id="caption" aria-live="polite"></p>
+        <button id="next" aria-label="Next image">→</button>
+      </div>
+    </dialog>
+  </body>
+</html>

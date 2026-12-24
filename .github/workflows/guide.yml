@@ -1,0 +1,78 @@
+name: Guide screenshots
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/guide.yml
+      - scripts/guide_menu.sh
+      - scripts/publish_screens.sh
+      - scripts/questions.py
+      - tests/guide*
+      - tests/desktop.*
+      - tests/panel.py
+      - src/**
+      - panel/**
+      - mock/**
+      - docs/**
+      - VERSION
+permissions:
+  contents: read
+concurrency:
+  group: guide-media
+  cancel-in-progress: false
+jobs:
+  mac:
+    if: github.repository == 'newdarwindev/roleplay-desk' && github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Capture the native menu on a disposable Mac
+        run: bash scripts/guide_menu.sh
+      - name: Capture the short and two-question practice sites
+        run: |
+          set -euo pipefail
+          python3 -m venv build/guide-venv
+          source build/guide-venv/bin/activate
+          python -m pip install -q playwright==1.66.1
+          if [[ ! -x '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' ]]; then
+            python -m playwright install chromium
+          fi
+          python tests/guide.py mac build/shots/mac
+          python tests/guide_site.py --side mac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: build/publisher
+      - name: Publish only approved Mac screenshots
+        run: bash scripts/publish_screens.sh mac
+  strix:
+    if: always() && !cancelled() && github.repository == 'newdarwindev/roleplay-desk' && github.ref == 'refs/heads/main'
+    needs: mac
+    runs-on: [self-hosted, linux, x64, strix]
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Render fictional interview states in a separate browser and virtual desktop
+        run: |
+          set -euo pipefail
+          npm ci --prefix panel --ignore-scripts --no-fund --no-audit
+          npm run build --prefix panel
+          "$HOME/.roleplay-venv/bin/python" -B tests/guide.py strix build/shots/strix
+          export ROLEPLAY_GUIDE="$PWD/build/shots/strix"
+          work=$(mktemp -d)
+          xvfb-run -a -s '-screen 0 1920x1080x24' dbus-run-session -- bash tests/desktop.sh "$work"
+          "$HOME/.roleplay-venv/bin/python" -B tests/guide_site.py --side strix
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: build/publisher
+      - name: Publish only approved Strix screenshots
+        run: bash scripts/publish_screens.sh strix
