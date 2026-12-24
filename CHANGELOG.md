@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.3](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.3) · 25 December 2026
+
+- Both practice modes check for live mic data before the first question. The relay reports the first queued audio frame from each source without logging its contents.
+- The short check shows a 20-second countdown and can stop early when it recognizes the line. It waits for the final transcript and export before deciding whether the answer matched. This includes words returned as the stream closed.
+- Separate messages explain missing mic data and an unrecognized answer. The [illustrated guide](https://newdarwindev.github.io/roleplay-desk/#short) shows both cases.
+- A cancellation, a different recording, missing speech or a broken stream still prevents a pass. Review and delivery verification remain mandatory. Installing this ad hoc build may require approving Mac permissions again.
+
 ## [1.1.2](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.2) · 25 December 2026
 
 Incremental maintenance release. [Version 1.1.1 release notes](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.1).

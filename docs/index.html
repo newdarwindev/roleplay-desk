@@ -33,7 +33,7 @@
         <div class="wrap hero">
           <div>
             <div class="eyebrow">
-              <span class="status"></span>Mac + Strix &nbsp; / &nbsp; v1.1.2
+              <span class="status"></span>Mac + Strix &nbsp; / &nbsp; v1.1.3
             </div>
             <h1>Your first<br /><em>mic check.</em></h1>
             <p>
@@ -43,8 +43,8 @@
             <div class="actions">
               <a class="primary" href="#start">Set up the Mac ↓</a
               ><a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.2/Roleplay-Desk-1.1.2-macos-arm64.zip"
-                >Download 1.1.2 ↗</a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/Roleplay-Desk-1.1.3-macos-arm64.zip"
+                >Download 1.1.3 ↗</a
               >
             </div>
           </div>
@@ -85,11 +85,11 @@
               <li>
                 <strong>Install the app.</strong> Download
                 <a
-                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.2/Roleplay-Desk-1.1.2-macos-arm64.zip"
-                  >Roleplay Desk 1.1.2 for Apple Silicon</a
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/Roleplay-Desk-1.1.3-macos-arm64.zip"
+                  >Roleplay Desk 1.1.3 for Apple Silicon</a
                 >. Compare the ZIP with
                 <a
-                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.2/SHA256SUMS"
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/SHA256SUMS"
                   >SHA256SUMS</a
                 >, extract it, move the app to Applications and open it. This
                 build is ad hoc signed. An update may require you to grant Mac
@@ -214,7 +214,8 @@ shasum -a 256 -c SHA256SUMS</code></pre>
                 Codex opens the mock website on the Mac loopback address.
                 Select
                 <strong>Start mic check</strong> once when ready. The Mac starts
-                recording and requests a temporary Strix recognizer over HTTPS.
+                recording, connects to Strix over HTTPS and checks for live
+                microphone audio before playing the question.
               </li>
               <li>
                 Listen to the question. The browser waits until Strix recognizes
@@ -222,8 +223,9 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               </li>
               <li>
                 When <strong>YOUR TURN · SPEAK NOW</strong> appears, say the
-                displayed line aloud once in English. There are 14 seconds to
-                respond. The sample answer must come from your microphone.
+                displayed line aloud once in English. The counter shows how
+                much of the 20-second window remains. The check can finish
+                early when it recognizes the line.
               </li>
               <li>
                 Let capture stop automatically. Keep the page open through
@@ -247,7 +249,7 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               </figure>
               <figure data-shot="mac/saving">
                 <figcaption>
-                  Recording stops and the export is checked.
+                  Recording stops. Desk checks the final transcript and the video.
                 </figcaption>
               </figure>
               <figure data-shot="mac/captured">
@@ -261,8 +263,30 @@ shasum -a 256 -c SHA256SUMS</code></pre>
                 </figcaption>
               </figure>
             </div>
+            <h3>If the check stops early</h3>
             <p>
-              For a standalone check, stop here. For a real session, this pass
+              Wait for Desk to return to its idle state. If the page says
+              <strong>Not passed</strong>, start a fresh check after addressing
+              the message. If it says <strong>Pending</strong>, keep the page
+              open while the operator checks delivery. You don’t need to
+              repeat the line.
+            </p>
+            <div class="shots">
+              <figure data-shot="mac/mic-missing">
+                <figcaption>
+                  No microphone signal reached the live captions. Check the Mac
+                  input device and permissions, then quit and reopen Desk.
+                </figcaption>
+              </figure>
+              <figure data-shot="mac/reply-unmatched">
+                <figcaption>
+                  Speech recognition couldn’t confirm the line. Check the input
+                  level, then read the whole line once on a fresh check.
+                </figcaption>
+              </figure>
+            </div>
+            <p>
+              For a standalone check, stop after a pass. For a real session, this pass
               is tied to the Mac, audio setup, display, destination and upcoming
               interview. Use it only once.
             </p>
@@ -863,8 +887,18 @@ scripts/desk context</code></pre>
           </section>
           <section id="changes">
             <div class="eyebrow">Release notes</div>
-            <h2>Version 1.1.2</h2>
+            <h2>Version 1.1.3</h2>
             <p>
+              Both practice modes check the live microphone before the first
+              question. The short check shows a 20-second countdown and
+              includes words that arrive as the speech stream closes. Separate
+              messages explain a missing signal and an unrecognized answer.
+              The operator still reviews and verifies delivery before a pass.
+            </p>
+            <p>
+              <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.2"
+                >Version 1.1.2</a
+              > improved captions on slow connections.
               The Mac can buffer up to two minutes of two-channel audio while
               the connection catches up. Compatible clients use lossless
               compression over HTTPS. Older versions send uncompressed audio.
@@ -886,7 +920,7 @@ scripts/desk context</code></pre>
             </p>
             <div class="actions">
               <a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.2"
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.3"
                 >Release &amp; assets ↗</a
               ><a
                 href="https://github.com/newdarwindev/roleplay-desk/blob/main/CHANGELOG.md"
@@ -912,7 +946,7 @@ scripts/desk context</code></pre>
       </div>
     </main>
     <footer class="wrap">
-      <p>Roleplay Desk · 1.1.2</p>
+      <p>Roleplay Desk · 1.1.3</p>
       <a href="#top">Back to top ↑</a>
     </footer>
     <dialog id="lightbox" aria-labelledby="caption">

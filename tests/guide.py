@@ -33,14 +33,17 @@ def website(browser, target=None):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     phase = "idle"
+    issue = None
     mode = "short"
 
     def handle(route):
+        nonlocal phase
         name = route.request.url.split("/")[-1]
         if name == "profile.json":
             route.fulfill(json=BANK[0])
         elif name == "played":
-            route.fulfill(json={"phase": "answer"})
+            phase = "answer"
+            route.fulfill(json={"phase": phase})
         elif name == "excerpt":
             route.fulfill(
                 json={
@@ -52,7 +55,9 @@ def website(browser, target=None):
         elif name == "start":
             route.fulfill(json={"phase": "listening"})
         elif name in ("shown", "status"):
-            route.fulfill(json={"phase": phase, "mode": mode})
+            route.fulfill(
+                json={"phase": phase, "mode": mode, "issue": issue, "seconds_left": 18}
+            )
         elif name.endswith(".mp3"):
             assert name in ("001.mp3", "vacancy.mp3", "resume.mp3")
             route.fulfill(
@@ -77,6 +82,7 @@ def website(browser, target=None):
         save(page, target, "question")
     stills = [page.screenshot(type="jpeg", quality=75)]
     expect(page.locator("#speaker")).to_contain_text("SPEAK NOW", timeout=14000)
+    expect(page.locator("#state")).to_have_text("RECORDING · 18 s")
     stills.append(page.screenshot(type="jpeg", quality=75))
     if target:
         save(page, target, "speak")
@@ -85,6 +91,16 @@ def website(browser, target=None):
                 "PENDING" if phase == "captured" else phase.upper()
             )
             save(page, target, phase)
+        phase = "failed"
+        for issue, label, message in [
+            ("mic", "mic-missing", "No live microphone signal"),
+            ("reply", "reply-unmatched", "confirm the spoken line"),
+        ]:
+            page.reload()
+            expect(page.locator("#state")).to_have_text("NOT PASSED")
+            expect(page.locator("#line")).to_contain_text(message)
+            save(page, target, label)
+        issue = None
         mode = "longer"
         phase = "idle"
         page.reload()

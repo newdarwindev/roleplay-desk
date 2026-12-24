@@ -4,7 +4,7 @@ set -euo pipefail
 side="$1"
 [[ "$GITHUB_REPOSITORY" == newdarwindev/roleplay-desk && "$GITHUB_REF" == refs/heads/main ]]
 case "$side" in
-  mac) names=(menu modes permissions browser floating ready question speak saving captured passed longer vacancy resume delivered) ;;
+  mac) names=(menu modes permissions browser floating ready question speak saving captured passed mic-missing reply-unmatched longer vacancy resume delivered) ;;
   strix) names=(connected waiting streaming formula reading preview gallery context code terminal shortcuts followup reset encode review drive slack stopped history replay) ;;
   *) exit 2 ;;
 esac

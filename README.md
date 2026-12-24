@@ -6,22 +6,31 @@
 <p align="center"><strong>Record from the Mac menu bar. Follow live answers on Mac and Strix.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.2"><img alt="Release 1.1.2" src="https://img.shields.io/badge/1.1.2-Apple%20Silicon-163847?style=flat-square"></a>
+  <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.3"><img alt="Release 1.1.3" src="https://img.shields.io/badge/1.1.3-Apple%20Silicon-163847?style=flat-square"></a>
   <a href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml"><img alt="Strix CI" src="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml/badge.svg"></a>
   <a href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml"><img alt="Release deployment" src="https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml/badge.svg"></a>
 </p>
 
-<p align="center"><a href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.2/Roleplay-Desk-1.1.2-macos-arm64.zip"><strong>Download for Mac ↓</strong></a> · <a href="https://newdarwindev.github.io/roleplay-desk/"><strong>Illustrated guide</strong></a> · <a href="https://github.com/newdarwindev/roleplay-desk/releases/latest">Release notes</a> · <a href="CHANGELOG.md">Changelog</a></p>
+<p align="center"><a href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/Roleplay-Desk-1.1.3-macos-arm64.zip"><strong>Download for Mac ↓</strong></a> · <a href="https://newdarwindev.github.io/roleplay-desk/"><strong>Illustrated guide</strong></a> · <a href="https://github.com/newdarwindev/roleplay-desk/releases/latest">Release notes</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
-## Version 1.1.2
+## Version 1.1.3
 
-**25 December 2026** · Incremental maintenance release · [Deployment checks](https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml) · [Source at v1.1.2](https://github.com/newdarwindev/roleplay-desk/tree/v1.1.2) · [Checksum](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.2/SHA256SUMS)
+**25 December 2026** · Incremental maintenance release · [Deployment checks](https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml) · [Source at v1.1.3](https://github.com/newdarwindev/roleplay-desk/tree/v1.1.3) · [Checksum](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/SHA256SUMS)
 
-**Smoother captions on slow connections** · The Mac and Strix negotiate lossless compression over HTTPS. The recorder can buffer up to two minutes of two-channel audio. Larger batches help it catch up. The connection indicator shows the waiting audio first when the queue grows. Hover for compression savings, retries and drops.
+**A clearer mic check** · Both practice modes look for microphone audio before playing the first question. For the short check, wait for **SPEAK NOW** and read the line once. A countdown shows up to 20 seconds. When recording stops, Desk checks the complete transcript, including the last words sent as the audio stream closed.
 
-**Fewer speaker echoes** · The captioner checks for overlapping playback before filtering a garbled repeat of the interviewer’s question. The recording keeps the original sound. A poor connection can still interrupt live captions.
+| What the page says | What to do |
+|---|---|
+| **No live microphone signal** | Check the Mac’s input and microphone permission. Once Desk is idle, reopen it and start a new check. |
+| **Couldn’t confirm the spoken line** | Check the input level and read the full line once on a fresh check. |
+| **Saving → Pending** | Keep the page open. Desk checks the video and the operator verifies delivery. |
+| **Passed** | The recording and requested delivery have been verified. |
 
-**From 1.1.1** · **⌃ ⌥ B** opens Safari on the Strix live view at `https://roleplay-desk.local:47652/`. Desk pairs only that view. Its limited pairing is separate from the temporary audio and controller key. A direct unpaired visit shows a safe waiting page. Practice interview pages stay on the Mac loopback address for recording start and stop. [See the controls and limits →](https://newdarwindev.github.io/roleplay-desk/#shortcuts) · [1.1.1 release notes](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.1)
+[See the mic check in pictures →](https://newdarwindev.github.io/roleplay-desk/#short) · [Previous release](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.2)
+
+The Mac and Strix retain the lossless audio compression, two-minute buffer and playback echo filtering from 1.1.2. A prolonged network interruption can still disrupt captions.
+
+**⌃ ⌥ B** opens Safari at `https://roleplay-desk.local:47652/`. Desk pairs only that view. The separate local practice page controls recording on the Mac. [See the controls and limits →](https://newdarwindev.github.io/roleplay-desk/#shortcuts)
 
 If the certificate is not trusted, Desk asks you to choose **Trust Strix for Safari…**. macOS then asks you to authenticate. Desk trusts only the verified current Strix server certificate for `roleplay-desk.local` in your login Keychain. Safari opens after trust succeeds. This adds no system-wide authority and does not bypass a certificate warning. The Mac app's bundled certificate trust works separately.
 
@@ -31,7 +40,7 @@ If the certificate is not trusted, Desk asks you to choose **Trust Strix for Saf
 
 ## First run
 
-1. On an Apple Silicon Mac running macOS 27 or later, [download the ZIP](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.2/Roleplay-Desk-1.1.2-macos-arm64.zip), verify its [SHA-256](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.2/SHA256SUMS), unzip and move **Roleplay Desk** to Applications. This build is ad hoc signed and has no Apple notarization. macOS may ask you to grant the app's permissions again after an update. See [Apple's first-open guidance](https://support.apple.com/en-us/102445).
+1. On an Apple Silicon Mac running macOS 27 or later, [download the ZIP](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/Roleplay-Desk-1.1.3-macos-arm64.zip), verify its [SHA-256](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/SHA256SUMS), unzip and move **Roleplay Desk** to Applications. This build is ad hoc signed and has no Apple notarization. macOS may ask you to grant the app's permissions again after an update. See [Apple's first-open guidance](https://support.apple.com/en-us/102445).
 2. Open the app. Choose **Desk → Check permissions**, allow microphone and screen/system audio recording, then choose **Check Strix**. The Mac and the configured Strix host must share the private network.
 3. Choose **Copy Codex request → 1 Short mock + upload**. Paste it into a persistent Codex session on this Mac. Confirm the restricted Drive folder and Slack destination. Keep unrelated content off the main display.
 4. On the Mac loopback practice site, press **Start mic check**. Read the line once when **SPEAK NOW** appears. Wait for **PASSED**. A pending result still needs review and delivery verification.
