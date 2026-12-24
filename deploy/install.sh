@@ -13,10 +13,12 @@ for tool in avahi-publish-address systemctl ip openssl tmux kitty wmctrl; do com
 test -x "$HOME/.roleplay-venv/bin/python"
 test -e "$HOME/roleplay-desk/reference.wav"
 mkdir -p "$HOME/.config/systemd/user" "$root/releases" "$HOME/roleplay-desk" build
-deploy/certificate.sh "$root/tls"
-install -m 644 "$root/tls/server.pem" build/server.pem
+deploy/certificate.sh "$root/tls/identity"
+install -m 644 "$root/tls/identity/trust.pem" build/server.pem
 if systemctl --user is-active --quiet roleplay-desk.service; then
-  "$HOME/.roleplay-venv/bin/python" scripts/client.py health >build/previous-health.json
+  previous_cert="$root/tls/identity/trust.pem"
+  if ! grep -q 'tls/identity/' "$root/current/deploy/start.sh"; then previous_cert="$root/tls/server.pem"; fi
+  curl -fsS --max-time 5 --cacert "$previous_cert" https://roleplay-desk.local:47652/v1/health >build/previous-health.json
   python3 -c 'import json; assert json.load(open("build/previous-health.json"))["busy"] is False, "Active take. Retry after it stops."'
 fi
 previous=$(readlink "$root/current" || true)

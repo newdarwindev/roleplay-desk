@@ -43,14 +43,16 @@ class TransportTest(unittest.TestCase):
     def setUpClass(cls):
         cls.root = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.root.cleanup)
-        cls.cert = Path(cls.root.name) / "server.pem"
+        cls.cert = Path(cls.root.name) / "trust.pem"
         subprocess.run(
             ["deploy/certificate.sh", cls.root.name],
             check=True,
             stdout=subprocess.DEVNULL,
         )
         cls.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        cls.tls.load_cert_chain(cls.cert, cls.cert.with_suffix(".key"))
+        cls.tls.load_cert_chain(
+            cls.cert.with_name("server.pem"), cls.cert.with_name("server.key")
+        )
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -166,7 +168,7 @@ class TransportTest(unittest.TestCase):
             script = Path(__file__).resolve().parents[1] / "deploy/certificate.sh"
             subprocess.run([str(script), other], check=True, stdout=subprocess.DEVNULL)
             bad = client.Client(
-                certificate=Path(other) / "server.pem",
+                certificate=Path(other) / "trust.pem",
                 host="localhost",
                 port=self.server.server_port,
             )

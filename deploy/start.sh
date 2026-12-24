@@ -10,7 +10,7 @@ export DISPLAY="${DISPLAY:-:0}"
 avahi-publish-address -R roleplay-desk.local "${cidr%/*}" &
 discovery=$!
 "$HOME/.roleplay-venv/bin/python" -u "$root/current/src/service.py" "$cidr" \
-  "$root/tls/server.pem" "$root/tls/server.key" &
+  "$root/tls/identity/server.pem" "$root/tls/identity/server.key" &
 controller=$!
 trap 'kill "$controller" "$discovery" 2>/dev/null || true; wait || true' EXIT
 while kill -0 "$controller" && kill -0 "$discovery"; do

@@ -25,12 +25,12 @@ jobs:
         run: scripts/ci.sh
       - name: Deploy the private LAN controller and test a transient worker
         run: deploy/install.sh
-      - name: Export the public certificate and tested revision for the Mac build
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: release-trust
-          path: |
-            build/server.pem
-            build/revision
-          if-no-files-found: error
-          retention-days: 7
+      - name: Report the verified revision and public certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat build/revision)" = "$GITHUB_SHA"
+          # Re-encode only the public X.509 certificate, never the key.
+          openssl x509 -in build/server.pem -outform DER -out build/trust.der
+          printf 'ROLEPLAY_SHA256=%s\n' "$(sha256sum build/trust.der | cut -d' ' -f1)"
+          printf 'ROLEPLAY_CERT=%s\n' "$(openssl base64 -A -in build/trust.der)"
