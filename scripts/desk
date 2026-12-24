@@ -21,9 +21,18 @@ case "${1:-status}" in
     echo "$file"
     tail -n 12 -f "$file"
     ;;
-  answer)
-    [[ "${2:-}" =~ ^[a-zA-Z0-9-]+$ ]] || { echo "Specify a session ID" >&2; exit 2; }
-    ssh -T -oBatchMode=yes strix "cd roleplay-desk && python3 desk.py $2"
+  context)
+    ssh -T -oBatchMode=yes -oConnectTimeout=4 strix 'cd roleplay-desk && python3 desk.py --context'
     ;;
-  *) echo "desk start|stop|check|snapshot|quit|status|listen|answer SESSION" >&2; exit 2 ;;
+  answer|stream)
+    [[ "${2:-}" =~ ^[a-zA-Z0-9-]+$ ]] || { echo "Specify a session ID" >&2; exit 2; }
+    [[ -z "${3:-}" || "$3" =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "Invalid question timestamp" >&2; exit 2; }
+    option=""
+    if [[ "$1" == stream ]]; then
+      [[ -n "${3:-}" ]] || { echo "Specify the current question timestamp" >&2; exit 2; }
+      option="--stream"
+    fi
+    ssh -T -oBatchMode=yes -oConnectTimeout=4 strix "cd roleplay-desk && python3 desk.py $option $2 ${3:-}"
+    ;;
+  *) echo "desk start|stop|check|snapshot|quit|status|listen|context|answer SESSION [QUESTION_AT]|stream SESSION QUESTION_AT" >&2; exit 2 ;;
 esac

@@ -157,17 +157,30 @@ class Roles:
         return self.mic
 
 
+def plausible(text):
+    tokens = words(text)
+    if len(tokens) > 80:
+        return False
+    for length in range(1, 9):
+        for start in range(len(tokens) - length * 4 + 1):
+            if tokens[start : start + length] * 4 == tokens[start : start + length * 4]:
+                return False
+    return True
+
+
 def recognize(model, samples):
     chunks, _ = model.transcribe(
         samples,
         language="en",
-        beam_size=1,
+        beam_size=3 if getattr(model, "desk_small", False) else 1,
         temperature=0,
+        max_new_tokens=96,
         condition_on_previous_text=False,
         vad_filter=True,
         vad_parameters={"min_silence_duration_ms": 300},
     )
-    return " ".join(c.text.strip() for c in chunks if c.no_speech_prob < 0.85).strip()
+    text = " ".join(c.text.strip() for c in chunks if c.no_speech_prob < 0.85).strip()
+    return text if plausible(text) else ""
 
 
 def serve(session):
@@ -191,13 +204,17 @@ def serve(session):
     from faster_whisper import WhisperModel
 
     def load(device):
-        return WhisperModel(
-            "base.en",
+        small = device == "cuda" and Path("small-en").exists()
+        model = WhisperModel(
+            "small.en" if small else "base.en",
             device=device,
             compute_type="float16" if device == "cuda" else "int8",
             cpu_threads=6,
             local_files_only=True,
         )
+
+        model.desk_small = small
+        return model
 
     device = "cuda" if Path("gpu").exists() and not Path("cpu-only").exists() else "cpu"
     if device == "cuda":
@@ -220,10 +237,26 @@ def serve(session):
         model = load(device)
     emit("STATUS", "Listening · " + device.upper())
     captions = Captions(emit)
-    segments = [Segment(pause=17), Segment()]
+    segments = [Segment(pause=17), Segment(pause=15)]
     gate = SpeakerGate()
 
+    last_update = 0.0
+    previous = ""
+
+    def heartbeat(state):
+        nonlocal last_update, previous
+        now = time.time()
+        if previous == state and now - last_update < 0.75:
+            return
+        tmp = path / f".audio-{os.getpid()}"
+        tmp.write_text(json.dumps({"state": state, "at": now}))
+        tmp.replace(path / "audio.json")
+        last_update, previous = now, state
+
+    heartbeat("Listening")
+
     def decode(source, audio):
+        heartbeat("Transcribing mic" if source else "Transcribing browser audio")
         start = time.monotonic()
         text = recognize(model, audio)
         if text:
@@ -233,6 +266,12 @@ def serve(session):
         captions.advance(len(data))
         for audio in segments[channel].push(gate.filter(channel, data)):
             decode(channel, audio)
+        if segments[0].voiced:
+            heartbeat("Interviewer speaking")
+        elif segments[1].voiced:
+            heartbeat("Mic speech detected")
+        else:
+            heartbeat("Listening")
     for channel, segment in enumerate(segments):
         for audio in segment.finish():
             decode(channel, audio)
