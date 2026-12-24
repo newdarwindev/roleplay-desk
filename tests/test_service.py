@@ -23,7 +23,7 @@ from pathlib import Path
 sid=sys.argv[1]
 p=Path("sessions")/sid
 Path("active").write_text(sid)
-with (p/"events.jsonl").open("w",buffering=1) as stream:
+with (p/"events.jsonl").open("a",buffering=1) as stream:
     def emit(role,text,at):
         print(json.dumps(dict(role=role,text=text,at=at)),file=stream)
     emit("STATUS","Listening · TEST",1)
@@ -279,3 +279,71 @@ class TransportTest(unittest.TestCase):
         with self.assertRaises(client.Unavailable):
             post.report("slack", "done")
         self.session.stop()
+
+    def test_mac_only_references_a_current_approved_example_once(self):
+        from src import controls, desk, telemetry
+
+        self.session.start("controls")
+        deadline = time.monotonic() + 4
+        while not self.session.audio(b""):
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.05)
+        self.session.answer("2", "Example", "ready")
+        state = desk.context(local=True)
+        samples = [
+            {"code": next(iter(controls.presets())), "language": "python"},
+            {"code": "print('custom')\n", "language": "python"},
+        ]
+        controls.publish(state, samples, False, {})
+        panel = self.session.request("panel")
+        self.assertEqual([row["allowed"] for row in panel["examples"]], [True, False])
+        self.assertNotIn("examples", self.session.request("context"))
+        self.assertNotIn("key", panel)
+        action = {"revision": panel["revision"], "index": 0, "id": "a" * 32}
+        for path in ["panel", "execute"]:
+            with self.assertRaises(client.Unavailable):
+                self.connect().request(path, action)
+        for invalid in [
+            {"index": False},
+            {"index": -1},
+            {"index": 2},
+            {"index": 1},
+            {"code": "anything"},
+            {"id": ""},
+            {"revision": "wrong"},
+        ]:
+            with self.assertRaises(client.Unavailable):
+                self.session.request("execute", {**action, **invalid})
+        self.assertEqual(
+            self.session.request("execute", action), {"queued": action["id"]}
+        )
+        self.assertEqual(controls.receive(state)["index"], 0)
+        self.session.request("execute", action)
+        self.assertIsNone(controls.receive(state))
+        controls.publish(
+            state, samples, True, {"id": action["id"], "result": "Opened on Strix"}
+        )
+        self.assertEqual(self.session.request("panel")["receipt"]["id"], action["id"])
+        second = {**action, "id": "b" * 32, "index": 1}
+        self.session.request("execute", second)
+        with self.assertRaises(client.Unavailable):
+            self.session.request("execute", {**action, "id": "c" * 32})
+        self.session.answer("2", "Replacement", "ready")
+        self.assertIsNone(controls.receive(desk.context(local=True)))
+        self.assertFalse(self.session.request("panel")["examples"])
+        with self.assertRaises(client.Unavailable):
+            self.session.request("execute", {**action, "id": "d" * 32})
+        state = desk.context(local=True)
+        controls.publish(state, samples, True, {})
+        with patch("src.controls.time.monotonic", return_value=time.monotonic() + 10):
+            self.assertFalse(controls.snapshot(state)["examples"])
+        controls.publish(state, samples, True, {})
+        self.session.request("reset", {"number": 1})
+        self.assertFalse(self.session.request("panel")["examples"])
+        result = self.session.stop()
+        controls.publish(state, samples, True, {})  # Delayed render from before stop.
+        self.assertFalse(telemetry.preview_path("controls").exists())
+        delivery = self.connect(result["delivery"]["key"])
+        for endpoint in ("panel", "execute"):
+            with self.assertRaises(client.Unavailable):
+                delivery.request(endpoint, action)

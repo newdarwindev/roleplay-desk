@@ -29,10 +29,23 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
   var pipe: Pipe?
   var state = "Ready"
   var dir = home
-  var hot: EventHotKeyRef?
-  var resetHot: EventHotKeyRef?
+  var shortcuts = [UInt32: EventHotKeyRef]()
+  var feedbackTimer: Timer?
+  var pressed = Set<UInt32>()
+  lazy var companion = MacCompanion(resources: resources) { [weak self] message in
+    self?.feedback.title = message
+    self?.icon.button?.toolTip = message
+    self?.describePermissions()
+    self?.flash(message)
+    // Only fixed status labels. Never save clipboard or editor text.
+    log(message)
+  }
   let resetItem = NSMenuItem(
     title: "Reset problem context    ⌃⌥P", action: #selector(resetProblem), keyEquivalent: "")
+  let feedback = NSMenuItem(
+    title: "Shortcuts · copy a snippet first", action: nil, keyEquivalent: "")
+  var entries = [NSMenuItem]()
+  let commands = ["browser", "overlay", "copy", "run", "next", "edit"]
   var timer: Timer?
   var count = [0, 0]
   let permissions = NSMenuItem(
@@ -72,6 +85,33 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
     }
     menu.addItem(.separator())
+    for (index, pair) in [
+      ("Open Desk in browser    ⌃⌥B", "safari"),
+      ("Toggle floating Desk    ⌃⌥O", "macwindow.on.rectangle"),
+      ("Copy snippet    ⌃⌥C", "doc.on.doc"),
+      ("Execute on Strix    ⌃⌥E", "play"),
+      ("Type next word    ⌃⌥N", "text.cursor"),
+      ("Edit selection    ⌃⌥M", "pencil.line"),
+    ].enumerated() {
+      if index == 2 { menu.addItem(.separator()) }
+      let item = menu.addItem(
+        withTitle: pair.0, action: #selector(performDesk(_:)), keyEquivalent: "")
+      item.target = self
+      item.tag = index
+      item.image = NSImage(systemSymbolName: pair.1, accessibilityDescription: nil)
+      entries.append(item)
+    }
+    entries[1].toolTip = "Other apps may include this panel in their screen shares."
+    entries[4].toolTip = "One change per press. Practice typos are repaired on the next press."
+    entries[5].toolTip =
+      "Select the old snippet, then press repeatedly to apply the copied version."
+    let grant = menu.addItem(
+      withTitle: "Set up text editing…", action: #selector(editing), keyEquivalent: "")
+    grant.target = self
+    grant.image = NSImage(systemSymbolName: "accessibility", accessibilityDescription: nil)
+    feedback.isEnabled = false
+    menu.addItem(feedback)
+    menu.addItem(.separator())
     resetItem.target = self
     menu.addItem(resetItem)
     for (title, action) in [
@@ -92,8 +132,9 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     copy.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
     icon.menu = menu
     set("Ready")
-    var spec = EventTypeSpec(
-      eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+    var specs = [kEventHotKeyPressed, kEventHotKeyReleased].map {
+      EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
+    }
     InstallEventHandler(
       GetApplicationEventTarget(),
       { _, event, _ in
@@ -104,19 +145,37 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
             EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &key)
             == noErr, key.signature == 1234
         else { return OSStatus(eventNotHandledErr) }
-        if key.id == 2 { desk.resetProblem() }
-        if key.id == 1 { desk.toggle() }
+        if GetEventKind(event) == UInt32(kEventHotKeyReleased) {
+          desk.pressed.remove(key.id)
+        } else if desk.pressed.insert(key.id).inserted {
+          desk.activate(key.id)
+        }
         return noErr
-      }, 1, &spec, nil, nil)
-    let result = RegisterEventHotKey(
-      UInt32(kVK_ANSI_R), UInt32(controlKey | optionKey), EventHotKeyID(signature: 1234, id: 1),
-      GetApplicationEventTarget(), 0, &hot)
-    log("hotkey \(result)")
-    let resetResult = RegisterEventHotKey(
-      UInt32(kVK_ANSI_P), UInt32(controlKey | optionKey), EventHotKeyID(signature: 1234, id: 2),
-      GetApplicationEventTarget(), 0, &resetHot)
-    log("reset hotkey \(resetResult)")
-    if resetResult != noErr { resetItem.title = "Reset problem context    Shortcut in use" }
+      }, 2, &specs, nil, nil)
+    let codes = [
+      kVK_ANSI_R, kVK_ANSI_P, kVK_ANSI_B, kVK_ANSI_O, kVK_ANSI_C, kVK_ANSI_E, kVK_ANSI_N,
+      kVK_ANSI_M,
+    ]
+    let items = [menu.item(withTitle: "Start / stop recording    ⌃⌥R")!, resetItem] + entries
+    for (position, code) in codes.enumerated() {
+      let id = UInt32(position + 1)
+      var ref: EventHotKeyRef?
+      let result = RegisterEventHotKey(
+        UInt32(code), UInt32(controlKey | optionKey),
+        EventHotKeyID(signature: 1234, id: id), GetApplicationEventTarget(), 0, &ref)
+      if result == noErr, let ref {
+        shortcuts[id] = ref
+        if position > 0 {
+          companion.available.append(position == 1 ? "reset" : commands[position - 2])
+        }
+      } else {
+        let item = items[position]
+        item.title =
+          (item.title.components(separatedBy: "    ").first ?? item.title)
+          + "   ·   Shortcut in use"
+      }
+    }
+    log("Global shortcuts registered \(shortcuts.count)/\(codes.count)")
     timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
       let path = home.appendingPathComponent("command")
       guard
@@ -127,6 +186,8 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       switch cmd {
       case "start" where self.state == "Ready", "stop" where self.state == "REC": self.toggle()
       case "check": self.check()
+      case "editing": self.editing()
+      case "browser", "overlay": self.companion.act(cmd)
       case "snapshot" where self.state == "REC":
         Task { @MainActor in
           do { try await self.snapshot() } catch { log(error.localizedDescription) }
@@ -137,8 +198,25 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     }
     health()
   }
+  func applicationWillTerminate(_ notification: Notification) {
+    companion.reset()
+    companion.stop()
+    for ref in shortcuts.values { UnregisterEventHotKey(ref) }
+  }
+  func activate(_ id: UInt32) {
+    switch id {
+    case 1: toggle()
+    case 2: resetProblem()
+    case 3...8: companion.act(commands[Int(id) - 3])
+    default: break
+    }
+  }
+  @objc func performDesk(_ sender: NSMenuItem) {
+    if commands.indices.contains(sender.tag) { companion.act(commands[sender.tag]) }
+  }
   @objc func resetProblem() {
     guard state == "REC" else { return }
+    companion.reset()
     let task = Process()
     let sid = dir.lastPathComponent
     task.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
@@ -162,13 +240,13 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
   @objc func copyRequest(_ item: NSMenuItem) {
     let tasks = [
       "Run mode 1, the one-question website mic check with fictional context.",
-      "Run mode 2, exactly two mock questions. Require my actual résumé, use the fictional vacancy and select a shareable excerpt from my résumé.",
+      "Run mode 2, exactly two mock questions. Require my actual résumé, use the fictional vacancy and select a shareable excerpt from my résumé. Keep the Python example through both questions. Wait for my typed result, the requested revision and both spoken replies.",
       "Run mode 3. Require my actual résumé and a verified one-question website mic check. Wait for me to open my interview site, then read the visible job details. Wait for my instruction before the real recording.",
     ]
     let path = resources.appendingPathComponent(".agents/skills/roleplay-desk/SKILL.md").path
     let request =
       "Use the $roleplay-desk skill at " + path + ". " + tasks[item.tag]
-      + " Send the structured résumé and vacancy. Stream concise, impersonal Markdown speech that integrates the question into the explanation of each example, with no first-person language. Pair prose, exact code expressions and KaTeX concepts using the same color keys. Include spoken Big O time and memory costs with runnable code when useful. Keep the same problem and example through follow-ups, and reset on a clear change of problem. Show progress for screenshots and delivery."
+      + " Send the structured résumé and vacancy. Stream concise, impersonal Markdown speech that integrates the question into the explanation of each example, with no first-person language. Use grammatical sentence case, preserve conventional technical capitalization, and spell out every abbreviation in each spoken answer. Prefer short bullets for separate steps, results and trade-offs. Pair prose, exact code expressions and KaTeX concepts using the same color keys. Include spoken Big O time and memory costs with runnable code when useful. Keep the same problem and example through follow-ups, and reset on a clear change of problem. Show progress for screenshots and delivery."
       + " Ask for missing context and delivery destinations. Tell me when to speak. Stay until the reviewed recording is uploaded to my agreed Drive folder and its link is verified in my agreed Slack destination."
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(request, forType: .string)
@@ -176,7 +254,39 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
   func describePermissions() {
     let mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     let screen = CGPreflightScreenCaptureAccess()
-    permissions.title = "Mic " + (mic ? "✓" : "—") + "    Screen " + (screen ? "✓" : "—")
+    permissions.title =
+      "Mic " + (mic ? "✓" : "—") + "    Screen " + (screen ? "✓" : "—")
+      + "    Editing " + (AXIsProcessTrusted() ? "✓" : "—")
+  }
+  @objc func editing() {
+    let trusted = AXIsProcessTrustedWithOptions(
+      [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+    describePermissions()
+    companion.status(trusted ? "Text editing ready" : "Allow Accessibility in Settings")
+  }
+  func flash(_ message: String) {
+    let symbol: String
+    if message.hasPrefix("Copied") {
+      symbol = "✓"
+    } else if message.hasPrefix("Opened on Strix") {
+      symbol = "▶"
+    } else if message.hasPrefix("Typo") {
+      symbol = "↶"
+    } else if message.contains(" left") {
+      symbol = message.split(separator: " ").dropLast().last.map(String.init) ?? "·"
+    } else if message == "Complete" || message == "Text editing ready" {
+      symbol = "✓"
+    } else if message.contains("view") {
+      return
+    } else {
+      symbol = "!"
+    }
+    feedbackTimer?.invalidate()
+    icon.button?.title = (state == "Ready" ? "Desk" : state) + " " + symbol
+    feedbackTimer = Timer.scheduledTimer(withTimeInterval: 1.4, repeats: false) { [weak self] _ in
+      guard let self else { return }
+      self.icon.button?.title = self.state == "Ready" ? "Desk" : self.state
+    }
   }
   @objc func health() {
     let began = ProcessInfo.processInfo.systemUptime
@@ -227,20 +337,34 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       DispatchQueue.main.async {
         let screen = CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess()
         self.describePermissions()
-        log("mic granted=\(granted) screen granted=\(screen)")
+        log("mic granted=\(granted) screen granted=\(screen) editing=\(AXIsProcessTrusted())")
       }
     }
   }
+  @MainActor func captureFilter(_ content: SCShareableContent, _ display: SCDisplay)
+    -> SCContentFilter
+  {
+    let own = content.applications.filter {
+      $0.processID == ProcessInfo.processInfo.processIdentifier
+    }
+    if own.isEmpty {
+      companion.suspendFloatingView()
+      log("Floating view disabled · no capture filter available")
+    } else {
+      log("Capture filter excludes the Desk app")
+    }
+    return SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
+  }
   @MainActor func snapshot() async throws {
     let content = try await SCShareableContent.excludingDesktopWindows(
-      false, onScreenWindowsOnly: true)
+      false, onScreenWindowsOnly: false)
     guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }),
       state == "REC"
     else { return }
     let config = SCStreamConfiguration()
     config.width = 1680
     config.height = 1680 * display.height / display.width
-    let filter = SCContentFilter(display: display, excludingWindows: [])
+    let filter = captureFilter(content, display)
     let frame = try await SCScreenshotManager.captureImage(
       contentFilter: filter, configuration: config)
     let png = NSBitmapImageRep(cgImage: frame).representation(using: .png, properties: [:])
@@ -273,7 +397,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       return
     }
     let content = try await SCShareableContent.excludingDesktopWindows(
-      false, onScreenWindowsOnly: true)
+      false, onScreenWindowsOnly: false)
     guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else {
       set("Ready")
       return
@@ -292,7 +416,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     c.sampleRate = 48000
     c.channelCount = 1
     let s = SCStream(
-      filter: SCContentFilter(display: display, excludingWindows: []), configuration: c,
+      filter: captureFilter(content, display), configuration: c,
       delegate: self)
     stream = s
     let rc = SCRecordingOutputConfiguration()
@@ -397,6 +521,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     stream = nil
     output = nil
     bridge = nil
+    companion.expire()
     log(ok ? "capture finished" : "capture failed")
     set("Ready")
   }

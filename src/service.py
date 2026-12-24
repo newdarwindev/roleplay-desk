@@ -1,5 +1,6 @@
 """Private-network HTTPS controller. Each active take has one temporary worker."""
 
+import fcntl
 import hmac
 import io
 import ipaddress
@@ -18,9 +19,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import desk, logbook, telemetry
+    from . import controls, desk, logbook, telemetry
     from .endpoint import read_frames
 else:
+    import controls
     import desk
     import logbook
     import telemetry
@@ -52,6 +54,17 @@ def launch(sid):
     )
 
 
+def retire_panel(sid):
+    root = Path("sessions") / sid
+    if not root.is_dir():
+        telemetry.clear_previews(sid)
+        return
+    with (root / "view.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        (root / "processes.json").unlink(missing_ok=True)
+        telemetry.clear_previews(sid)
+
+
 class Take:
     def __init__(self, sid, worker, request_id):
         self.sid = sid
@@ -66,6 +79,7 @@ class Take:
             self.directory / "processes.json",
             {"service": os.getpid(), "speech": self.child.pid},
         )
+        self.received = set()
         self.frames = 0
         self.profile = None
         self.saved = 0
@@ -150,10 +164,9 @@ class Take:
         finally:
             self.writer.join(1)
             self.network.update({}, 0, self.number, 0, ended=True)
-            (self.directory / "processes.json").unlink(missing_ok=True)
             for name in ("partial.json", "clients.json"):
                 (self.directory / name).unlink(missing_ok=True)
-            telemetry.clear_previews(self.sid)
+            retire_panel(self.sid)
             if self.profile:
                 logbook.save(self.sid, self.directory, final=True)
 
@@ -286,6 +299,17 @@ class Controller:
                 }
             if path == "/v1/preview":
                 return take.preview(body)
+            if path == "/v1/panel":
+                state = controls.snapshot(desk.context(local=True))
+                state["mode"] = (take.profile or {}).get("mode", "")
+                return state
+            if path == "/v1/execute":
+                try:
+                    return controls.enqueue(
+                        desk.context(local=True), json.loads(body), take.received
+                    )
+                except ValueError as exc:
+                    raise Error(409, str(exc)) from exc
             if path == "/v1/problem":
                 return desk.problem_context(take.sid)
             if path == "/v1/reset":
@@ -433,7 +457,7 @@ def main():
     logbook.recover()
     previous = desk.session()
     if previous and SID.fullmatch(previous):
-        telemetry.clear_previews(previous)
+        retire_panel(previous)
     interface = ipaddress.ip_interface(sys.argv[1])
     if (
         not interface.ip.is_private

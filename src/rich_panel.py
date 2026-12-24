@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import socket
 import subprocess
 import tempfile
 import time
@@ -11,8 +12,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 if __package__:
-    from . import desk, examples, logbook, telemetry, workspace
+    from . import controls, desk, examples, logbook, telemetry, workspace
 else:
+    import controls
     import desk
     import examples
     import logbook
@@ -23,8 +25,14 @@ URL = (Path(__file__).resolve().parents[1] / "panel/index.html").as_uri()
 
 
 class Display:
-    def __init__(self, page, desktop):
+    def __init__(self, page, desktop, keys=None):
         self.page = page
+        self.keys = keys
+        self.enabled = False
+        self.receipt = {}
+        self.sent = 0
+        self.scope = None
+        self.version = ""
         self.desktop = desktop
         self.sampler = telemetry.Processes()
         self.current = ""
@@ -40,6 +48,82 @@ class Display:
         page.expose_binding("exampleAction", self.button)
         page.expose_binding("readArchive", self.archive)
         page.expose_binding("resetProblem", self.reset)
+        page.expose_binding("authorizeMac", self.allow)
+
+    def allow(self, source, sid, enabled):
+        state = desk.context()
+        if (
+            not self.local(source)
+            or not sid
+            or sid != self.current
+            or sid != state["session"]
+            or state["status"] == "Session ended"
+            or type(enabled) is not bool
+        ):
+            return False
+        self.enabled = enabled
+        self.sent = 0
+        return True
+
+    def stage(self, code):
+        if self.keys:
+            mode = (self.profile or {}).get("mode")
+            self.keys.channel.send(
+                json.dumps({"code": code, "slips": mode != "real"}).encode()
+            )
+
+    def notify(self, message):
+        self.page.evaluate("s=>window.shortcutNote(s)", message)
+
+    def keys_pending(self):
+        if self.keys:
+            while True:
+                try:
+                    raw = self.keys.channel.recv(4096)
+                except BlockingIOError:
+                    return
+                if not raw:
+                    raise RuntimeError("Keyboard listener disconnected")
+                item = json.loads(raw)
+                if "keys" in item:
+                    self.page.evaluate("k=>window.showKeys(k)", item["keys"])
+                elif "note" in item:
+                    self.notify(item["note"])
+                elif item.get("action") in ("copy", "run"):
+                    action = item["action"]
+                    index = self.page.evaluate(
+                        "action=>window.selectedExample(action)", action
+                    )
+                    if index is None:
+                        self.notify("No complete example")
+                        continue
+                    self.invoke(action, index)
+
+    def invoke(self, action, index):
+        try:
+            result = self.perform(action, index, self.version)
+            if isinstance(result, dict):
+                self.page.evaluate("r=>window.exampleTerminal.open(r)", result)
+                return "Opened on Strix"
+        except (OSError, ValueError, subprocess.SubprocessError):
+            result = "Unavailable"
+        self.notify(result)
+        return result
+
+    def companion(self, state):
+        request = controls.receive(state)
+        if request:
+            index = request["index"]
+            result = "Example changed"
+            if 0 <= index < len(self.samples) and controls.permitted(
+                self.samples[index], self.enabled
+            ):
+                result = self.invoke("run", index)
+            self.receipt = {"id": request["id"], "result": result}
+            self.sent = 0
+        if time.monotonic() - self.sent >= 1:
+            controls.publish(state, self.samples, self.enabled, self.receipt)
+            self.sent = time.monotonic()
 
     def close_consoles(self):
         while self.consoles:
@@ -76,11 +160,12 @@ class Display:
         )
 
     def button(self, source, action, index, version):
-        if (
-            not self.local(source)
-            or type(index) is not int
-            or not 0 <= index < len(self.samples)
-        ):
+        if not self.local(source):
+            return "Unavailable"
+        return self.perform(action, index, version)
+
+    def perform(self, action, index, version):
+        if type(index) is not int or not 0 <= index < len(self.samples):
             return "Unavailable"
         state = desk.context(local=True)
         if (
@@ -91,8 +176,13 @@ class Display:
             return "Answer changed"
         item = self.samples[index]
         if action == "copy":
-            return examples.clipboard(item["code"])
+            result = examples.clipboard(item["code"])
+            self.stage(item["code"])
+            return result
         if action == "run":
+            language = item["language"]
+            if examples.ALIASES.get(language, language) not in examples.RUNNERS:
+                return "Unsupported language"
             if len(self.consoles) >= 4:
                 return "Four running"
             console = examples.Console(item["language"], item["code"])
@@ -142,6 +232,13 @@ class Display:
         state.pop("display", None)
         sid = state["session"]
         root = Path("sessions") / sid
+        scope = (sid, state["problem"]["number"], state["status"] == "Session ended")
+        if self.scope != scope:
+            self.stage("")
+            self.enabled = False
+            self.receipt = {}
+            self.scope = scope
+            self.sent = 0
         if sid != self.current or self.problem != state["problem"]["number"]:
             self.close_consoles()
             self.problem = state["problem"]["number"]
@@ -155,12 +252,22 @@ class Display:
             if record:
                 self.profile = record["profile"]
         state["profile"] = self.profile
+        state["macEnabled"] = self.enabled
         state["processes"] = self.sampler.sample(root)
         signature = json.dumps(state)
         if self.last != signature:
             data = self.page.evaluate("s=>window.renderDesk(s)", state)
             self.last = signature
-            self.samples = data.pop("samples")
+            samples = data.pop("samples")
+            version = sid + "@" + state["question_at"]
+            if (
+                self.samples != samples
+                or self.version != version
+                or self.reply != state["response"]
+            ):
+                self.sent = 0
+            self.version = version
+            self.samples = samples
             self.reply = state["response"]
             if sid and data != self.rendered:
                 self.rendered = data
@@ -168,6 +275,8 @@ class Display:
                     root / "display.json",
                     {**data, "question": state["question_at"], "at": time.time()},
                 )
+        self.keys_pending()
+        self.companion(state)
         self.thumbnails(state)
 
 
@@ -184,7 +293,7 @@ def configure_profile(profile):
     preferences.write_text(json.dumps({"browser": {"custom_chrome_frame": False}}))
 
 
-def main():
+def main(keys):
     os.umask(0o077)
     desktop = workspace.ensure()
     marker = Path("panel-window.json")
@@ -230,7 +339,7 @@ def main():
             page.wait_for_function(
                 "typeof window.renderDesk === 'function'", timeout=5000
             )
-            display = Display(page, desktop)
+            display = Display(page, desktop, keys)
             display.update()
             window = find_window()
             if not window:
@@ -258,9 +367,19 @@ def main():
 def shortcut():
     marker = Path("shortcut.pid")
     marker.unlink(missing_ok=True)
-    proc = subprocess.Popen(
-        ["/usr/bin/python3", "-B", str(Path(__file__).with_name("shortcut.py"))]
-    )
+    channel, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    with child:
+        proc = subprocess.Popen(
+            [
+                "/usr/bin/python3",
+                "-B",
+                str(Path(__file__).with_name("shortcut.py")),
+                str(child.fileno()),
+            ],
+            pass_fds=(child.fileno(),),
+        )
+    channel.setblocking(False)
+    proc.channel = channel
     for _ in range(60):
         if proc.poll() is not None:
             raise RuntimeError("Cannot register reset shortcut")
@@ -275,8 +394,9 @@ def shortcut():
 if __name__ == "__main__":
     keys = shortcut()
     try:
-        main()
+        main(keys)
     finally:
+        keys.channel.close()
         keys.terminate()
         keys.wait(timeout=4)
         Path("shortcut.pid").unlink(missing_ok=True)

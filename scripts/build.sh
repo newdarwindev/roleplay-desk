@@ -16,7 +16,7 @@ stage=$(mktemp -d build/bundle.XXXXXXXX)
 app="$stage/Roleplay Desk.app"
 resources="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$resources/scripts" "$resources/src"
-swiftc -O -swift-version 5 -target arm64-apple-macos27.0 src/main.swift -o "$app/Contents/MacOS/RoleplayDesk"
+swiftc -O -swift-version 5 -target arm64-apple-macos27.0 src/main.swift src/MacField.swift src/MacCompanion.swift -o "$app/Contents/MacOS/RoleplayDesk"
 swift scripts/icon.swift "$stage/RoleplayDesk.iconset"
 iconutil -c icns "$stage/RoleplayDesk.iconset" -o "$resources/RoleplayDesk.icns"
 cp src/Info.plist "$app/Contents/"
@@ -26,8 +26,11 @@ done
 plutil -lint "$app/Contents/Info.plist"
 cp build/server.pem VERSION "$resources/"
 printf '%s\n' "$revision" >"$resources/REVISION"
-cp scripts/{desk,client.py,compress.py,preflight.py,questions.py,relay.py} "$resources/scripts/"
-cp src/profile_schema.py "$resources/src/"
+cp scripts/{desk,client.py,companion.py,exercise.py,compress.py,preflight.py,questions.py,relay.py} "$resources/scripts/"
+cp src/profile_schema.py src/steps.py "$resources/src/"
+npm ci --prefix panel --ignore-scripts --no-audit --no-fund
+npm run build --prefix panel
+/usr/bin/python3 -B scripts/companion.py --pack "$resources/panel"
 # Copy only the intended inputs. No untracked files, sessions, caches or local settings.
 while IFS= read -r path; do
   mkdir -p "$resources/$(dirname "$path")"

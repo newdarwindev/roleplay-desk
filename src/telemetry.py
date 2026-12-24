@@ -207,4 +207,8 @@ def clear_previews(sid):
             preview.unlink(missing_ok=True)
         for preview in directory.glob("*.part"):
             preview.unlink(missing_ok=True)
+        for message in ("panel.json", "execute.json"):
+            (directory / message).unlink(missing_ok=True)
+        for message in directory.glob(".*.json-*"):
+            message.unlink(missing_ok=True)
         directory.rmdir()

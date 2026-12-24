@@ -10,4 +10,6 @@ trap 'kill "$wm" 2>/dev/null || true' EXIT
 for n in {1..50}; do wmctrl -m >/dev/null 2>&1 && break; sleep .1;done
 xfconf-query -c xfwm4 -p /general/workspace_count -n -t int -s 1
 xfconf-query -c xfwm4 -p /general/workspace_names -n -a -t string -s "Test"
+gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled '<true>'
+export NO_AT_BRIDGE=0
 "$HOME/.roleplay-venv/bin/python" -B tests/desktop.py

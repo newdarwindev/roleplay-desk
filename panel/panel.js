@@ -152,13 +152,17 @@ answer.addEventListener("click", async (event) => {
     if (result?.key) {
       window.exampleTerminal.open(result);
       button.textContent = "Opened";
-    } else button.textContent = result;
+    } else {
+      button.textContent = result;
+      if (result === "Copied") window.shortcutNote(result);
+    }
   } catch {
     button.textContent = "Unavailable";
   }
   setTimeout(() => {
-    button.disabled = false;
+    button.disabled = !runnable();
     button.innerHTML = initial;
+    window.syncShortcuts?.();
   }, 1600);
 });
 
@@ -326,7 +330,9 @@ function refresh() {
   at("problem-number").textContent =
     "P" + problem.number + " · " + problem.questions;
   at("reset-problem").title =
-    "Reset problem context · Ctrl + Alt + P · Problem " +
+    (s.companion
+      ? "Reset problem context · ⌃⌥P · Problem "
+      : "Reset problem context · Ctrl + Alt + P · Problem ") +
     problem.number +
     " · " +
     problem.questions +
@@ -359,6 +365,7 @@ function refresh() {
   const content = s.response?.text || "";
   const signature = JSON.stringify([question, content, empty, state]);
   if (signature === lastReply) {
+    window.syncShortcuts?.();
     if (readAlong.update(s) && auto) follow();
     return;
   }
@@ -395,8 +402,11 @@ function refresh() {
         : "Wait for the complete example";
     }
   }
+  window.installShortcuts?.();
   window.exampleTerminal.reserve(
-    !s.replay && samples.some((sample) => runners.has(sample.language)),
+    !s.companion &&
+      !s.replay &&
+      samples.some((sample) => runners.has(sample.language)),
   );
   fit();
   if (!auto) answer.scrollTop = position;

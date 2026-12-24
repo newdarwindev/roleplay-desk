@@ -38,7 +38,16 @@ def check(app):
     for term in ["structured", "HTTPS", "mode 1", "one-question", "two-question"]:
         assert term in content, term
     sys.path.insert(0, str(resources))
-    from scripts import preflight
+    from scripts import companion, preflight
+
+    assert companion.ROOT == resources / "panel"
+    for name in companion.assets(companion.ROOT):
+        assert (resources / "panel" / name).read_bytes() == (
+            Path("panel") / name
+        ).read_bytes(), name
+    assert (resources / "src/steps.py").read_bytes() == Path(
+        "src/steps.py"
+    ).read_bytes()
 
     assert Path(preflight.__file__).is_relative_to(resources)
     assert len(preflight.BANK) == 100

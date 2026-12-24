@@ -27,7 +27,7 @@ fi
 previous=$(readlink "$root/current" || true)
 if [[ ! -d "$dest" ]]; then
   stage=$(mktemp -d "$root/releases/stage.XXXXXXXX")
-  git archive "$revision" VERSION src deploy panel | tar -xf - -C "$stage"
+  git archive "$revision" VERSION src deploy panel mock/questions.json | tar -xf - -C "$stage"
   npm ci --prefix "$stage/panel" --ignore-scripts --no-audit --no-fund
   npm run build --prefix "$stage/panel"
   mv "$stage" "$dest"

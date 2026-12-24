@@ -8,7 +8,9 @@ python -m unittest discover -s tests -v
 python tests/speech.py "$HOME/roleplay-desk/reference.wav"
 python tests/mock_speech.py
 python tests/browser.py
+python tests/linked_mock.py
 python tests/panel.py --desktop
+python tests/companion_view.py
 python - <<'PYTHON'
 from tempfile import TemporaryDirectory
 import subprocess

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; object-src 'none'; base-uri 'none'"
+      content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; object-src 'none'; base-uri 'none'"
     />
     <title>Roleplay Desk · Workspace</title>
     <link rel="stylesheet" href="node_modules/katex/dist/katex.min.css" />
@@ -147,6 +147,7 @@
         </div>
       </aside>
     </main>
+    <div id="shortcut-note" role="status" aria-live="polite" hidden></div>
     <script src="node_modules/markdown-it/dist/browser/markdown-it.umd.min.js"></script>
     <script src="node_modules/katex/dist/katex.min.js"></script>
     <script src="node_modules/markdown-it-texmath/texmath.js"></script>
@@ -159,5 +160,7 @@
     <script src="terminals.js"></script>
     <script src="concepts.js"></script>
     <script src="panel.js"></script>
+    <script src="shortcuts.js"></script>
+    <script src="companion.js"></script>
   </body>
 </html>
