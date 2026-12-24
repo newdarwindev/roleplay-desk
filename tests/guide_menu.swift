@@ -88,12 +88,12 @@ func captureMenus(
   let version = CommandLine.arguments[2]
   menu.items[0].title = "Roleplay Desk  " + version
   connection.title = "Strix · connected via HTTPS · 7 ms"
-  permissions.title = "Mic —    Screen —"
+  permissions.title = "Mic —    Screen —    Editing —"
   reset.isEnabled = false
   NSApp.setActivationPolicy(.accessory)
   NSApp.activate(ignoringOtherApps: true)
   captureMenu(menu, to: directory.appendingPathComponent("permissions.png"))
-  permissions.title = "Mic ✓    Screen ✓"
+  permissions.title = "Mic ✓    Screen ✓    Editing ✓"
   reset.isEnabled = true
   connection.title = "Strix · session active · 7 ms"
   captureMenu(menu, to: directory.appendingPathComponent("menu.png"))

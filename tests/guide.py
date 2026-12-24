@@ -20,6 +20,9 @@ def save(page, target, name):
     page.evaluate("document.fonts.ready")
     page.wait_for_timeout(90)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    if name in {"vacancy", "resume"}:
+        expect(page.locator("#begin")).to_be_in_viewport(ratio=1)
+        expect(page.locator("#solution")).to_be_in_viewport(ratio=1)
     page.screenshot(path=str(target / (name + ".png")), animations="disabled")
     print(name, flush=True)
 
@@ -87,10 +90,18 @@ def website(browser, target=None):
         page.reload()
         expect(page.locator("#line")).to_contain_text("Backend engineer")
         save(page, target, "longer")
-        for label, term in [("vacancy", "older clients"), ("resume", "résumé")]:
+        for index, (label, term) in enumerate(
+            [("vacancy", "all the old fields still exist"), ("resume", "résumé")]
+        ):
             page.click("#begin")
             expect(page.locator("#line")).to_contain_text(term)
             expect(page.locator("#speaker")).to_contain_text("SPEAK NOW", timeout=22000)
+            expect(page.locator("#solution")).to_be_visible()
+            page.locator("#solution").fill(
+                "result = old_fields <= new_fields"
+                if index == 0
+                else "result = len(old_fields - new_fields)"
+            )
             save(page, target, label)
         phase = "passed"
         page.click("#begin")
@@ -247,7 +258,7 @@ def desk(browser, target):
             "at": now - 2,
             "role": "YOU",
             "source": 1,
-            "text": "The set intersection returns ID three.",
+            "text": "The set intersection returns identifier three.",
         },
         {
             "at": now - 1,

@@ -11,6 +11,10 @@ on:
     paths:
       - .github/workflows/guide.yml
       - scripts/guide_menu.sh
+      - scripts/companion.py
+      - tests/companion_view.py
+      - tests/mac_floating.swift
+      - tests/test_companion.py
       - scripts/publish_screens.sh
       - scripts/questions.py
       - tests/guide*
@@ -55,7 +59,7 @@ jobs:
   mac:
     if: github.repository == 'newdarwindev/roleplay-desk' && github.ref == 'refs/heads/main'
     needs: strix
-    # The fixture uses AppKit only. It never builds or ships the recorder.
+    # The fixture exercises AppKit and WebKit. It never builds or ships the recorder.
     runs-on: ${{ inputs.apple_silicon && 'macos-latest' || 'macos-26-intel' }}
     timeout-minutes: 10
     permissions:
@@ -75,7 +79,10 @@ jobs:
           if [[ ! -x '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' ]]; then
             python -m playwright install chromium
           fi
+          npm ci --prefix panel --ignore-scripts --no-fund --no-audit
+          npm run build --prefix panel
           python tests/guide.py mac build/shots/mac
+          python tests/companion_view.py build/shots/mac
           python tests/guide_site.py --side mac
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

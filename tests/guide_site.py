@@ -30,7 +30,7 @@ def verify(page, url, side=None, shots=None):
     names = page.locator("figure[data-shot]").evaluate_all(
         "(figures) => figures.map(f => f.dataset.shot)"
     )
-    assert len(set(names)) == 32
+    assert len(set(names)) == 35
     expect(page.locator("button.screen")).to_have_count(len(names))
     if side:
         expected = {side + "/" + path.stem for path in shots.glob("*.png")}

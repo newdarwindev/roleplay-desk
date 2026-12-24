@@ -20,10 +20,12 @@ assert "NSMenu()" in menu and "menu.addItem(resetItem)" in menu
 Path("build/guide-menu/main.swift").write_text("""import AppKit
 
 final class MenuDelegate: NSObject, NSApplicationDelegate {
+  @objc func performDesk(_ item: NSMenuItem) {}
   @objc func resetProblem() {}
   @objc func copyRequest(_ item: NSMenuItem) {}
   @objc func openGuide() {}
   @objc func check() {}
+  @objc func editing() {}
   @objc func health() {}
   @objc func show() {}
   @objc func toggle() {}
