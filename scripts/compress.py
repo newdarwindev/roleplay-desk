@@ -31,11 +31,15 @@ def encode(folder):
     if not audio:
         raise ValueError("Missing audio")
     mix = (
-        ["-map", "0:a:0"]
+        ["-map", "0:a:0", "-af", "aresample=async=1:first_pts=0,apad"]
         if len(audio) == 1
         else [
             "-filter_complex",
-            "[0:a:0][0:a:1]amix=inputs=2:normalize=0,alimiter=limit=0.94[a]",
+            (
+                "[0:a:0]aresample=48000:async=1:first_pts=0[sys];"
+                "[0:a:1]aresample=48000:async=1:first_pts=0[mic];"
+                "[sys][mic]amix=inputs=2:normalize=0,alimiter=limit=0.94:latency=1,apad[a]"
+            ),
             "-map",
             "[a]",
         ]
@@ -52,6 +56,8 @@ def encode(folder):
             "-map",
             "0:v:0",
             *mix,
+            "-t",
+            str(meta["format"]["duration"]),
             "-vf",
             "scale=1440:-2:flags=lanczos,fps=15",
             "-c:v",

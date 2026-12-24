@@ -1,0 +1,29 @@
+#!/bin/bash
+# Manual session controls for the local operator.
+set -euo pipefail
+base="$HOME/Movies/Roleplay Desk"
+case "${1:-status}" in
+  start|stop|check|snapshot|quit)
+    if ! pgrep -x RoleplayDesk >/dev/null; then
+      case "$1" in
+        start|check) open "$HOME/Applications/Roleplay Desk.app" ;;
+        *) echo "Desk is closed" >&2; exit 1 ;;
+      esac
+    fi
+    printf '%s\n' "$1" >"$base/.command-$$"
+    mv "$base/.command-$$" "$base/command"
+    ;;
+  status)
+    tail -12 "$base/status.log"
+    ;;
+  listen)
+    file=$(ls -t "$base"/*/captions.jsonl | head -1)
+    echo "$file"
+    tail -n 12 -f "$file"
+    ;;
+  answer)
+    [[ "${2:-}" =~ ^[a-zA-Z0-9-]+$ ]] || { echo "Specify a session ID" >&2; exit 2; }
+    ssh -T -oBatchMode=yes strix "cd roleplay-desk && python3 desk.py $2"
+    ;;
+  *) echo "desk start|stop|check|snapshot|quit|status|listen|answer SESSION" >&2; exit 2 ;;
+esac

@@ -28,7 +28,7 @@ def packets(stream):
                 "h", (int(max(-1, min(1, x)) * 32767) for x in array.array("f", raw))
             ).tobytes()
         pcm, states[source] = audioop.ratecv(
-            raw, 2, 1, rate, 16000, 1, 1, states.get(source)
+            raw, 2, 1, rate, 16000, states.get(source), 1, 1
         )
         yield struct.pack("<BI", source, len(pcm)) + pcm
 

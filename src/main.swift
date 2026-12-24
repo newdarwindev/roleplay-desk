@@ -65,6 +65,10 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       switch cmd {
       case "start" where self.state == "Ready", "stop" where self.state == "REC": self.toggle()
       case "check": self.check()
+      case "snapshot" where self.state == "REC":
+        Task { @MainActor in
+          do { try await self.snapshot() } catch { log(error.localizedDescription) }
+        }
       case "quit": self.quit()
       default: break
       }
@@ -89,10 +93,31 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       }
     }
   }
+  @MainActor func snapshot() async throws {
+    let content = try await SCShareableContent.excludingDesktopWindows(
+      false, onScreenWindowsOnly: true)
+    guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }),
+      state == "REC"
+    else { return }
+    let config = SCStreamConfiguration()
+    config.width = 1680
+    config.height = 1680 * display.height / display.width
+    let filter = SCContentFilter(display: display, excludingWindows: [])
+    let frame = try await SCScreenshotManager.captureImage(
+      contentFilter: filter, configuration: config)
+    let png = NSBitmapImageRep(cgImage: frame).representation(using: .png, properties: [:])
+    try png?.write(to: dir.appendingPathComponent("latest.png"), options: .atomic)
+    log("snapshot saved")
+  }
   @objc func toggle() {
     if state == "REC" {
       set("Saving")
-      stream?.stopCapture { e in if let e { log(e.localizedDescription) } }
+      stream?.stopCapture { e in
+        if let e {
+          log(e.localizedDescription)
+          DispatchQueue.main.async { if self.state == "Saving" { self.finish(false) } }
+        }
+      }
     } else if state == "Ready" {
       set("Starting")
       Task { @MainActor in
@@ -167,7 +192,18 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     let channel = type == .audio ? 0 : 1
     if count[channel] == 0 { log("channel \(channel) \(a)") }
     count[channel] += 1
-    let length = CMBlockBufferGetDataLength(block)
+    let bytes = Int(a.mBitsPerChannel / 8)
+    let length = b.numSamples * bytes
+    let stride =
+      a.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0 ? 1 : Int(a.mChannelsPerFrame)
+    guard a.mFormatID == kAudioFormatLinearPCM,
+      a.mBitsPerChannel == 16
+        || (a.mBitsPerChannel == 32 && a.mFormatFlags & kAudioFormatFlagIsFloat != 0),
+      stride > 0, length > 0, length * stride <= CMBlockBufferGetDataLength(block)
+    else {
+      if count[channel] == 1 { log("Unsupported format for captions") }
+      return
+    }
     var frame = Data(count: length + 16)
     frame.withUnsafeMutableBytes { (ptr: UnsafeMutableRawBufferPointer) in
       let header = ptr.bindMemory(to: UInt32.self)
@@ -175,8 +211,21 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       header[1] = UInt32(a.mSampleRate)
       header[2] = a.mFormatFlags & kAudioFormatFlagIsFloat != 0 ? 4 : 2
       header[3] = UInt32(length)
-      _ = CMBlockBufferCopyDataBytes(
-        block, atOffset: 0, dataLength: length, destination: ptr.baseAddress! + 16)
+      let destination = ptr.baseAddress! + 16
+      if stride == 1 {
+        _ = CMBlockBufferCopyDataBytes(
+          block, atOffset: 0, dataLength: length, destination: destination)
+      } else {
+        var all = Data(count: length * stride)
+        all.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) in
+          _ = CMBlockBufferCopyDataBytes(
+            block, atOffset: 0, dataLength: length * stride, destination: raw.baseAddress!)
+          for i in 0..<b.numSamples {
+            (destination + i * bytes).copyMemory(
+              from: raw.baseAddress! + i * bytes * stride, byteCount: bytes)
+          }
+        }
+      }
     }
     do { try h.write(contentsOf: frame) } catch {
       log("relay disconnected")
@@ -193,7 +242,12 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     log(error.localizedDescription)
     DispatchQueue.main.async { self.finish(false) }
   }
-  func stream(_ stream: SCStream, didStopWithError error: Error) { log(error.localizedDescription) }
+  func stream(_ stream: SCStream, didStopWithError error: Error) {
+    log(error.localizedDescription)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+      if self.stream === stream { self.finish(false) }
+    }
+  }
   func finish(_ ok: Bool) {
     queue.async {
       try? self.pipe?.fileHandleForWriting.close()
