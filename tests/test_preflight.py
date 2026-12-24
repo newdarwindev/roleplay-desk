@@ -1,8 +1,11 @@
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import call, patch
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 from scripts import preflight as gate
 
@@ -135,6 +138,7 @@ class ControllerTest(unittest.TestCase):
             return target.start()
 
         stub("HOME", home)
+        self.new_take = gate.start
         stub("start", return_value=SID)
         self.command = stub("command", side_effect=self.handle)
         self.check = gate.Check(["drive", "slack"])
@@ -224,3 +228,73 @@ class ControllerTest(unittest.TestCase):
         gate.evidence({"session": SID, "targets": ["local"]}, proof)
         with self.assertRaises(ValueError):
             gate.evidence({"session": SID, "targets": ["drive"], "sha256": "a"}, proof)
+
+    def test_reopen_receipt_without_recording(self):
+        self.latest.write_text(SID)
+        gate.save(
+            self.record,
+            {
+                "session": SID,
+                "phase": "captured",
+                "targets": ["local"],
+                "sha256": gate.digest(self.clip),
+            },
+        )
+        review = gate.existing_result(SID)
+        with gate.web_server(review) as http:
+            server = threading.Thread(target=http.serve_forever, args=(0.02,))
+            server.start()
+            try:
+                base = f"http://127.0.0.1:{http.server_port}"
+
+                def fetch(path, *, post=False, origin=None):
+                    req = Request(
+                        base + path,
+                        data=b"" if post else None,
+                        headers={"X-Roleplay": "mic", "Origin": origin or base},
+                    )
+                    with urlopen(req, timeout=2) as response:
+                        return response.read()
+
+                for path in (
+                    "/",
+                    "/style.css",
+                    "/mic.js",
+                    "/profile.json",
+                    "/audio/q2.mp3",
+                ):
+                    self.assertTrue(fetch(path))
+                with self.assertRaises(HTTPError) as exc:
+                    fetch("/check.json")
+                self.assertEqual(exc.exception.code, 404)
+                self.assertEqual(json.loads(fetch("/status")), {"phase": "captured"})
+                with self.assertRaises(HTTPError) as exc:
+                    fetch("/start", post=True)
+                self.assertEqual(exc.exception.code, 409)
+                with self.assertRaises(HTTPError) as exc:
+                    fetch("/shown", post=True, origin="https://example.org")
+                self.assertEqual(exc.exception.code, 403)
+                with self.assertRaises(HTTPError):
+                    fetch("/shown", post=True)
+                self.assertFalse(review.shown.is_set())
+                gate.confirm(SID, {"session": SID, "reviewed": True})
+                self.assertEqual(json.loads(fetch("/status")), {"phase": "passed"})
+                self.assertFalse(review.shown.is_set())
+                self.assertEqual(
+                    json.loads(fetch("/shown", post=True)), {"phase": "passed"}
+                )
+                self.assertTrue(review.shown.is_set())
+                self.command.assert_not_called()
+            finally:
+                http.shutdown()
+                server.join(2)
+
+    def test_rec_must_be_a_new_take(self):
+        with patch.object(gate, "state", side_effect=[("Ready", "old"), ("REC", SID)]):
+            self.assertEqual(self.new_take(), SID)
+        self.command.assert_called_once_with("start")
+        with (
+            patch.object(gate, "state", return_value=("REC", SID)),
+            self.assertRaises(ValueError),
+        ):
+            self.new_take()

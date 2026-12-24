@@ -3,7 +3,7 @@
 set -euo pipefail
 base="$HOME/Movies/Roleplay Desk"
 case "${1:-status}" in
-  preflight|confirm|real) exec /usr/bin/python3 "$(dirname "$0")/preflight.py" "$@" ;;
+  preflight|confirm|result|real) exec /usr/bin/python3 "$(dirname "$0")/preflight.py" "$@" ;;
   start|stop|check|snapshot|quit)
     if ! pgrep -x RoleplayDesk >/dev/null; then
       case "$1" in
@@ -35,5 +35,5 @@ case "${1:-status}" in
     fi
     ssh -T -oBatchMode=yes -oConnectTimeout=4 strix "cd roleplay-desk && python3 desk.py $option $2 ${3:-}"
     ;;
-  *) echo "desk preflight {drive [slack]|local} | confirm CHECK_ID | real CHECK_ID | start | stop | check | snapshot | quit | status | listen | context | answer SESSION [QUESTION_AT] | stream SESSION QUESTION_AT" >&2; exit 2 ;;
+  *) echo "desk preflight {drive [slack]|local} | confirm CHECK_ID | result CHECK_ID | real CHECK_ID | start | stop | check | snapshot | quit | status | listen | context | answer SESSION [QUESTION_AT] | stream SESSION QUESTION_AT" >&2; exit 2 ;;
 esac

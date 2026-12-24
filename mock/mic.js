@@ -33,6 +33,42 @@ function fail() {
     "Verify recording has stopped. A new test is required before an interview.",
   );
 }
+async function follow(status) {
+  button.disabled = true;
+  while (true) {
+    if (status.phase === "failed") return fail();
+    if (status.phase === "saving") {
+      ui("speaker").textContent = "MIC RESPONSE RECEIVED";
+      show("SAVING", "Checking the video…", "No further action needed.");
+    }
+    if (status.phase === "captured" || status.phase === "passed") {
+      ui("speaker").textContent = "RECORDING STOPPED";
+      button.hidden = true;
+      if (status.phase === "passed") {
+        show(
+          "PASSED",
+          "Mic check complete",
+          "The operator verified the recording and delivery.",
+        );
+        await api("shown").catch(() => {});
+        return;
+      }
+      show(
+        "PENDING",
+        "Voice captured",
+        "Waiting for the operator to verify recording and delivery.",
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    try {
+      status = await api("status");
+    } catch (error) {
+      if (status.phase !== "captured") throw error;
+      show("OFFLINE", "Voice captured", "Ask the operator to reopen the saved result.");
+      return;
+    }
+  }
+}
 async function init() {
   if (location.protocol !== "http:") {
     show(
@@ -42,8 +78,9 @@ async function init() {
     );
     return;
   }
-  const profile = await (await fetch("profile.json")).json();
   const status = await api("status");
+  if (["saving", "captured", "passed"].includes(status.phase)) return follow(status);
+  const profile = await (await fetch("profile.json")).json();
   if (status.phase !== "idle") throw Error("Already used");
   ui("state").textContent = "READY";
   button.disabled = false;
@@ -74,31 +111,7 @@ async function init() {
         profile.answer,
         "Say this aloud once. Recording stops automatically.",
       );
-      for (;;) {
-        const s = await api("status");
-        if (s.phase === "failed") throw Error("Check failed");
-        if (s.phase === "saving") {
-          ui("speaker").textContent = "MIC RESPONSE RECEIVED";
-          show("SAVING", "Checking the video…", "No further action needed.");
-        }
-        if (s.phase === "captured" || s.phase === "passed") {
-          ui("speaker").textContent = "RECORDING STOPPED";
-          if (s.phase === "passed") {
-            show(
-              "PASSED",
-              "Mic check complete",
-              "The operator verified the recording and delivery.",
-            );
-            break;
-          }
-          show(
-            "PENDING",
-            "Voice captured",
-            "Waiting for the operator to verify recording and delivery.",
-          );
-        }
-        await new Promise((resolve) => setTimeout(resolve, 400));
-      }
+      await follow(await api("status"));
     } catch {
       audio.pause();
       await api("cancel").catch(() => {});

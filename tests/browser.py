@@ -57,6 +57,7 @@ with sync_playwright() as pw:
     root = Path(__file__).resolve().parents[1] / "mock"
     phase = "idle"
     starts = []
+    shown = []
     played = []
 
     def handle(route):
@@ -64,6 +65,9 @@ with sync_playwright() as pw:
         if name == "start":
             starts.append(route.request.method)
             route.fulfill(json={"phase": "listening"})
+        elif name == "shown":
+            shown.append(route.request.method)
+            route.fulfill(json={"phase": phase})
         elif name == "status":
             route.fulfill(json={"phase": phase})
         elif name == "q2.mp3":
@@ -84,8 +88,17 @@ with sync_playwright() as pw:
     expect(page.locator("#state")).to_have_text("SAVING")
     phase = "captured"
     expect(page.locator("#state")).to_have_text("PENDING")
-    phase = "passed"
-    expect(page.locator("#state")).to_have_text("PASSED")
+    page.reload()
+    expect(page.locator("#state")).to_have_text("PENDING")
+    with page.expect_response("**/shown"):
+        phase = "passed"
+        expect(page.locator("#state")).to_have_text("PASSED")
+    with page.expect_response("**/shown"):
+        page.reload()
+        expect(page.locator("#state")).to_have_text("PASSED")
+    assert shown == ["POST", "POST"]
+    assert starts == ["POST"]
+    expect(page.locator("#begin")).to_be_hidden()
     assert played == ["q2.mp3"]
     assert page.locator("#demo").count() == 0
     browser.close()

@@ -267,6 +267,7 @@ class Check:
         self.phase = "idle"
         self.sid = None
         self.cancelled = threading.Event()
+        self.shown = threading.Event()
         self.lock = threading.Lock()
 
     def poll(self, fn, seconds, reason):
@@ -338,9 +339,16 @@ class Check:
         return self.phase
 
 
-def serve(targets):
-    check = Check(targets)
+def existing_result(sid):
+    _, record = receipt(sid)
+    require(record["phase"] in ("captured", "passed"), "No reviewable check")
+    check = Check(record["targets"])
+    check.sid = sid
+    check.phase = "captured"
+    return check
 
+
+def web_server(check):
     class Web(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -387,20 +395,29 @@ def serve(targets):
                     check.phase = "starting"
                     threading.Thread(target=check.run).start()
                 wait_for(lambda: check.phase != "starting", 26, "Startup timeout")
+            elif self.path == "/shown" and check.status() == "passed":
+                check.shown.set()
             elif self.path == "/cancel":
                 check.cancelled.set()
             else:
                 return self.send_error(404)
             self.send(json.dumps({"phase": check.status()}).encode())
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Web) as http:
-        host = f"127.0.0.1:{http.server_port}"
-        print(f"http://{host}/", flush=True)
+    http = ThreadingHTTPServer(("127.0.0.1", 0), Web)
+    host = f"127.0.0.1:{http.server_port}"
+    return http
+
+
+def serve(check):
+    with web_server(check) as http:
+        print(f"http://127.0.0.1:{http.server_port}/", flush=True)
         http.timeout = 0.5
         deadline = time.monotonic() + 600
         while time.monotonic() < deadline:
             http.handle_request()
-            if check.status() in ("failed", "passed"):
+            # Background tabs can pause timers. Wait for the page to acknowledge
+            # the displayed result instead of exiting immediately after confirm.
+            if check.status() == "failed" or check.shown.is_set():
                 deadline = min(deadline, time.monotonic() + 2)
         if check.status() != "passed":
             raise SystemExit("No completed pass")
@@ -416,7 +433,9 @@ if __name__ == "__main__":
                 targets in (["drive"], ["drive", "slack"], ["local"]),
                 "Specify drive, drive slack or local",
             )
-            serve(targets)
+            serve(Check(targets))
+        elif action == "result":
+            serve(existing_result(sys.argv[2]))
         elif action == "confirm":
             confirm(sys.argv[2], json.load(sys.stdin))
         elif action == "real":

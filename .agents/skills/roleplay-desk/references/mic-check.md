@@ -19,7 +19,7 @@ Run `scripts/desk confirm CHECK_ID` with one JSON object on stdin. Supply the ac
 {"session":"<check ID>","reviewed":true,"drive_url":"<verified file URL>","sha256":"<remote SHA-256>","slack_url":"<message permalink>","slack_readback":true}
 ```
 
-Require PASSED and check `check.json`. Apply the user's retention instructions to this original only after verification. Keep the verified export for the single-use check. Report the result and stop here for a standalone test.
+Require PASSED and check `check.json`. If the page was closed or missed the update, run `scripts/desk result CHECK_ID` and open its URL to display the verified result without recording or reposting. Apply the user's retention instructions to this original only after verification. Keep the verified export for the single-use check. Report the result and stop here for a standalone test.
 
 ## Start the authorized real session
 
