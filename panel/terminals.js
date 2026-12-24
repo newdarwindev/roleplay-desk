@@ -71,6 +71,7 @@ window.exampleTerminal = (() => {
     }
   }
   function open({ key, language }) {
+    window.shortcutNote?.("");
     if (records.size >= 6)
       remove(
         [...records.values()].find((r) => r.done) ||

@@ -11,8 +11,12 @@
     !keys || keys.includes(action) ? prefix + letter : "In use";
 
   window.shortcutNote = (text) => {
-    if (!text) return;
     clearTimeout(clear);
+    if (!text) {
+      message.hidden = true;
+      message.textContent = "";
+      return;
+    }
     message.hidden = false;
     message.textContent =
       text === "Copied"

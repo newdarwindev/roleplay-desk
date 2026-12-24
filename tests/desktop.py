@@ -288,10 +288,12 @@ def desktop():
                 assert not display.enabled
             field_shortcuts(display)
             browser_fields(pw, display)
+            expect(page.locator("#shortcut-note")).to_be_visible()
             workspace.run("xdotool", "key", "ctrl+alt+e")
             page.wait_for_timeout(180)
             display.update()
             expect(page.locator("#console-tabs button")).to_have_count(1)
+            expect(page.locator("#shortcut-note")).to_be_hidden()
             expect(page.locator("#console-tabs button")).to_have_attribute(
                 "data-result", "done"
             )
