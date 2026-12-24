@@ -95,18 +95,17 @@ class Network:
         self.file = directory / "network.json"
         self.start = time.time()
         self.worker = worker
-        self.bytes = self.number = self.last_bytes = 0
+        self.bytes = self.pcm_size = self.last_bytes = 0
         self.previous = self.start
         self.rate = 0
         self.last_write = 0
         self.state = {}
         self.update({}, 0, 0, 0)
 
-    def update(self, headers, nbytes, number, pending, *, ended=False):
+    def update(self, headers, nbytes, number, pending, *, ended=False, pcm_size=None):
         at = time.time()
         self.bytes += nbytes
-        if at - self.last_write < 0.4 and not ended:
-            return
+        self.pcm_size += nbytes if pcm_size is None else pcm_size
         if at - self.previous >= 1:
             self.rate = round((self.bytes - self.last_bytes) / (at - self.previous))
             self.last_bytes, self.previous = self.bytes, at
@@ -122,13 +121,18 @@ class Network:
                 mac_rss=number_header("X-Rss-Kib"),
                 retries=number_header("X-Retries"),
                 dropped=number_header("X-Dropped"),
+                backlog=number_header("X-Backlog-Bytes"),
             )
+        # Preserve the final queue reading, even when writes are throttled.
+        if at - self.last_write < 0.4 and not ended:
+            return
         self.state.update(
             at=at,
             start=self.start,
             end=at if ended else None,
             packets=number,
             size=self.bytes,
+            pcm_size=self.pcm_size,
             bps=self.rate,
             queue=pending,
         )

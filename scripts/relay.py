@@ -11,12 +11,131 @@ import subprocess
 import sys
 import threading
 import time
+import zlib
+from collections import deque
 from pathlib import Path
 
 if __package__:
-    from .client import Client, Unavailable, write_private
+    from .client import (
+        MAX_PCM_AUDIO,
+        MAX_WIRE_AUDIO,
+        Client,
+        Unavailable,
+        write_private,
+    )
 else:
-    from client import Client, Unavailable, write_private
+    from client import MAX_PCM_AUDIO, MAX_WIRE_AUDIO, Client, Unavailable, write_private
+
+
+PCM_CHANNELS = 2
+PCM_RATE = 16000
+PCM_WIDTH = 2
+BUFFER_PCM_BYTES = 120 * PCM_CHANNELS * PCM_RATE * PCM_WIDTH
+FRAME_HEADER_BYTES = 5
+MAX_FRAME_PCM_BYTES = 65536
+DEFLATE_FRAGMENT_BYTES = MAX_WIRE_AUDIO - 1024
+FILL_WINDOW = 0.08
+
+
+class FrameBuffer:
+    """Ordered PCM queue with an explicit byte cap and lossless close."""
+
+    def __init__(self, max_bytes=BUFFER_PCM_BYTES):
+        if type(max_bytes) is not int or max_bytes <= 0:
+            raise ValueError("Buffer capacity must be positive")
+        self.max_bytes = max_bytes
+        self._frames = deque()
+        self._bytes = 0
+        self._closed = False
+        self._condition = threading.Condition()
+
+    @property
+    def buffered_bytes(self):
+        with self._condition:
+            return self._bytes
+
+    def put(self, frame):
+        frame = bytes(frame)
+        if len(frame) < FRAME_HEADER_BYTES:
+            raise ValueError("Invalid framed PCM")
+        if frame[0] > 1:
+            raise ValueError("Invalid PCM channel")
+        length = struct.unpack("<I", frame[1:FRAME_HEADER_BYTES])[0]
+        if length != len(frame) - FRAME_HEADER_BYTES or length % PCM_WIDTH:
+            raise ValueError("Invalid framed PCM length")
+        if not length:
+            return
+        with self._condition:
+            if self._closed:
+                raise RuntimeError("Frame buffer is closed")
+            if self._bytes + length > self.max_bytes:
+                raise BufferError("PCM backlog reached its 120-second capacity")
+            self._frames.append(frame)
+            self._bytes += length
+            self._condition.notify()
+
+    def get(self, timeout=None):
+        deadline = None if timeout is None else time.monotonic() + max(0, timeout)
+        with self._condition:
+            while not self._frames:
+                if self._closed:
+                    return None
+                if deadline is None:
+                    self._condition.wait()
+                else:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise queue.Empty
+                    self._condition.wait(remaining)
+            frame = self._frames.popleft()
+            return frame
+
+    def acknowledge(self, pcm_bytes):
+        if type(pcm_bytes) is not int or pcm_bytes < 0:
+            raise ValueError("Invalid acknowledged PCM size")
+        with self._condition:
+            if pcm_bytes > self._bytes:
+                raise ValueError("Acknowledged more PCM than the buffer contains")
+            self._bytes -= pcm_bytes
+
+    def close(self):
+        with self._condition:
+            self._closed = True
+            self._condition.notify_all()
+
+
+def _frame_parts(frame, fragment_bytes):
+    if len(frame) < FRAME_HEADER_BYTES:
+        raise ValueError("Invalid framed PCM")
+    source = frame[0]
+    length = struct.unpack("<I", frame[1:FRAME_HEADER_BYTES])[0]
+    pcm = frame[FRAME_HEADER_BYTES:]
+    if source > 1 or length != len(pcm) or length % PCM_WIDTH:
+        raise ValueError("Invalid framed PCM length")
+    if len(frame) <= fragment_bytes + FRAME_HEADER_BYTES:
+        return (frame,)
+    size = max(2, fragment_bytes - fragment_bytes % 2)
+    return tuple(
+        struct.pack("<BI", source, len(pcm[offset : offset + size]))
+        + pcm[offset : offset + size]
+        for offset in range(0, len(pcm), size)
+    )
+
+
+def pcm_payload_bytes(batch):
+    total = 0
+    offset = 0
+    while offset < len(batch):
+        if len(batch) - offset < FRAME_HEADER_BYTES:
+            raise ValueError("Invalid framed PCM batch")
+        source = batch[offset]
+        length = struct.unpack("<I", batch[offset + 1 : offset + FRAME_HEADER_BYTES])[0]
+        offset += FRAME_HEADER_BYTES
+        if source > 1 or length % PCM_WIDTH or length > len(batch) - offset:
+            raise ValueError("Invalid framed PCM batch")
+        total += length
+        offset += length
+    return total
 
 
 def packets(stream):
@@ -41,25 +160,67 @@ def packets(stream):
         yield struct.pack("<BI", source, len(pcm)) + pcm
 
 
-def batches(frames):
-    # Frame both channels in bounded, ordered HTTP requests. Empty requests
-    # collect pending captions and keep a silent capture alive.
+def batches(frames, audio_deflate=False):
+    """Batch in order, pacing normally and draining buffered frames promptly."""
+    raw_limit = MAX_PCM_AUDIO if audio_deflate else MAX_WIRE_AUDIO
+    fragment_limit = min(
+        MAX_FRAME_PCM_BYTES,
+        DEFLATE_FRAGMENT_BYTES
+        if audio_deflate
+        else MAX_WIRE_AUDIO - FRAME_HEADER_BYTES,
+    )
+    pending = deque()
     while True:
-        batch = bytearray()
-        deadline = time.monotonic() + 0.08
-        while len(batch) < 60000:
-            try:
-                frame = frames.get(timeout=max(0, deadline - time.monotonic()))
-            except queue.Empty:
-                break
+        parts = []
+        raw_size = 0
+        deadline = time.monotonic() + FILL_WINDOW
+        ended = False
+        while True:
+            if pending:
+                frame = pending.popleft()
+            else:
+                try:
+                    frame = frames.get(timeout=max(0, deadline - time.monotonic()))
+                except queue.Empty:
+                    if parts:
+                        break
+                    yield b""
+                    break
             if frame is None:
-                if batch:
-                    yield bytes(batch)
-                return
-            batch.extend(frame)
-            if time.monotonic() >= deadline:
+                ended = True
                 break
-        yield bytes(batch)
+            pieces = _frame_parts(frame, fragment_limit)
+            if len(pieces) > 1:
+                pending.extendleft(reversed(pieces))
+                continue
+            if raw_size + len(frame) > raw_limit:
+                if not parts:
+                    raise ValueError("A PCM frame exceeds the negotiated audio limit")
+                pending.appendleft(frame)
+                break
+            parts.append(frame)
+            raw_size += len(frame)
+            if raw_size >= raw_limit:
+                break
+        if parts:
+            batch = b"".join(parts)
+            if audio_deflate and len(zlib.compress(batch, 1)) > MAX_WIRE_AUDIO:
+                low, high, keep = 1, len(parts) - 1, 0
+                while low <= high:
+                    middle = (low + high) // 2
+                    prefix = b"".join(parts[:middle])
+                    if len(zlib.compress(prefix, 1)) <= MAX_WIRE_AUDIO:
+                        keep = middle
+                        low = middle + 1
+                    else:
+                        high = middle - 1
+                if not keep:
+                    raise ValueError("A PCM frame exceeds the compressed audio limit")
+                pending.extendleft(reversed(parts[keep:]))
+                batch = b"".join(parts[:keep])
+            yield batch
+        if ended and not pending:
+            return
 
 
 def store_events(output, events):
@@ -68,7 +229,7 @@ def store_events(output, events):
 
 
 def recorder_load():
-    """Sample the recorder and its relay. No process names, arguments or paths are sent."""
+    """Sample the recorder and relay without sending process details."""
     ids = [os.getpid()]
     if os.environ.get("ROLEPLAY_RECORDER_PID") == str(os.getppid()):
         ids.append(os.getppid())
@@ -101,12 +262,23 @@ def transmit(frames, directory):
         print("transport https", file=sys.stderr, flush=True)
         with (directory / "captions.jsonl").open("a") as output:
             try:
-                for batch in batches(frames):
+                for batch in batches(
+                    frames, audio_deflate=getattr(client, "audio_deflate", False)
+                ):
                     if sys.platform == "darwin" and time.monotonic() - measured >= 1:
                         client.headers.update(recorder_load())
                         measured = time.monotonic()
                     client.headers["X-Dropped"] = str(getattr(frames, "dropped", 0))
-                    store_events(output, client.audio(batch))
+                    batch_bytes = pcm_payload_bytes(batch)
+                    buffered_bytes = getattr(frames, "buffered_bytes", 0)
+                    client.headers["X-Backlog-Bytes"] = str(
+                        max(0, buffered_bytes - batch_bytes)
+                    )
+                    events = client.audio(batch)
+                    acknowledge = getattr(frames, "acknowledge", None)
+                    if acknowledge is not None:
+                        acknowledge(batch_bytes)
+                    store_events(output, events)
             finally:
                 result = client.stop()
                 store_events(output, result["events"])
@@ -132,21 +304,38 @@ def transmit(frames, directory):
 
 def main(directory):
     os.umask(0o077)
-    frames = queue.Queue(maxsize=6000)
+    frames = FrameBuffer()
+    frames.dropped = 0
     thread = threading.Thread(target=transmit, args=(frames, directory), daemon=True)
     thread.start()
+    overflow = False
     dropped = 0
-    for packet in packets(sys.stdin.buffer):
-        if frames.full():
-            frames.get_nowait()
-            dropped += 1
-            frames.dropped = dropped
-        frames.put_nowait(packet)
-    print("dropped", dropped, file=sys.stderr)
-    if frames.full():
-        frames.get_nowait()
-    frames.put_nowait(None)
+    try:
+        for packet in packets(sys.stdin.buffer):
+            if overflow:
+                dropped += 1
+                frames.dropped = dropped
+                continue
+            try:
+                frames.put(packet)
+            except BufferError:
+                overflow = True
+                dropped += 1
+                frames.dropped = dropped
+                print(
+                    "relay PCM buffer reached its 120-second capacity",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                # Keep consuming the recorder pipe so its audio callback cannot
+                # block. The capture remains intact in original.mp4; captions
+                # fail explicitly after the bounded relay buffer drains.
+    finally:
+        frames.close()
+    print("dropped", dropped, file=sys.stderr, flush=True)
     thread.join(25)
+    if thread.is_alive():
+        print("relay transmission exceeded its 25-second join window", file=sys.stderr)
     if (directory / "original.mp4").exists():
 
         def mark(phase, size=0):
@@ -183,6 +372,14 @@ def main(directory):
             raise
         mark(
             "done", (directory / ("Roleplay-" + directory.name + ".mp4")).stat().st_size
+        )
+    if overflow:
+        raise SystemExit("Audio relay stopped at its finite PCM buffer limit.")
+    if thread.is_alive():
+        raise SystemExit("Audio relay did not finish within 25 seconds.")
+    if frames.buffered_bytes:
+        raise SystemExit(
+            f"Audio relay left {frames.buffered_bytes} unacknowledged PCM bytes."
         )
 
 

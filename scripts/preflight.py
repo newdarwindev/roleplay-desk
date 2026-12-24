@@ -117,7 +117,17 @@ def verify_capture(folder, *, longer=False, item=BANK[0]):
         "transport https" in log
         and "endpoint exit 0" in log
         and "dropped 0" in log
-        and "reconnecting" not in log,
+        and "reconnecting" not in log
+        and not any(
+            line.startswith(
+                (
+                    "HTTPS captions unavailable:",
+                    "relay transmission exceeded",
+                    "Audio relay",
+                )
+            )
+            for line in log
+        ),
         "Relay interrupted",
     )
     video = folder / f"Roleplay-{folder.name}.mp4"

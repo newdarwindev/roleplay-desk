@@ -15,6 +15,7 @@ import subprocess
 import sys
 import threading
 import time
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -33,6 +34,7 @@ else:
 CODE = Path(__file__).resolve().parent
 VERSION = (CODE.parent / "VERSION").read_text().strip()
 MAX_BATCH = 128 * 1024
+MAX_PCM_AUDIO = 512 * 1024
 IDLE = 30
 SID = re.compile(r"[a-zA-Z0-9-]{1,64}")
 
@@ -46,6 +48,25 @@ class Error(Exception):
 def require(ok, status, message):
     if not ok:
         raise Error(status, message)
+
+
+def unpack_audio(data, encoding):
+    """Decode a single bounded zlib stream after the take is authenticated."""
+    if encoding == "identity":
+        return data
+    require(encoding == "deflate", 415, "Unsupported audio encoding")
+    stream = zlib.decompressobj()
+    try:
+        pcm = stream.decompress(data, MAX_PCM_AUDIO + 1)
+    except zlib.error:
+        raise Error(400, "Invalid audio compression") from None
+    require(len(pcm) <= MAX_PCM_AUDIO, 413, "Decoded audio too large")
+    require(
+        stream.eof and not stream.unused_data and not stream.unconsumed_tail,
+        400,
+        "Incomplete or trailing audio data",
+    )
+    return pcm
 
 
 def launch(sid):
@@ -103,6 +124,8 @@ class Take:
 
     def audio(self, number, data, headers):
         require(self.child.poll() is None, 503, "Recognizer exited")
+        wire_size = len(data)
+        data = unpack_audio(data, headers.get("Content-Encoding", "identity"))
         if number == self.number - 1 and data == self.last:
             return
         require(number == self.number, 409, "Audio out of sequence")
@@ -115,7 +138,9 @@ class Take:
                 raise Error(503, "Recognizer busy") from None
         self.last = data
         self.number += 1
-        self.network.update(headers, len(data), self.number, self.pending.qsize())
+        self.network.update(
+            headers, wire_size, self.number, self.pending.qsize(), pcm_size=len(data)
+        )
         if self.profile and time.monotonic() - self.saved > 8:
             logbook.save(self.sid, self.directory)
             self.saved = time.monotonic()
@@ -260,7 +285,7 @@ class Controller:
                         409,
                         "Another take is active",
                     )
-                return {"session": sid, "key": take.key}
+                return {"session": sid, "key": take.key, "audio_deflate": True}
 
             if path in ("/v1/activity", "/v1/presence") and not take and self.delivery:
                 sid, key, expires = self.delivery
@@ -471,6 +496,14 @@ class Handler(BaseHTTPRequestHandler):
                 )
             require(
                 "Transfer-Encoding" not in self.headers, 400, "Use bounded requests"
+            )
+            encodings = self.headers.get_all("Content-Encoding", [])
+            require(
+                not encodings
+                or encodings == ["identity"]
+                or (self.path == "/v1/audio" and encodings == ["deflate"]),
+                415,
+                "Unsupported content encoding",
             )
             size = int(self.headers["Content-Length"])
             require(0 <= size <= (512 if remote else MAX_BATCH), 413, "Batch too large")

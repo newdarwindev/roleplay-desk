@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import unittest
+import zlib
 from pathlib import Path
 from unittest.mock import patch
 
@@ -227,6 +228,114 @@ class TransportTest(unittest.TestCase):
         self.assertEqual(len(telemetry.presence_summary(root)["upload"]), 1)
         with self.assertRaises(client.Unavailable):
             post.request("context")
+
+    def test_large_audio_is_lossless_and_replayed_once(self):
+        self.assertFalse(self.session.audio_deflate)
+        start = self.session.start("packed")
+        self.assertEqual(set(start), {"key", "session"})
+        self.assertTrue(self.session.audio_deflate)
+        self.assertEqual(service.MAX_BATCH, client.MAX_WIRE_AUDIO)
+        self.assertEqual(service.MAX_PCM_AUDIO, client.MAX_PCM_AUDIO)
+        data = b"".join(
+            struct.pack("<BI", n % 2, size) + bytes(size)
+            for n, size in enumerate([65530, 65532] * 4)
+        )
+        self.assertEqual(len(data), service.MAX_PCM_AUDIO)
+        sent = len(zlib.compress(data, 1))
+        self.assertLess(sent, service.MAX_BATCH)
+        self.session.headers["X-Backlog-Bytes"] = "196608"
+        self.session.audio(data)
+        network = self.control.current.network
+        self.assertEqual(network.bytes, sent)
+        self.assertEqual(network.pcm_size, len(data))
+        self.assertEqual(network.state["backlog"], 196608)
+        # A lost acknowledgement must not double-count the replay.
+        self.session.http.close()
+        self.session.number = 0
+        self.session.audio(data)
+        self.session.headers["X-Backlog-Bytes"] = "0"
+        self.session.audio(FRAME)
+        self.session.audio(b"")
+        self.assertEqual(network.bytes, sent + len(FRAME))
+        self.session.stop()
+        final = json.loads(network.file.read_text())
+        self.assertEqual(final["backlog"], 0)
+        self.assertEqual(final["size"], sent + len(FRAME))
+        self.assertEqual(final["pcm_size"], len(data) + len(FRAME))
+        self.assertFalse(self.session.audio_deflate)
+        self.assertEqual(Path("sessions/packed/frames").read_bytes(), data + FRAME)
+
+    def test_retry_carries_the_original_audio_and_current_retry_count(self):
+        self.session.start("retry")
+        data = struct.pack("<BI", 1, 640) + bytes(640)
+        send = self.session.http.request
+        attempts = []
+
+        def first_connection_reset(method, path, body, headers):
+            attempts.append((body, headers["X-Retries"], headers["X-Sequence"]))
+            if len(attempts) == 1:
+                raise ConnectionResetError("interrupted before send")
+            return send(method, path, body=body, headers=headers)
+
+        with patch.object(self.session.http, "request", first_connection_reset):
+            self.session.audio(data)
+        self.assertEqual(
+            attempts, [(zlib.compress(data, 1), str(i), "0") for i in range(2)]
+        )
+        self.assertEqual(self.control.current.network.state["retries"], 1)
+        self.session.stop()
+        self.assertEqual(Path("sessions/retry/frames").read_bytes(), data)
+
+    def test_legacy_audio_fallback_and_local_size_limits(self):
+        request = self.session.request
+
+        def legacy(action, data=None):
+            reply = request(action, data)
+            reply.pop("audio_deflate", None)
+            return reply
+
+        with patch.object(self.session, "request", side_effect=legacy):
+            self.session.start("legacy")
+        self.assertFalse(self.session.audio_deflate)
+        data = FRAME * 1000
+        self.session.audio(data)
+        self.assertEqual(self.control.current.network.bytes, len(data))
+        with self.assertRaises(ValueError):
+            self.session.audio(bytes(service.MAX_BATCH + 1))
+        self.session.audio_deflate = True
+        with self.assertRaises(ValueError):
+            self.session.audio(bytes(service.MAX_PCM_AUDIO + 1))
+        with self.assertRaises(ValueError):
+            self.session.audio(os.urandom(service.MAX_BATCH + 1024))
+        self.session.stop()
+        self.assertEqual(Path("sessions/legacy/frames").read_bytes(), data)
+
+    def test_bad_encodings_do_not_advance_audio_or_affect_other_routes(self):
+        self.session.start("bounds")
+        self.session.audio_deflate = False
+        self.session.headers["Content-Encoding"] = "deflate"
+        compressed = zlib.compress(FRAME)
+        for invalid in [
+            b"invalid",
+            compressed[:-1],
+            compressed + b"trailing",
+            compressed * 2,
+            zlib.compress(bytes(service.MAX_PCM_AUDIO + 1)),
+            zlib.compress(b"broken frame"),
+        ]:
+            with self.assertRaises(client.Unavailable):
+                self.session.audio(invalid)
+        with self.assertRaises(client.Unavailable):
+            self.session.request("context")
+        self.session.headers["Content-Encoding"] = "unknown"
+        with self.assertRaises(client.Unavailable):
+            self.session.audio(FRAME)
+        self.assertEqual(self.control.current.number, 0)
+        self.assertEqual(self.control.current.network.bytes, 0)
+        del self.session.headers["Content-Encoding"]
+        self.session.audio(FRAME)
+        self.session.stop()
+        self.assertEqual(Path("sessions/bounds/frames").read_bytes(), FRAME)
 
     def test_session_lifetime_and_recovery(self):
         self.assertFalse(self.session.request("health")["busy"])

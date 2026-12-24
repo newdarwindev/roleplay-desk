@@ -271,8 +271,10 @@ class ControllerTest(unittest.TestCase):
             "dropped 1\nendpoint exit 0",
             "dropped 0\nendpoint exit 1",
             "reconnecting\ndropped 0\nendpoint exit 0",
+            "dropped 0\nendpoint exit 0\nHTTPS captions unavailable: timeout",
+            "dropped 0\nrelay transmission exceeded its 25-second join window\nendpoint exit 0",
         ]:
-            self.log.write_text(line)
+            self.log.write_text("transport https\n" + line)
             with self.assertRaisesRegex(ValueError, "Relay interrupted"):
                 gate.verify_capture(self.folder)
         self.log.write_text("transport https\ndropped 0\nendpoint exit 0")

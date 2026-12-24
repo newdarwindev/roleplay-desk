@@ -11,10 +11,13 @@ import subprocess
 import sys
 import tempfile
 import time
+import zlib
 from pathlib import Path
 
 HOST = "roleplay-desk.local"
 PORT = 47652
+MAX_WIRE_AUDIO = 128 * 1024
+MAX_PCM_AUDIO = 512 * 1024
 MAIN = Path.home() / "Movies/Roleplay Desk"
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -75,6 +78,7 @@ class Client:
         self.cursor = 0
         self.number = 0
         self.headers = {"X-Retries": "0"}
+        self.audio_deflate = False
 
     def request(self, path, data=None):
         headers = {
@@ -87,6 +91,18 @@ class Client:
             headers["Authorization"] = "Bearer " + self.key
         if isinstance(data, bytes):
             headers["Content-Type"] = "application/octet-stream"
+            if path == "audio":
+                # Encode once before retries so the same sequence always
+                # carries the same PCM. Keep empty caption polls unencoded.
+                if len(data) > MAX_PCM_AUDIO:
+                    raise ValueError("Audio exceeds the decoded batch limit")
+                if self.audio_deflate and data:
+                    packed = zlib.compress(data, 1)
+                    if len(packed) < len(data):
+                        headers["Content-Encoding"] = "deflate"
+                        data = packed
+                if len(data) > MAX_WIRE_AUDIO:
+                    raise ValueError("Audio exceeds the wire batch limit")
         else:
             headers["Content-Type"] = "application/json"
             data = json.dumps(data or {}).encode()
@@ -111,6 +127,7 @@ class Client:
                 if attempt == 2 or path == "stop":
                     raise
                 self.headers["X-Retries"] = str(int(self.headers["X-Retries"]) + 1)
+                headers["X-Retries"] = self.headers["X-Retries"]
                 print("reconnecting", file=sys.stderr, flush=True)
                 time.sleep(0.2 * (attempt + 1))
 
@@ -119,6 +136,9 @@ class Client:
             "sessions", {"session": sid, "request_id": secrets.token_urlsafe(32)}
         )
         self.key = reply["key"]
+        self.number = self.cursor = 0
+        # A controller from 1.1.1 or earlier accepts only raw audio.
+        self.audio_deflate = reply.get("audio_deflate") is True
         return {"session": sid, "key": self.key}
 
     def audio(self, batch):
@@ -137,6 +157,7 @@ class Client:
             return self.request("stop")
         finally:
             self.key = ""
+            self.audio_deflate = False
             self.http.close()
 
     def report(self, job, phase, size=0):

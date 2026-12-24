@@ -1,8 +1,37 @@
 import io
+import random
 import struct
+import threading
+import time
 import unittest
+import zlib
 
-from scripts.relay import packets
+from scripts.client import MAX_PCM_AUDIO, MAX_WIRE_AUDIO
+from scripts.relay import (
+    BUFFER_PCM_BYTES,
+    FrameBuffer,
+    batches,
+    packets,
+    pcm_payload_bytes,
+)
+
+
+def frame(channel, pcm):
+    return struct.pack("<BI", channel, len(pcm)) + pcm
+
+
+def unpack_batch(batch):
+    result = []
+    offset = 0
+    while offset < len(batch):
+        channel, length = struct.unpack("<BI", batch[offset : offset + 5])
+        offset += 5
+        payload = batch[offset : offset + length]
+        if len(payload) != length:
+            raise AssertionError("partial frame in batch")
+        result.append((channel, payload))
+        offset += length
+    return result
 
 
 class Relay(unittest.TestCase):
@@ -39,3 +68,115 @@ class Relay(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 list(packets(io.BytesIO(struct.pack("<4I", *data))))
+
+    def test_frame_buffer_is_byte_capped_and_close_drains_without_dropping(self):
+        frames = FrameBuffer(max_bytes=128)
+        first = frame(0, b"a" * 64)
+        second = frame(1, b"b" * 64)
+        frames.put(first)
+        frames.put(second)
+        self.assertEqual(frames.buffered_bytes, 128)
+        with self.assertRaises(BufferError):
+            frames.put(frame(0, b"c" * 2))
+        self.assertEqual(frames.get(timeout=0), first)
+        self.assertEqual(frames.buffered_bytes, 128)
+        frames.acknowledge(64)
+        self.assertEqual(frames.buffered_bytes, 64)
+        frames.put(frame(0, b"c" * 64))
+        frames.close()
+        outgoing = list(batches(frames))
+        self.assertEqual(outgoing, [second + frame(0, b"c" * 64)])
+        frames.acknowledge(pcm_payload_bytes(outgoing[0]))
+        self.assertEqual(frames.buffered_bytes, 0)
+        self.assertIsNone(frames.get(timeout=0))
+
+    def test_default_buffer_holds_at_least_120_seconds_of_stereo_pcm(self):
+        self.assertEqual(BUFFER_PCM_BYTES, 120 * 2 * 16000 * 2)
+        self.assertGreaterEqual(BUFFER_PCM_BYTES, 120 * 2 * 16000 * 2)
+
+    def test_close_wakes_a_waiting_reader(self):
+        frames = FrameBuffer(max_bytes=64)
+        received = []
+        reader = threading.Thread(target=lambda: received.append(frames.get()))
+        reader.start()
+        time.sleep(0.01)
+        frames.close()
+        reader.join(1)
+        self.assertFalse(reader.is_alive())
+        self.assertEqual(received, [None])
+
+    def test_legacy_batches_preserve_frame_order_and_limits(self):
+        frames = FrameBuffer(max_bytes=1024 * 1024)
+        expected = []
+        for index in range(20):
+            payload = struct.pack("<h", index) * 12000
+            item = frame(index % 2, payload)
+            expected.append((index % 2, payload))
+            frames.put(item)
+        frames.close()
+        sent = []
+        for batch in batches(frames):
+            self.assertLessEqual(len(batch), MAX_WIRE_AUDIO)
+            decoded = unpack_batch(batch)
+            self.assertTrue(all(len(pcm) <= 65536 for _, pcm in decoded))
+            sent.extend(decoded)
+            frames.acknowledge(pcm_payload_bytes(batch))
+        self.assertEqual(sent, expected)
+
+    def test_negotiated_batches_use_compression_to_catch_up(self):
+        frames = FrameBuffer(max_bytes=BUFFER_PCM_BYTES)
+        expected = []
+        payload = b"\0\0" * 32768
+        for index in range(16):
+            channel = index % 2
+            frames.put(frame(channel, payload))
+            expected.append((channel, payload))
+        frames.close()
+        sent = []
+        batches_out = list(batches(frames, audio_deflate=True))
+        self.assertTrue(batches_out)
+        self.assertTrue(any(len(batch) > MAX_WIRE_AUDIO for batch in batches_out))
+        for batch in batches_out:
+            self.assertLessEqual(len(batch), MAX_PCM_AUDIO)
+            self.assertLessEqual(len(zlib.compress(batch, 1)), MAX_WIRE_AUDIO)
+            decoded = unpack_batch(batch)
+            self.assertTrue(all(len(pcm) <= 65536 for _, pcm in decoded))
+            sent.extend(decoded)
+            frames.acknowledge(pcm_payload_bytes(batch))
+        self.assertEqual(sent, expected)
+
+    def test_uncompressible_batches_split_before_wire_limit(self):
+        rng = random.Random(73)
+        frames = FrameBuffer(max_bytes=BUFFER_PCM_BYTES)
+        expected = []
+        for index in range(8):
+            payload = bytes(rng.randrange(256) for _ in range(65536))
+            item = frame(index % 2, payload)
+            frames.put(item)
+            expected.append((index % 2, payload))
+        frames.close()
+        sent = []
+        for batch in batches(frames, audio_deflate=True):
+            self.assertLessEqual(len(batch), MAX_PCM_AUDIO)
+            self.assertLessEqual(len(zlib.compress(batch, 1)), MAX_WIRE_AUDIO)
+            sent.extend(unpack_batch(batch))
+            frames.acknowledge(pcm_payload_bytes(batch))
+        self.assertEqual(sent, expected)
+
+    def test_oversized_single_frame_is_split_to_endpoint_payload_limit(self):
+        source = frame(1, b"x" * 70000)
+        buffered = FrameBuffer(max_bytes=100000)
+        buffered.put(source)
+        buffered.close()
+        result = [piece for batch in batches(buffered) for piece in unpack_batch(batch)]
+        self.assertTrue(all(len(payload) <= 65536 for _, payload in result))
+        self.assertEqual(b"".join(payload for _, payload in result), b"x" * 70000)
+
+    def test_empty_queue_keeps_80ms_caption_poll_cadence(self):
+        frames = FrameBuffer()
+        batches_iter = batches(frames)
+        began = time.monotonic()
+        self.assertEqual(next(batches_iter), b"")
+        self.assertGreaterEqual(time.monotonic() - began, 0.06)
+        frames.close()
+        self.assertEqual(list(batches_iter), [])

@@ -361,22 +361,44 @@
     const online = s.status.startsWith("Listening");
     const http = get("link");
     const lag = net.rtt_ms == null ? "" : " " + net.rtt_ms + " ms";
+    const queued = net.backlog >= 32000;
+    const transfer = net.dropped
+      ? "⚠ " + net.dropped + " dropped"
+      : queued
+        ? "↑ " + unit(net.backlog) + " waiting"
+        : net.bps != null
+          ? unit(net.bps) + "/s"
+          : "";
+    const activity = net.dropped || queued
+      ? transfer + (stale ? " · stalled" : lag ? " ·" + lag : "")
+      : (stale ? "Link stalled" : "HTTPS" + lag) +
+        (transfer ? " · " + transfer : "");
+    const packed =
+      net.pcm_size > 0 && net.size != null
+        ? " of " +
+          unit(net.pcm_size) +
+          " framed audio · " +
+          (100 * (1 - net.size / net.pcm_size)).toFixed(1) +
+          "% saved"
+        : "";
+    const pending =
+      net.backlog != null ? " · " + unit(net.backlog) + " waiting on Mac" : "";
     label(
       http,
       "Network",
-      online
-        ? (stale ? "Link stalled" : "HTTPS" + lag) +
-            (net.bps != null ? " · " + unit(net.bps) + "/s" : "")
-        : "",
+      online ? activity : "",
       "Previous audio round trip" +
         lag +
         " · " +
         unit(net.size) +
+        " sent" +
+        packed +
+        pending +
         " · " +
         (net.packets || 0) +
         " requests · " +
         (net.queue || 0) +
-        " queued · " +
+        " queued on Strix · " +
         (net.retries || 0) +
         " retries · " +
         (net.dropped || 0) +
