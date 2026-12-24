@@ -1,0 +1,432 @@
+"""One local browser turn. Codex supplies verified connector readbacks on stdin."""
+
+import hashlib
+import json
+import mimetypes
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MOCK = ROOT / "mock"
+HOME = Path.home() / "Movies/Roleplay Desk"
+DESK = ROOT / "scripts/desk"
+PROFILE = json.loads((MOCK / "profile.json").read_text())
+SID = re.compile(r"\d{8}-\d{6}-\d{3}")
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def save(path, data):
+    temp = path.with_suffix(".writing")
+    temp.write_text(json.dumps(data))
+    temp.replace(path)
+
+
+def command(*args, content=None):
+    return subprocess.check_output(
+        [str(DESK), *args], text=True, input=content, timeout=6
+    )
+
+
+def state():
+    fields = [
+        line.split()[-1]
+        for line in (HOME / "status.log").read_text().splitlines()
+        if line.strip()
+    ]
+    mode = next(
+        (v for v in reversed(fields) if v in ("Ready", "Starting", "Saving", "REC")),
+        None,
+    )
+    sid = next((v for v in reversed(fields) if SID.fullmatch(v)), None)
+    return mode, sid
+
+
+def wait_for(fn, seconds, reason):
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        value = fn()
+        if value:
+            return value
+        time.sleep(0.1)
+    raise ValueError(reason)
+
+
+def start():
+    mode, previous = state()
+    require(mode == "Ready", "Recording already in progress or app not ready")
+    command("start")
+
+    def new_session():
+        mode, sid = state()
+        return sid if mode == "REC" and sid and sid != previous else None
+
+    return wait_for(new_session, 10, "No new REC session. Check Mac grants.")
+
+
+def rows(folder):
+    log = folder / "captions.jsonl"
+    if not log.exists():
+        return []
+    return [
+        json.loads(line)
+        for line in log.read_text().splitlines(keepends=True)
+        if line.endswith("\n")
+    ]
+
+
+def question(events):
+    prompts = [e for e in events if e["role"] == "INTERVIEWER"]
+    require(
+        len(prompts) <= 1 and not any(e["role"] == "SAMPLE" for e in events),
+        "Unexpected second question or scripted reply",
+    )
+    if not prompts:
+        return None
+    q = prompts[0]
+    require(
+        q.get("source") == 0
+        and re.search(r"roll(?:ing)? back", q["text"], re.IGNORECASE),
+        "Missing browser rollback question",
+    )
+    return q
+
+
+def heard(events):
+    q = question(events)
+    if not q:
+        return False
+    reply = " ".join(
+        e["text"].lower()
+        for e in events
+        if e["role"] == "YOU" and e.get("source") == 1 and e["at"] > q["at"]
+    )
+    return bool(re.search(r"\bcheck\b.{0,24}\bdata\b.{0,15}\bfirst\b", reply))
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def verify_capture(folder):
+    events = rows(folder)
+    require(
+        heard(events) and events[-1]["text"] == "Session ended",
+        "Mic response or shutdown missing",
+    )
+    log = (folder / "relay.log").read_text().splitlines()
+    require(
+        "endpoint exit 0" in log and "dropped 0" in log and "reconnecting" not in log,
+        "Relay interrupted",
+    )
+    video = folder / f"Roleplay-{folder.name}.mp4"
+    for file, count in ((folder / "original.mp4", 2), (video, 1)):
+        meta = json.loads(
+            subprocess.check_output(
+                [
+                    "/opt/homebrew/bin/ffprobe",
+                    "-v",
+                    "error",
+                    "-show_streams",
+                    "-of",
+                    "json",
+                    str(file),
+                ]
+            )
+        )
+        streams = meta["streams"]
+        require(
+            sum(s["codec_type"] == "audio" for s in streams) >= count
+            and any(
+                s["codec_type"] == "video" and s["width"] >= 1280 and s["height"] >= 720
+                for s in streams
+            ),
+            "Missing tracks or unreadable video",
+        )
+    subprocess.run(
+        [
+            "/opt/homebrew/bin/ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-xerror",
+            "-i",
+            str(video),
+            "-f",
+            "null",
+            "-",
+        ],
+        check=True,
+        timeout=20,
+    )
+    return digest(video)
+
+
+def validate_context(data, *, fictional=False):
+    require(
+        isinstance(data, dict) and data.get("fictional") is fictional,
+        "Use the designated mock profile for practice and real context for an interview",
+    )
+    for key in ("job_description", "resume"):
+        value = data.get(key)
+        require(
+            isinstance(value, str)
+            and len(value.split()) >= 3
+            and (
+                fictional
+                or " ".join(value.casefold().split())
+                != " ".join(PROFILE[key].casefold().split())
+            ),
+            f"Missing or invalid {key}",
+        )
+
+
+def evidence(record, proof):
+    require(
+        proof.get("reviewed") is True, "Review the screen, sound and live mic reply"
+    )
+    require(proof.get("session") == record["session"], "Wrong take")
+    if "drive" in record["targets"]:
+        require(
+            proof.get("sha256") == record["sha256"]
+            and str(proof.get("drive_url", "")).startswith(
+                "https://drive.google.com/file/d/"
+            ),
+            "Verify Drive checksum and URL",
+        )
+    if "slack" in record["targets"]:
+        require(
+            proof.get("slack_readback") is True
+            and re.fullmatch(
+                r"https://[\w.-]+\.slack\.com/archives/[A-Z0-9]+/p\d+(?:\?.*)?",
+                proof.get("slack_url", ""),
+            ),
+            "Verify Slack post and destination",
+        )
+
+
+def receipt(sid):
+    require(
+        SID.fullmatch(sid) and (HOME / ".latest-check").read_text().strip() == sid,
+        "Need latest preflight",
+    )
+    path = HOME / sid / "check.json"
+    record = json.loads(path.read_text())
+    require(
+        record["session"] == sid
+        and record["sha256"] == digest(path.parent / f"Roleplay-{sid}.mp4"),
+        "Export changed",
+    )
+    return path, record
+
+
+def confirm(sid, proof):
+    path, record = receipt(sid)
+    require(record["phase"] == "captured", "No pending check")
+    evidence(record, proof)
+    record.update(
+        phase="passed",
+        verified_at=time.time(),
+        links=[proof[k] for k in ("drive_url", "slack_url") if k in proof],
+    )
+    save(path, record)
+    print("PASSED", sid)
+
+
+def real(sid, data):
+    validate_context(data)
+    path, record = receipt(sid)
+    require(
+        record["phase"] == "passed" and sorted(data["targets"]) == record["targets"],
+        "No matching delivery pass",
+    )
+    require(
+        state() == ("Ready", sid),
+        "A later recording or active session invalidates the check",
+    )
+    # Exclusive claim prevents reuse or two simultaneous real starts.
+    with (path.parent / "used").open("x") as claim:
+        active = start()
+        claim.write(active)
+    print("REC", active)
+
+
+class Check:
+    def __init__(self, targets):
+        validate_context(PROFILE, fictional=True)
+        self.targets = targets
+        self.phase = "idle"
+        self.sid = None
+        self.cancelled = threading.Event()
+        self.lock = threading.Lock()
+
+    def poll(self, fn, seconds, reason):
+        def tick():
+            require(not self.cancelled.is_set(), "Cancelled")
+            require(state() == ("REC", self.sid), "Capture changed")
+            return fn(rows(HOME / self.sid))
+
+        return wait_for(tick, seconds, reason)
+
+    def run(self):
+        try:
+            (HOME / ".latest-check").write_text("")
+            self.sid = start()
+            folder = HOME / self.sid
+            try:
+                self.poll(
+                    lambda events: any(
+                        e["role"] == "STATUS" and e["text"].startswith("Listening")
+                        for e in events
+                    ),
+                    12,
+                    "STT not ready",
+                )
+                self.phase = "listening"
+                q = self.poll(question, 10, "Browser question missing")
+                command("answer", self.sid, str(q["at"]), content=PROFILE["answer"])
+                ctx = json.loads(command("context"))
+                require(
+                    ctx["session"] == self.sid
+                    and ctx["question_at"] == str(q["at"])
+                    and ctx["response"].get("text") == PROFILE["answer"]
+                    and ctx["response"].get("phase") == "ready",
+                    "Strix response not visible",
+                )
+                self.poll(heard, 10, "Live reply not recognized")
+                self.phase = "saving"
+            finally:
+                if state() == ("REC", self.sid):
+                    command("stop")
+            video = folder / f"Roleplay-{self.sid}.mp4"
+            wait_for(video.exists, 45, "Export timeout")
+            checksum = verify_capture(folder)
+            save(
+                folder / "check.json",
+                {
+                    "session": self.sid,
+                    "phase": "captured",
+                    "targets": self.targets,
+                    "sha256": checksum,
+                },
+            )
+            (HOME / ".latest-check").write_text(self.sid)
+            self.phase = "captured"
+            print("CAPTURED", video, checksum, flush=True)
+        except (
+            ValueError,
+            OSError,
+            KeyError,
+            TypeError,
+            subprocess.SubprocessError,
+        ) as exc:
+            self.phase = "failed"
+            print("FAILED", exc, flush=True)
+
+    def status(self):
+        if self.phase == "captured":
+            return json.loads((HOME / self.sid / "check.json").read_text())["phase"]
+        return self.phase
+
+
+def serve(targets):
+    check = Check(targets)
+
+    class Web(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def send(self, data, mime="application/json"):
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'",
+            )
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if self.headers.get("Host") != host:
+                return self.send_error(403)
+            if self.path == "/status":
+                return self.send(json.dumps({"phase": check.status()}).encode())
+            name = "mic.html" if self.path == "/" else self.path[1:]
+            if name not in (
+                "mic.html",
+                "mic.js",
+                "style.css",
+                "profile.json",
+                "audio/q2.mp3",
+            ):
+                return self.send_error(404)
+            self.send((MOCK / name).read_bytes(), mimetypes.guess_type(name)[0])
+
+        def do_POST(self):
+            if (
+                self.headers.get("Host") != host
+                or self.headers.get("Origin") != "http://" + host
+                or self.headers.get("X-Roleplay") != "mic"
+            ):
+                return self.send_error(403)
+            if self.path == "/start":
+                with check.lock:
+                    if check.phase != "idle":
+                        return self.send_error(409)
+                    check.phase = "starting"
+                    threading.Thread(target=check.run).start()
+                wait_for(lambda: check.phase != "starting", 26, "Startup timeout")
+            elif self.path == "/cancel":
+                check.cancelled.set()
+            else:
+                return self.send_error(404)
+            self.send(json.dumps({"phase": check.status()}).encode())
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Web) as http:
+        host = f"127.0.0.1:{http.server_port}"
+        print(f"http://{host}/", flush=True)
+        http.timeout = 0.5
+        deadline = time.monotonic() + 600
+        while time.monotonic() < deadline:
+            http.handle_request()
+            if check.status() in ("failed", "passed"):
+                deadline = min(deadline, time.monotonic() + 2)
+        if check.status() != "passed":
+            raise SystemExit("No completed pass")
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    try:
+        action = sys.argv[1]
+        if action == "preflight":
+            targets = sorted(set(sys.argv[2:]))
+            require(
+                targets in (["drive"], ["drive", "slack"], ["local"]),
+                "Specify drive, drive slack or local",
+            )
+            serve(targets)
+        elif action == "confirm":
+            confirm(sys.argv[2], json.load(sys.stdin))
+        elif action == "real":
+            real(sys.argv[2], json.load(sys.stdin))
+    except (
+        IndexError,
+        KeyError,
+        TypeError,
+        ValueError,
+        OSError,
+        subprocess.SubprocessError,
+    ) as exc:
+        raise SystemExit(f"BLOCKED: {exc}") from exc

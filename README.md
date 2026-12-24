@@ -5,7 +5,8 @@
 The Mac records the main display, system sound and default microphone. A temporary
 English speech recognizer on Strix receives two audio channels over SSH. The Term
 workspace shows the transcript and a manually supplied answer. No model API key
-or open network port is required.
+or inbound network access is required. The one-question check serves its page
+only on the Mac's loopback interface.
 
 ## Installation
 
@@ -30,6 +31,30 @@ For the tested NVIDIA setup install nvidia-cublas-cu12==12.4.5.8 and
 nvidia-cudnn-cu12==9.1.0.70 in ~/.roleplay-venv on Strix, then create
 ~/roleplay-desk/gpu. A file named cpu-only in the same directory forces CPU.
 Only enable GPU after a successful replay.
+
+## Required one-question check
+
+The [Codex skill](.agents/skills/roleplay-desk/SKILL.md) requires a job description
+and résumé. Practice and the mic check use the [fictional pair](mock/profile.json).
+For a real interview supply both actual documents separately. Keep them private.
+
+1. The operator checks the Mac grants and Strix Term display, then runs
+   `scripts/desk preflight drive slack` and opens its temporary URL in Chrome.
+   Use the destination scope authorized for the upcoming session.
+2. Click **Start mic check** on the mock website. Wait for **YOUR TURN** and
+   read the single line aloud. The Mac stops automatically. The browser never
+   plays a candidate answer in this mode.
+3. The operator reviews the clip, verifies the restricted Drive upload and
+   reads back the Slack link before confirming the check. **Pending** means
+   recording stopped and review or delivery is outstanding.
+4. A **Passed** check allows one matching real start through `scripts/desk real`
+   once the user asks to start and supplies both real documents. A different
+   setup, a later recording or a failed test requires another check.
+
+Follow [the operator procedure](.agents/skills/roleplay-desk/references/mic-check.md)
+for inputs, delivery evidence, retries and handoff. The skill and the real-start
+command enforce this sequence. The raw recorder controls below remain available
+for practice and diagnostics.
 
 ## Run a practice session
 
@@ -65,6 +90,7 @@ packets and retries. Some captions can be lost. Recording remains local.
 
 ```sh
 python3 -m unittest discover -s tests -p test_relay.py
+python3 -m unittest discover -s tests -p test_preflight.py
 python3 tests/mac_relay.py build/reference.wav
 python3 tests/latency.py build/reference.wav
 python3 tests/disconnect.py build/reference.wav
@@ -99,7 +125,9 @@ or an immediate spoken repetition can still lead to imperfect labels.
 
 Run tests/browser.py with Playwright 1.66.1 and /usr/bin/chromium on Strix.
 It plays all six files, tests manual and automatic turns, exercises replay and
-reset, checks a narrow viewport, and simulates a missing clip.
+reset, checks a narrow viewport, and simulates a missing clip. It also checks
+the mic page with the actual question audio and simulated controller states.
+Only a live check can verify the hardware and delivery.
 
 The speaker filter attenuates quiet mic input for captions while the computer is
 playing audio and for 250 ms afterwards. Speak after the prompt for best results.

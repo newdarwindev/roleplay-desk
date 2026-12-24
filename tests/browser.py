@@ -49,3 +49,43 @@ with sync_playwright() as pw:
     print(
         "Practice, replay, reset, subtitles, six audio tracks, mobile layout and failure handling passed"
     )
+
+# Exercise the one-turn website using the real question clip and a test-only controller.
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path="/usr/bin/chromium", headless=True)
+    page = browser.new_page()
+    root = Path(__file__).resolve().parents[1] / "mock"
+    phase = "idle"
+    starts = []
+    played = []
+
+    def handle(route):
+        name = route.request.url.split("/")[-1]
+        if name == "start":
+            starts.append(route.request.method)
+            route.fulfill(json={"phase": "listening"})
+        elif name == "status":
+            route.fulfill(json={"phase": phase})
+        elif name == "q2.mp3":
+            played.append(name)
+            route.fulfill(path=root / "audio" / name, content_type="audio/mpeg")
+        else:
+            route.fulfill(path=root / (name or "mic.html"))
+
+    page.route("http://127.0.0.1:19999/**", handle)
+    page.goto("http://127.0.0.1:19999/")
+    page.click("#begin", timeout=4000)
+    expect(page.locator("#line")).to_contain_text("rolling back")
+    expect(page.locator("#speaker")).to_contain_text("SPEAK NOW", timeout=6500)
+    expect(page.locator("#line")).to_contain_text("check the data first")
+    expect(page.locator("#begin")).to_be_disabled()
+    assert starts == ["POST"]
+    phase = "saving"
+    expect(page.locator("#state")).to_have_text("SAVING")
+    phase = "captured"
+    expect(page.locator("#state")).to_have_text("PENDING")
+    phase = "passed"
+    expect(page.locator("#state")).to_have_text("PASSED")
+    assert played == ["q2.mp3"]
+    assert page.locator("#demo").count() == 0
+    browser.close()

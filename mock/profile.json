@@ -1,0 +1,7 @@
+{
+  "fictional": true,
+  "job_description": "Backend engineer at Northwind Practice Lab. Own service reliability, diagnose latency regressions and roll out database changes safely.",
+  "resume": "Sam Lee, fictional backend engineer. Built a tracing dashboard for a Python service and tested rollback compatibility against PostgreSQL snapshots.",
+  "question": "How would you make sure that rolling back is safe for customers?",
+  "answer": "I'd check the data first."
+}

@@ -1,0 +1,226 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import call, patch
+
+from scripts import preflight as gate
+
+QUESTION = {
+    "role": "INTERVIEWER",
+    "source": 0,
+    "at": 4,
+    "text": gate.PROFILE["question"],
+}
+REPLY = {"role": "YOU", "source": 1, "at": 9, "text": gate.PROFILE["answer"]}
+SID = "20261224-000000-001"
+
+
+class PreflightTest(unittest.TestCase):
+    def test_one_live_reply(self):
+        self.assertTrue(gate.heard([QUESTION, REPLY]))
+        for events in (
+            [],
+            [QUESTION],
+            [REPLY, QUESTION | {"at": 10}],
+            [QUESTION, REPLY | {"source": 0}],
+            [QUESTION, REPLY | {"text": "I think"}],
+        ):
+            self.assertFalse(gate.heard(events))
+        for bad in (
+            [QUESTION, REPLY | {"role": "SAMPLE"}],
+            [QUESTION, QUESTION, REPLY],
+        ):
+            with self.assertRaises(ValueError):
+                gate.heard(bad)
+
+    def test_context(self):
+        for ctx in [
+            gate.PROFILE,
+            gate.PROFILE | {"fictional": False},
+            {"fictional": False, "resume": "Worked on real systems"},
+            {"fictional": False, "job_description": "Build software for clients"},
+        ]:
+            with self.assertRaises(ValueError):
+                gate.validate_context(ctx)
+
+    def test_delivery_and_single_use(self):
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch.object(gate, "HOME", Path(temp)),
+            patch.object(gate, "state", return_value=("Ready", SID)),
+            patch.object(gate, "start", return_value="test") as launch,
+        ):
+            folder = Path(temp) / SID
+            folder.mkdir()
+            (Path(temp) / ".latest-check").write_text(SID)
+            clip = folder / f"Roleplay-{SID}.mp4"
+            clip.write_bytes(b"test")
+            record = {
+                "session": SID,
+                "targets": ["drive", "slack"],
+                "phase": "captured",
+                "sha256": gate.digest(clip),
+            }
+            gate.save(folder / "check.json", record)
+            ctx = {
+                "fictional": False,
+                "resume": "Example engineering experience for testing",
+                "job_description": "Example systems role for testing",
+                "targets": record["targets"],
+            }
+            with self.assertRaises(ValueError):
+                gate.real(SID, ctx)
+            proof = {
+                "reviewed": True,
+                "session": SID,
+                "drive_url": "https://drive.google.com/file/d/test",
+                "sha256": gate.digest(clip),
+                "slack_readback": True,
+                "slack_url": "https://test.slack.com/archives/C123/p123",
+            }
+            for field in proof:
+                with self.assertRaises(ValueError):
+                    gate.confirm(SID, {k: v for k, v in proof.items() if k != field})
+            gate.confirm(SID, proof)
+            with self.assertRaises(ValueError):
+                gate.real(SID, ctx | {"targets": ["local"]})
+            with (
+                patch.object(gate, "state", return_value=("Ready", "other")),
+                self.assertRaises(ValueError),
+            ):
+                gate.real(SID, ctx)
+            clip.write_bytes(b"replaced")
+            with self.assertRaises(ValueError):
+                gate.real(SID, ctx)
+            clip.write_bytes(b"test")
+            launch.assert_not_called()
+            gate.real(SID, ctx)
+            with self.assertRaises(FileExistsError):
+                gate.real(SID, ctx)
+            launch.assert_called_once()
+            self.assertEqual((folder / "used").read_text(), "test")
+            self.assertNotIn(ctx["resume"], (folder / "check.json").read_text())
+
+    def test_mock_profile(self):
+        for key in ("resume", "job_description"):
+            self.assertTrue(gate.PROFILE[key])
+        self.assertTrue(gate.PROFILE["fictional"])
+        with patch.dict(gate.PROFILE, {"resume": ""}), self.assertRaises(ValueError):
+            gate.Check(["drive", "slack"])
+
+
+class ControllerTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        self.folder = home / SID
+        self.folder.mkdir()
+        self.latest = home / ".latest-check"
+        self.latest.write_text("older")
+        self.clip = self.folder / f"Roleplay-{SID}.mp4"
+        self.clip.write_bytes(b"sample")
+        self.status = home / "status.log"
+        self.status.write_text(f"starting Starting\ntake {SID}\nphase REC\nlog other\n")
+        self.events = self.folder / "captions.jsonl"
+        self.log = self.folder / "relay.log"
+        self.log.write_text("dropped 0\nendpoint exit 0\n")
+        self.record = self.folder / "check.json"
+        self.write_rows(QUESTION, REPLY)
+
+        def stub(name, *args, **kwargs):
+            target = patch.object(gate, name, *args, **kwargs)
+            self.addCleanup(target.stop)
+            return target.start()
+
+        stub("HOME", home)
+        stub("start", return_value=SID)
+        self.command = stub("command", side_effect=self.handle)
+        self.check = gate.Check(["drive", "slack"])
+
+    def write_rows(self, *turns):
+        status = {"role": "STATUS", "text": "Listening · CUDA"}
+        events = [status, *turns, status | {"text": "Session ended"}]
+        self.events.write_text("".join(json.dumps(row) + "\n" for row in events))
+
+    def handle(self, action, *args, **kwargs):
+        if action == "context":
+            return json.dumps(
+                {
+                    "session": SID,
+                    "question_at": "4",
+                    "response": {"phase": "ready", "text": gate.PROFILE["answer"]},
+                }
+            )
+
+    def test_capture_stops_and_waits_for_evidence(self):
+        tracks = [{"codec_type": "video", "width": 1440, "height": 934}]
+        with (
+            patch.object(
+                gate.subprocess,
+                "check_output",
+                return_value=json.dumps(
+                    {"streams": tracks + [{"codec_type": "audio"}] * 2}
+                ),
+            ),
+            patch.object(gate.subprocess, "run") as decode,
+        ):
+            self.check.run()
+        decode.assert_called_once()
+        self.assertEqual(self.check.status(), "captured")
+        self.assertEqual(self.latest.read_text(), SID)
+        self.assertEqual(
+            self.command.call_args_list,
+            [
+                call("answer", SID, "4", content=gate.PROFILE["answer"]),
+                call("context"),
+                call("stop"),
+            ],
+        )
+        self.assertEqual(
+            json.loads(self.record.read_text())["sha256"], gate.digest(self.clip)
+        )
+
+    def test_abort_stops_only_own_capture(self):
+        self.check.cancelled.set()
+        self.check.run()
+        self.assertEqual(self.check.status(), "failed")
+        self.command.assert_called_once_with("stop")
+        self.assertEqual(self.latest.read_text(), "")
+        self.assertFalse(self.record.exists())
+        self.command.reset_mock()
+        self.status.write_text("take 20261224-000000-002\nstate REC\n")
+        self.check.run()
+        self.command.assert_not_called()
+
+    def test_scripted_reply_never_completes(self):
+        self.write_rows(QUESTION, REPLY | {"role": "SAMPLE", "source": 0})
+        self.check.run()
+        self.assertEqual(self.check.status(), "failed")
+        self.command.assert_called_once_with("stop")
+        self.assertFalse(self.record.exists())
+
+    def test_bad_relay_or_absent_track(self):
+        for line in [
+            "dropped 1\nendpoint exit 0",
+            "dropped 0\nendpoint exit 1",
+            "reconnecting\ndropped 0\nendpoint exit 0",
+        ]:
+            self.log.write_text(line)
+            with self.assertRaisesRegex(ValueError, "Relay interrupted"):
+                gate.verify_capture(self.folder)
+        self.log.write_text("dropped 0\nendpoint exit 0")
+        with (
+            patch.object(
+                gate.subprocess, "check_output", return_value='{"streams":[]}'
+            ),
+            self.assertRaisesRegex(ValueError, "tracks"),
+        ):
+            gate.verify_capture(self.folder)
+
+    def test_only_requested_destinations(self):
+        proof = {"reviewed": True, "session": SID}
+        gate.evidence({"session": SID, "targets": ["local"]}, proof)
+        with self.assertRaises(ValueError):
+            gate.evidence({"session": SID, "targets": ["drive"], "sha256": "a"}, proof)
