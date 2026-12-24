@@ -1,17 +1,17 @@
 """Only a deliberate button press in the local Strix display can invoke this runner."""
 
+import codecs
+import errno
+import os
+import pty
+import secrets
+import signal
 import subprocess
 import sys
 import sysconfig
 import tempfile
-import threading
 import time
 from pathlib import Path
-
-if __package__:
-    from . import workspace
-elif __name__ != "__main__":
-    import workspace
 
 ALIASES = {
     "py": "python",
@@ -63,6 +63,7 @@ def sandbox(language, path):
         ]
     return [
         "/usr/bin/timeout",
+        "--foreground",
         "--kill-after=2",
         "30",
         "/usr/bin/prlimit",
@@ -132,66 +133,74 @@ def clipboard(code):
     return "Copied"
 
 
-def launch(language, code, desktop):
-    language = ALIASES.get(language, language)
-    if language not in RUNNERS or not code.strip() or len(code) > 8000:
-        return "Unsupported"
-    folder = tempfile.TemporaryDirectory(prefix="desk-example-")
-    source = Path(folder.name) / "snippet"
-    source.write_text(code)
-    command = [
-        "kitty",
-        "--config",
-        "NONE",
-        "--class",
-        "RoleplayExample",
-        "--title",
-        "Roleplay Desk · " + language,
-        "-o",
-        "font_size=13",
-        "-o",
-        "hide_window_decorations=yes",
-        "-o",
-        "window_padding_width=10",
-        "-o",
-        "allow_remote_control=no",
-        "-o",
-        "background=#08141e",
-        "-o",
-        "foreground=#dae9ed",
-        sys.executable,
-        "-I",
-        str(Path(__file__).resolve()),
-        language,
-        str(source),
-    ]
-    proc = subprocess.Popen(
-        command,
-        start_new_session=True,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+class Console:
+    """An isolated program with its own real PTY and no host shell."""
 
-    def cleanup():
-        proc.wait()
-        folder.cleanup()
+    def __init__(self, language, code):
+        self.language = ALIASES.get(language, language)
+        if self.language not in RUNNERS or not code.strip() or len(code) > 8000:
+            raise ValueError("Unsupported example")
+        self.key = secrets.token_hex(8)
+        self.folder = tempfile.TemporaryDirectory(prefix="desk-example-")
+        self.decode = codecs.getincrementaldecoder("utf-8")("replace")
+        path = Path(self.folder.name) / "snippet"
+        path.write_text(code)
+        self.master, slave = pty.openpty()
+        try:
+            os.set_blocking(self.master, False)
+            self.proc = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    "-u",
+                    str(Path(__file__).resolve()),
+                    self.language,
+                    str(path),
+                ],
+                start_new_session=True,
+                stdin=subprocess.DEVNULL,
+                stdout=slave,
+                stderr=slave,
+            )
+        except OSError:
+            os.close(self.master)
+            self.folder.cleanup()
+            raise
+        finally:
+            os.close(slave)
 
-    threading.Thread(target=cleanup, daemon=True).start()
-    for _ in range(40):
-        if proc.poll() is not None:
-            return "Launch failed"
-        for row in workspace.read("wmctrl", "-lpx").splitlines():
-            fields = row.split()
-            if (
-                len(fields) > 3
-                and fields[2] == str(proc.pid)
-                and "RoleplayExample" in fields[3]
-            ):
-                workspace.move(fields[0], desktop, focus=True, terminal=True)
-                return "Opened"
-        time.sleep(0.08)
-    return "Check terminal"
+    def poll(self):
+        data = bytearray()
+        eof = False
+        while len(data) < 65536:
+            try:
+                chunk = os.read(self.master, 8192)
+            except BlockingIOError:
+                break
+            except OSError as exc:
+                if exc.errno != errno.EIO:
+                    raise
+                chunk = b""
+            if not chunk:
+                eof = True
+                break
+            data.extend(chunk)
+        status = self.proc.poll() if eof else None
+        return {
+            "text": self.decode.decode(bytes(data), final=status is not None),
+            "status": status,
+        }
+
+    def close(self):
+        if self.proc.poll() is None:
+            try:
+                os.killpg(self.proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            self.proc.wait(timeout=3)
+        os.close(self.master)
+        self.folder.cleanup()
 
 
 def execute(language, path):
@@ -236,9 +245,4 @@ def execute(language, path):
 
 
 if __name__ == "__main__":
-    status = execute(sys.argv[1], Path(sys.argv[2]))
-    # Keep only the result visible. Kitty --hold would open a host shell here.
-    if sys.stdin.isatty():
-        print("\n\033[38;5;109mPress Return to close this example.\033[0m", flush=True)
-        sys.stdin.readline()
-    raise SystemExit(status)
+    raise SystemExit(execute(sys.argv[1], Path(sys.argv[2])))

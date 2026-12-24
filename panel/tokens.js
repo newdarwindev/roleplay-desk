@@ -98,3 +98,7 @@ window.glyph = (name) => {
 };
 for (const placeholder of document.querySelectorAll("[data-glyph]"))
   placeholder.replaceWith(window.glyph(placeholder.dataset.glyph));
+
+import { Terminal as ConsoleTerminal } from "@xterm/xterm";
+import { FitAddon } from "@xterm/addon-fit";
+window.xterm = { Terminal: ConsoleTerminal, FitAddon };

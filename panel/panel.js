@@ -44,7 +44,12 @@ md.renderer.rules.fence = (tokens, i) => {
   const rendered = hljs.getLanguage(language)
     ? hljs.highlight(raw, { language, ignoreIllegals: true }).value
     : md.utils.escapeHtml(raw);
-  const index = samples.push({ language, code: raw }) - 1;
+  const index =
+    samples.push({
+      language,
+      code: raw,
+      anchors: concepts.anchors(token.info),
+    }) - 1;
   const execute = runners.has(language)
     ? '<button data-action="run" title="Run this example in the adjacent isolated terminal">Execute</button>'
     : "";
@@ -113,7 +118,7 @@ function fit() {
   );
   let hi = Math.max(
     lo,
-    Math.floor(Math.min(innerHeight * 0.26, innerWidth * 0.115)),
+    Math.floor(Math.min(innerHeight * 0.16, answer.clientWidth * 0.1)),
   );
   if (layout(lo)) {
     while (lo < hi) {
@@ -144,7 +149,10 @@ answer.addEventListener("click", async (event) => {
   try {
     if (action === "run" && !runnable()) throw Error("Wait for completion");
     const result = await window.exampleAction(action, index, lastQuestion);
-    button.textContent = result;
+    if (result?.key) {
+      window.exampleTerminal.open(result);
+      button.textContent = "Opened";
+    } else button.textContent = result;
   } catch {
     button.textContent = "Unavailable";
   }
@@ -288,13 +296,7 @@ function arrange(track) {
     if (!node.textContent.trim()) node.remove();
   }
   for (const node of lines.querySelectorAll("ul:empty,ol:empty")) node.remove();
-  const palette = ["#79D8F7", "#F6C487", "#C5ACFF", "#96E4B1"];
-  const seen = new Map();
-  for (const el of lines.querySelectorAll("strong")) {
-    const term = el.textContent.toLocaleLowerCase();
-    if (!seen.has(term)) seen.set(term, palette[seen.size]);
-    if (seen.get(term)) el.style.color = seen.get(term);
-  }
+  concepts.pair(visual, lines, samples);
   if (visual.childNodes.length) content.append(visual);
   if (lines.textContent.trim()) {
     if (track) {
@@ -313,6 +315,11 @@ function arrange(track) {
 function refresh() {
   if (!latest) return;
   const s = window.selectDesk(latest);
+  window.exampleTerminal.sync(
+    latest.session,
+    latest.problem?.number || 1,
+    !!s.replay,
+  );
   const [state, label, empty] = status(s);
   const problem = s.problem || { number: 1, questions: 0 };
   at("reset-problem").disabled = !problem.can_reset || !!s.replay;
@@ -388,6 +395,9 @@ function refresh() {
         : "Wait for the complete example";
     }
   }
+  window.exampleTerminal.reserve(
+    !s.replay && samples.some((sample) => runners.has(sample.language)),
+  );
   fit();
   if (!auto) answer.scrollTop = position;
   document.fonts.ready.then(fit);

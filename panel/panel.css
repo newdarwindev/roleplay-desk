@@ -1246,3 +1246,148 @@ body[data-state="archive"] #activity {
     margin-left: 8.6rem;
   }
 }
+main:has(#terminals:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 32%);
+}
+#answer {
+  min-width: 0;
+  min-height: 0;
+}
+#terminals {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: #07141e;
+  border-left: 1px solid var(--line);
+  color: var(--quiet);
+  font: 500 0.98rem var(--mono);
+}
+#terminals .tabs,
+#console-tabs,
+#console-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+#terminals .tabs {
+  min-height: 2.55rem;
+  border-bottom: 1px solid var(--line);
+  padding: 0.28em 0.72em;
+  background: #0c1c28;
+}
+#console-tabs {
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0.38em;
+}
+#terminals button {
+  background: none;
+  border: 0;
+  border-radius: 0.35rem;
+  font: inherit;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+#terminals button[aria-selected="true"] {
+  background: #1d3444;
+  color: #d4e4ec;
+}
+#terminals button[data-result]::before {
+  content: "";
+  display: inline-block;
+  width: 0.48em;
+  height: 0.48em;
+  border-radius: 50%;
+  background: var(--mint);
+}
+#terminals button[data-result="running"]::before {
+  background: #f6c487;
+  animation: pulse 1s infinite;
+}
+#terminals button[data-result="failed"]::before {
+  background: #f39690;
+}
+#consoles {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+}
+.terminal-pane,
+#console-hint {
+  position: absolute;
+  inset: 1rem;
+  overflow: clip;
+}
+#console-hint {
+  justify-content: center;
+  flex-direction: column;
+  font:
+    500 1.08rem "Inter Variable",
+    sans-serif;
+  text-align: center;
+  color: #6d8897;
+}
+#console-hint svg {
+  font-size: 2rem;
+}
+#terminals .xterm {
+  height: 100%;
+}
+@media (max-width: 1000px) {
+  main:has(#terminals:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 37%);
+  }
+}
+
+/* Muted Nord syntax. Shared tones connect exact literals and KaTeX glyphs. */
+#answer pre .hljs {
+  color: #d1dce5;
+}
+.hljs-number,
+.hljs-literal,
+.hljs-symbol {
+  color: #d0c6d9;
+}
+.hljs-keyword,
+.hljs-built_in,
+.hljs-name,
+.hljs-type {
+  color: #adc8db;
+}
+.hljs-string,
+.hljs-regexp {
+  color: #c1d8c7;
+}
+.hljs-title,
+.hljs-params,
+.hljs-attr {
+  color: #bdcfda;
+}
+.hljs-comment {
+  color: #879eaf;
+  font-style: italic;
+}
+#visual [data-concept] {
+  --tint: color-mix(in srgb, var(--tone) 18%, #091721);
+  color: var(--tone);
+  background: var(--tint);
+  box-shadow:
+    0 0 0 0.055em var(--tint),
+    0 0 0 0.074em color-mix(in srgb, var(--tone) 42%, #091721);
+  border-radius: 0.082em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+#visual mark[data-concept] {
+  font: inherit;
+}
+#visual mark[data-concept] * {
+  color: inherit;
+}
+#visual .example pre {
+  line-height: 1.37;
+}

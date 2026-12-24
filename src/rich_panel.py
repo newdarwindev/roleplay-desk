@@ -34,9 +34,31 @@ class Display:
         self.reply = {}
         self.samples = []
         self.rendered = None
+        self.consoles = {}
+        self.problem = None
+        page.expose_binding("terminalControl", self.terminal)
         page.expose_binding("exampleAction", self.button)
         page.expose_binding("readArchive", self.archive)
         page.expose_binding("resetProblem", self.reset)
+
+    def close_consoles(self):
+        while self.consoles:
+            _, console = self.consoles.popitem()
+            console.close()
+
+    def terminal(self, source, action, key):
+        if (
+            not self.local(source)
+            or not isinstance(key, str)
+            or key not in self.consoles
+        ):
+            return None
+        if action not in ("read", "close"):
+            return None
+        result = self.consoles[key].poll() if action == "read" else None
+        if not result or result["status"] is not None:
+            self.consoles.pop(key).close()
+        return result
 
     def reset(self, source, sid, number):
         if not self.local(source):
@@ -71,7 +93,11 @@ class Display:
         if action == "copy":
             return examples.clipboard(item["code"])
         if action == "run":
-            return examples.launch(item["language"], item["code"], self.desktop)
+            if len(self.consoles) >= 4:
+                return "Four running"
+            console = examples.Console(item["language"], item["code"])
+            self.consoles[console.key] = console
+            return {"key": console.key, "language": console.language}
         return "Unavailable"
 
     def archive(self, source, action, value):
@@ -116,6 +142,9 @@ class Display:
         state.pop("display", None)
         sid = state["session"]
         root = Path("sessions") / sid
+        if sid != self.current or self.problem != state["problem"]["number"]:
+            self.close_consoles()
+            self.problem = state["problem"]["number"]
         if sid != self.current:
             self.current = sid
             self.profile = None
@@ -164,7 +193,7 @@ def main():
         tempfile.TemporaryDirectory(prefix="roleplay-ui-") as profile,
         sync_playwright() as pw,
     ):
-        # The isolated app window asks XFCE for system borders, then workspace.tile
+        # The isolated app window asks XFCE for system borders, then workspace.maximize
         # removes those borders without removing the user's toolbar.
         configure_profile(profile)
         ctx = pw.chromium.launch_persistent_context(
@@ -186,6 +215,7 @@ def main():
                 "--no-first-run",
             ],
         )
+        display = None
         try:
             for _ in range(45):
                 page = next((p for p in ctx.pages if p.url == URL), None)
@@ -219,6 +249,8 @@ def main():
                         workspace.move(window[0], desktop)
                 page.wait_for_timeout(160 if desk.session() else 350)
         finally:
+            if display:
+                display.close_consoles()
             marker.unlink(missing_ok=True)
             ctx.close()
 

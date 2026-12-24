@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="node_modules/katex/dist/katex.min.css" />
     <link
       rel="stylesheet"
-      href="node_modules/@highlightjs/cdn-assets/styles/github-dark.min.css"
+      href="node_modules/@highlightjs/cdn-assets/styles/nord.min.css"
     />
     <link
       rel="stylesheet"
@@ -25,6 +25,7 @@
       rel="stylesheet"
       href="node_modules/@fontsource-variable/jetbrains-mono/index.css"
     />
+    <link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css" />
     <link rel="stylesheet" href="panel.css" />
   </head>
   <body>
@@ -125,6 +126,26 @@
     </dialog>
     <main>
       <article id="answer" aria-label="Suggested answer" tabindex="0"></article>
+      <aside id="terminals" hidden aria-label="Example terminals">
+        <div class="tabs">
+          <i data-glyph="Terminal"></i>
+          <div id="console-tabs" role="tablist"></div>
+          <button
+            id="close-console"
+            title="Close selected terminal"
+            aria-label="Close terminal"
+            hidden
+          >
+            <i data-glyph="X"></i>
+          </button>
+        </div>
+        <div id="consoles">
+          <div id="console-hint">
+            <i data-glyph="Terminal"></i
+            ><span>Execute opens an isolated terminal here</span>
+          </div>
+        </div>
+      </aside>
     </main>
     <script src="node_modules/markdown-it/dist/browser/markdown-it.umd.min.js"></script>
     <script src="node_modules/katex/dist/katex.min.js"></script>
@@ -135,6 +156,8 @@
     <script src="instruments.js"></script>
     <script src="archive.js"></script>
     <script src="karaoke.js"></script>
+    <script src="terminals.js"></script>
+    <script src="concepts.js"></script>
     <script src="panel.js"></script>
   </body>
 </html>

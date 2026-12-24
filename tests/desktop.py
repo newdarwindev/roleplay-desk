@@ -80,7 +80,7 @@ def desktop():
                 return tuple(map(int, row.split()[2:6]))
 
             x, _y, w, h = rectangle(window[0])
-            assert x < 10 and 1260 <= w <= 1330 and h > 1000, placement
+            assert x < 10 and w == 1920 and h == 1080, placement
             assert "_NET_WM_STATE_FULLSCREEN" not in workspace.read(
                 "xprop", "-id", window[0], "_NET_WM_STATE"
             )
@@ -99,16 +99,18 @@ def desktop():
             assert clip == display.samples[0]["code"]
             page.click('[data-action="run"]')
             expect(page.locator('[data-action="run"]')).to_have_text("Opened")
-            windows = [
-                r
-                for r in workspace.read("wmctrl", "-lpx").splitlines()
-                if "RoleplayExample" in r
-            ]
-            assert len(windows) == 1 and windows[0].split()[1] == target, windows
-            page.wait_for_timeout(200)
-            tx, _ty, tw, th = rectangle(windows[0].split()[0])
-            assert tx >= x + w - 2 and tx + tw <= 1922 and th > 990, (x, w, tx, tw, th)
-            # Capture only this isolated Xvfb fixture, with a real running Kitty.
+            expect(page.locator("#console-tabs button")).to_have_count(1)
+            expect(page.locator("#console-tabs button")).to_have_attribute(
+                "data-result", "done"
+            )
+            expect(page.locator(".xterm-rows")).to_contain_text("{3}")
+            assert page.evaluate("""()=>{
+                const t=document.getElementById('terminals').getBoundingClientRect();
+                const h=document.querySelector("header").getBoundingClientRect();
+                const a=document.getElementById('answer').getBoundingClientRect();
+                return t.left>=a.right&&t.top>=h.bottom&&t.width>550&&t.right<=innerWidth;
+            }""")
+            # Capture only this isolated Xvfb fixture, including the real PTY.
             if os.environ.get("ROLEPLAY_GUIDE"):
                 page.wait_for_timeout(700)
                 workspace.run(
@@ -119,7 +121,15 @@ def desktop():
                 )
             keys = rich_panel.shortcut()
             try:
-                workspace.run("wmctrl", "-ia", windows[0].split()[0])
+                page.click('[data-action="run"]')
+                expect(page.locator("#console-tabs button")).to_have_count(2)
+                expect(page.locator("#console-tabs button").last).to_have_attribute(
+                    "data-result", "done"
+                )
+                page.click(".terminal-pane:visible")
+                page.keyboard.press("Enter")
+                expect(page.locator("#console-tabs button")).to_have_count(1)
+                page.click(".terminal-pane:visible")
                 workspace.run("xdotool", "key", "ctrl+alt+p")
                 for _ in range(35):
                     if rich_panel.desk.context()["problem"]["number"] == 2:
@@ -146,18 +156,9 @@ def desktop():
             finally:
                 keys.terminate()
                 keys.wait(timeout=3)
-            # Closing the terminal must leave the desk window and the selected workspace intact.
-            workspace.run("wmctrl", "-ia", windows[0].split()[0])
-            workspace.run("xdotool", "windowfocus", "--sync", windows[0].split()[0])
-            page.wait_for_timeout(170)
-            workspace.run("xdotool", "key", "--clearmodifiers", "Return")
-            for _ in range(40):
-                if windows[0].split()[0] not in workspace.read("wmctrl", "-lpx"):
-                    break
-                page.wait_for_timeout(80)
-            assert windows[0].split()[0] not in workspace.read("wmctrl", "-lpx"), (
-                "Return must close the example"
-            )
+            expect(page.locator("#terminals")).to_be_hidden()
+            expect(page.locator("#console-tabs button")).to_have_count(0)
+            assert rich_panel.find_window()[1] == target
             emit("YOU", "A live reply")
             emit("STATUS", "Session ended")
             logbook.save(sid, root, final=True)
@@ -174,7 +175,7 @@ def desktop():
             page.click("#return-live")
             expect(page.locator("#phase")).to_contain_text("Recording stopped")
             print(
-                "Native display, dedicated XFCE workspace, clipboard, new Kitty, history and read-only playback passed"
+                "Native display, dedicated XFCE workspace, clipboard, two isolated PTYs, reset shortcuts, history and read-only playback passed"
             )
         finally:
             ctx.close()

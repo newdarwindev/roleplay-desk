@@ -60,27 +60,25 @@ def area(desktop):
     return (0, 0, int(size[1]), int(size[2]))
 
 
-def tile(window, desktop, *, terminal=False):
+def maximize(window, desktop):
     x, y, width, height = area(desktop)
-    split = round(width * 0.68)
-    left, w = (x + split + 3, width - split - 3) if terminal else (x, split - 3)
     run("wmctrl", "-ir", window, "-b", "remove,fullscreen")
     run("wmctrl", "-ir", window, "-b", "remove,maximized_vert,maximized_horz")
     # xfwm ignores CARDINAL hints. Send the real Motif property type using
     # distribution Python, which also supplies python3-xlib for the shortcut.
     run("/usr/bin/python3", "-B", __file__, "--borderless", window)
     time.sleep(0.07)
-    run("wmctrl", "-ir", window, "-e", f"0,{left},{y},{w},{height}")
+    run("wmctrl", "-ir", window, "-e", f"0,{x},{y},{width},{height}")
     time.sleep(0.06)
-    run("wmctrl", "-ir", window, "-b", "add,maximized_vert")
+    run("wmctrl", "-ir", window, "-b", "add,maximized_vert,maximized_horz")
 
 
-def move(window, desktop, *, focus=False, terminal=False):
+def move(window, desktop, *, focus=False):
     run("wmctrl", "-ir", window, "-t", desktop)
     if focus:
         run("wmctrl", "-s", desktop)
         run("wmctrl", "-ia", window)
-    tile(window, desktop, terminal=terminal)
+    maximize(window, desktop)
 
 
 def borderless(window):
