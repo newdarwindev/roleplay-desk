@@ -2,6 +2,7 @@
 
 import json
 import secrets
+import shutil
 import struct
 import subprocess
 import sys
@@ -16,23 +17,39 @@ from scripts.questions import question
 
 def transcribe(client, item):
     filename = ROOT / "mock/audio/short" / (item["id"] + ".mp3")
-    pcm = subprocess.check_output(
-        [
-            "ffmpeg",
-            "-nostdin",
-            "-v",
-            "error",
-            "-i",
-            str(filename),
-            "-ac",
-            "1",
-            "-ar",
-            "16000",
-            "-f",
-            "s16le",
-            "-",
-        ]
-    ) + bytes(38400)
+    if shutil.which("ffmpeg"):
+        pcm = subprocess.check_output(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-i",
+                str(filename),
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                "-f",
+                "s16le",
+                "-",
+            ]
+        )
+    else:
+        import av
+
+        resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
+        with av.open(str(filename)) as audio:
+            chunks = [
+                part.to_ndarray().tobytes()
+                for frame in audio.decode(audio=0)
+                for part in resampler.resample(frame)
+            ]
+            chunks.extend(
+                part.to_ndarray().tobytes() for part in resampler.resample(None)
+            )
+            pcm = b"".join(chunks)
+    pcm += bytes(38400)
     rows = []
     for offset in range(0, len(pcm), 48000):
         block = pcm[offset : offset + 48000]

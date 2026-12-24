@@ -9,7 +9,9 @@ dest="$root/releases/$revision"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$UID}"
 export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
 export DISPLAY="${DISPLAY:-:0}"
-for tool in avahi-publish-address systemctl ip openssl npm chromium xclip kitty wmctrl xfconf-query bwrap node gcc g++ sqlite3 ffmpeg prlimit; do command -v "$tool" >/dev/null; done
+for tool in avahi-publish-address systemctl ip openssl npm chromium xclip kitty wmctrl xfconf-query bwrap node gcc g++ sqlite3 prlimit; do
+  command -v "$tool" >/dev/null || { echo "Missing Strix dependency: $tool" >&2; exit 1; }
+done
 test -x "$HOME/.roleplay-venv/bin/python"
 test -e "$HOME/roleplay-desk/reference.wav"
 mkdir -p "$HOME/.config/autostart" "$HOME/.config/systemd/user" "$root/releases" "$HOME/roleplay-desk" build
