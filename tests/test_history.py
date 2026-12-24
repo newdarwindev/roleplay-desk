@@ -111,6 +111,15 @@ class BankTest(unittest.TestCase):
         self.assertEqual(sum(q["detail"].startswith("$$") for q in data), 80)
         for item in data:
             self.assertEqual(questions.choose(item["id"]), item)
+            spoken = item["prose"].replace("*", "").replace("`", "")
+            self.assertEqual(spoken, item["answer"])
+            self.assertIn("**", item["prose"])
+            self.assertIn("*", item["prose"].replace("**", ""))
+            self.assertLessEqual(len(spoken.split()), 26)
+            self.assertIn(item["prose"], questions.response(item))
+            if item["detail"].startswith("```"):
+                self.assertIn("O(", item["cost"])
+                self.assertIn(item["cost"], questions.response(item))
             self.assertGreater((clips / (item["id"] + ".mp3")).stat().st_size, 4000)
             question = {
                 "role": "INTERVIEWER",

@@ -3,700 +3,820 @@
     "id": "001",
     "topic": "Evaluation",
     "question": "What does precision measure?",
-    "answer": "Precision is the fraction of predicted positives that are correct.",
-    "detail": "$$\\mathrm{Precision}=\\frac{TP}{TP+FP}$$"
+    "answer": "Precision is the share of predicted positives that are correct.",
+    "detail": "$$\\textcolor{#79D8F7}{\\mathrm{Precision}}=\\frac{TP}{\\textcolor{#F6C487}{TP+FP}}$$",
+    "prose": "**Precision** is the *share* of **predicted positives** that are correct."
   },
   {
     "id": "002",
     "topic": "Evaluation",
     "question": "What does recall measure?",
-    "answer": "Recall is the fraction of actual positives we find.",
-    "detail": "$$\\mathrm{Recall}=\\frac{TP}{TP+FN}$$"
+    "answer": "Recall is the share of actual positives we catch.",
+    "detail": "$$\\textcolor{#79D8F7}{\\mathrm{Recall}}=\\frac{TP}{\\textcolor{#F6C487}{TP+FN}}$$",
+    "prose": "**Recall** is the *share* of **actual positives** we catch."
   },
   {
     "id": "003",
     "topic": "Evaluation",
     "question": "How does the F one score combine precision and recall?",
-    "answer": "It takes their harmonic mean.",
-    "detail": "$$F_1=\\frac{2PR}{P+R}$$"
+    "answer": "I take the harmonic mean of precision and recall.",
+    "detail": "$$F_1=\\frac{2\\textcolor{#79D8F7}{P}\\textcolor{#F6C487}{R}}{\\textcolor{#79D8F7}{P}+\\textcolor{#F6C487}{R}}$$",
+    "prose": "I take the *harmonic mean* of **precision** and **recall**."
   },
   {
     "id": "004",
     "topic": "Evaluation",
     "question": "What does specificity measure?",
-    "answer": "It’s the fraction of actual negatives correctly rejected.",
-    "detail": "$$\\mathrm{Specificity}=\\frac{TN}{TN+FP}$$"
+    "answer": "Specificity measures how often we correctly reject actual negatives.",
+    "detail": "$$\\textcolor{#79D8F7}{\\mathrm{Specificity}}=\\frac{TN}{\\textcolor{#F6C487}{TN+FP}}$$",
+    "prose": "**Specificity** measures how often we *correctly reject* **actual negatives**."
   },
   {
     "id": "005",
     "topic": "Evaluation",
     "question": "When is balanced accuracy useful?",
-    "answer": "It weights each class equally when classes are imbalanced.",
-    "detail": "$$\\mathrm{BA}=\\frac{\\mathrm{Recall}+\\mathrm{Specificity}}{2}$$"
+    "answer": "For imbalanced classes, I give recall and specificity equal weight.",
+    "detail": "$$\\mathrm{BA}=\\frac{\\textcolor{#79D8F7}{\\mathrm{Recall}}+\\textcolor{#F6C487}{\\mathrm{Specificity}}}{2}$$",
+    "prose": "For imbalanced classes, I give **recall** and **specificity** *equal weight*."
   },
   {
     "id": "006",
     "topic": "Evaluation",
     "question": "How do you calculate the false positive rate?",
-    "answer": "Divide false positives by all actual negatives.",
-    "detail": "$$\\mathrm{FPR}=\\frac{FP}{FP+TN}$$"
+    "answer": "I divide false positives by all actual negatives.",
+    "detail": "$$\\mathrm{FPR}=\\frac{\\textcolor{#79D8F7}{FP}}{\\textcolor{#F6C487}{FP+TN}}$$",
+    "prose": "I *divide* **false positives** by all **actual negatives**."
   },
   {
     "id": "007",
     "topic": "Evaluation",
     "question": "How do you compute the Brier score?",
-    "answer": "Average the squared probability errors.",
-    "detail": "$$\\mathrm{BS}=\\frac{1}{n}\\sum_{i=1}^{n}(p_i-y_i)^2$$"
+    "answer": "I average the squared gap between each predicted probability and its binary outcome.",
+    "detail": "$$\\mathrm{BS}=\\frac1n\\sum_i(\\textcolor{#79D8F7}{p_i}-\\textcolor{#F6C487}{y_i})^2$$",
+    "prose": "I *average the squared gap* between each **predicted probability** and its **binary outcome**."
   },
   {
     "id": "008",
     "topic": "Evaluation",
     "question": "What does perfect binary calibration mean?",
-    "answer": "Predicted probabilities match observed event rates.",
-    "detail": "$$\\Pr(Y=1\\mid\\hat p=p)=p$$"
+    "answer": "For each predicted probability, the observed event rate should match it.",
+    "detail": "$$\\textcolor{#F6C487}{\\Pr(Y=1\\mid \\hat p=p)}=\\textcolor{#79D8F7}{p}$$",
+    "prose": "For each **predicted probability**, the **observed event rate** should *match* it."
   },
   {
     "id": "009",
     "topic": "Evaluation",
     "question": "What does the area under the ROC curve measure?",
-    "answer": "It measures how well scores rank positives above negatives.",
-    "detail": "$$\\mathrm{AUC}=\\Pr(s_+>s_-)+\\tfrac12\\Pr(s_+=s_-)$$"
+    "answer": "It measures how often a positive outranks a negative, giving ties half credit.",
+    "detail": "$$\\mathrm{AUC}=\\Pr(\\textcolor{#79D8F7}{s_+} > \\textcolor{#F6C487}{s_-})+\\tfrac12\\Pr(\\textcolor{#79D8F7}{s_+}=\\textcolor{#F6C487}{s_-})$$",
+    "prose": "It measures how often a **positive** outranks a **negative**, giving ties *half credit*."
   },
   {
     "id": "010",
     "topic": "Evaluation",
     "question": "How do you define precision at five?",
-    "answer": "Count relevant results in the first five and divide by five.",
-    "detail": "$$P@5=\\frac{1}{5}\\sum_{i=1}^{5}\\mathbf{1}[\\text{relevant}_i]$$"
+    "answer": "I count the relevant results in the top five and divide by five.",
+    "detail": "$$P@5=\\frac{\\textcolor{#79D8F7}{\\sum_{i=1}^{5}\\mathbf{1}[\\mathrm{relevant}_i]}}{\\textcolor{#F6C487}{5}}$$",
+    "prose": "I count the **relevant results** in the **top five** and *divide by five*."
   },
   {
     "id": "011",
     "topic": "Evaluation",
     "question": "What does mean reciprocal rank reward?",
-    "answer": "It rewards finding the first relevant result early.",
-    "detail": "$$\\mathrm{MRR}=\\frac{1}{Q}\\sum_{q=1}^Q\\frac{1}{r_q}$$"
+    "answer": "I average the reciprocal of the first relevant rank across queries. Earlier hits count more.",
+    "detail": "$$\\mathrm{MRR}=\\frac1{\\textcolor{#F6C487}{Q}}\\sum_q\\frac{1}{\\textcolor{#79D8F7}{r_q}}$$",
+    "prose": "I average the *reciprocal* of the **first relevant rank** across **queries**. Earlier hits count more."
   },
   {
     "id": "012",
     "topic": "Evaluation",
     "question": "How does discounted cumulative gain treat lower ranks?",
-    "answer": "It discounts relevance as rank increases.",
-    "detail": "$$\\mathrm{DCG}@k=\\sum_{i=1}^{k}\\frac{2^{g_i}-1}{\\log_2(i+1)}$$"
+    "answer": "I divide each gain by a growing rank penalty, so lower results contribute less.",
+    "detail": "$$\\mathrm{DCG}@k=\\sum_{i=1}^k\\frac{\\textcolor{#79D8F7}{2^{g_i}-1}}{\\textcolor{#F6C487}{\\log_2(i+1)}}$$",
+    "prose": "I divide each **gain** by a *growing* **rank penalty**, so lower results contribute less."
   },
   {
     "id": "013",
     "topic": "Evaluation",
     "question": "What does pass at one estimate?",
-    "answer": "The chance that one generated solution passes the tests.",
-    "detail": "$$\\widehat{\\mathrm{pass@1}}=\\frac{\\text{passing samples}}{\\text{total samples}}$$"
+    "answer": "I estimate single-try success by dividing passing samples by total samples.",
+    "detail": "$$\\widehat{\\mathrm{pass@1}}=\\frac{\\textcolor{#79D8F7}{\\text{passing samples}}}{\\textcolor{#F6C487}{\\text{total samples}}}$$",
+    "prose": "I estimate *single-try success* by dividing **passing samples** by **total samples**."
   },
   {
     "id": "014",
     "topic": "Evaluation",
     "question": "How do you compute the standard error of a sample mean?",
-    "answer": "Divide the sample standard deviation by the square root of sample size.",
-    "detail": "$$\\widehat{SE}(\\bar{x})=\\frac{s}{\\sqrt n}$$"
+    "answer": "For independent observations, I divide the sample standard deviation by the square root of sample size.",
+    "detail": "$$\\widehat{SE}(\\bar x)=\\frac{\\textcolor{#79D8F7}{s}}{\\textcolor{#F6C487}{\\sqrt n}}$$",
+    "prose": "For independent observations, I *divide* the **sample standard deviation** by the **square root of sample size**."
   },
   {
     "id": "015",
     "topic": "Evaluation",
     "question": "How can you compare two models on the same prompts?",
-    "answer": "I average the paired differences across prompts.",
-    "detail": "$$\\bar d=\\frac{1}{n}\\sum_{i=1}^{n}(s_{A,i}-s_{B,i})$$"
+    "answer": "For each prompt, I subtract model B’s score from model A’s, then average the differences.",
+    "detail": "$$\\bar d=\\frac1n\\sum_i(\\textcolor{#F6C487}{s_{A,i}}-\\textcolor{#79D8F7}{s_{B,i}})$$",
+    "prose": "For each prompt, I subtract **model B’s score** from **model A’s**, then *average the differences*."
   },
   {
     "id": "016",
     "topic": "Evaluation",
     "question": "What is the effect of changing a decision threshold?",
-    "answer": "Raising the threshold can only reduce or preserve recall.",
-    "detail": "$$\\widehat y=\\mathbf 1[p\\geq t]$$"
+    "answer": "I predict positive when the score reaches the threshold. Raising it can filter out weaker positives.",
+    "detail": "$$\\hat y=\\mathbf 1[\\textcolor{#79D8F7}{p}\\ge \\textcolor{#F6C487}{t}]$$",
+    "prose": "I predict positive when the **score** reaches the **threshold**. Raising it can *filter out* weaker positives."
   },
   {
     "id": "017",
     "topic": "Evaluation",
     "question": "How would you check for overlap between evaluation and training IDs?",
-    "answer": "I intersect the two sets of identifiers.",
-    "detail": "```python\ntrain = {1, 2, 3}\nevaluation = {3, 4}\nprint(train & evaluation)\n```"
+    "answer": "I intersect the sets. Expected work scales with the smaller set, and memory with the shared IDs.",
+    "detail": "```python\ntrain = {1, 2, 3}\nevaluation = {3, 4}\nprint(train & evaluation)\n```",
+    "prose": "I *intersect* the sets. **Expected work** scales with the smaller set, and **memory** with the shared IDs.",
+    "cost": "$$\\textcolor{#79D8F7}{\\mathbb E[T]}=O(\\min(n,m)),\\quad \\textcolor{#F6C487}{S}=O(k)$$"
   },
   {
     "id": "018",
     "topic": "Evaluation",
     "question": "How do you compute exact match accuracy?",
-    "answer": "I average the equality checks across examples.",
-    "detail": "```python\npred = [\"yes\", \"no\", \"no\"]\ngold = [\"yes\", \"yes\", \"no\"]\nhits = [a == b for a, b in zip(pred, gold)]\nprint(sum(hits) / len(hits))\n```"
+    "answer": "I compare each pair with zip. Time and memory grow linearly because I store every match.",
+    "detail": "```python\npred = [\"yes\", \"no\", \"no\"]\ngold = [\"yes\", \"yes\", \"no\"]\nhits = [a == b for a, b in zip(pred, gold)]\nprint(sum(hits) / len(hits))\n```",
+    "prose": "I *compare* each pair with `zip`. **Time** and **memory** grow linearly because I store every match.",
+    "cost": "$$\\textcolor{#79D8F7}{T}=O(n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
     "id": "019",
     "topic": "Evaluation",
     "question": "How would you summarize scores across equally important tasks?",
-    "answer": "I average the individual task means.",
-    "detail": "```python\nfrom statistics import mean\ntasks = [[0.8, 0.9], [0.5]]\nprint(mean(map(mean, tasks)))\n```"
+    "answer": "I average task means equally. Work scales with all scores, and extra space stays constant for fixed-precision inputs.",
+    "detail": "```python\nfrom statistics import mean\ntasks = [[0.8, 0.9], [0.5]]\nprint(mean(map(mean, tasks)))\n```",
+    "prose": "I *average* task means equally. **Work** scales with all scores, and **extra space** stays constant for fixed-precision inputs.",
+    "cost": "$$\\textcolor{#79D8F7}{T}=O(n),\\quad \\textcolor{#F6C487}{S}=O(1)$$"
   },
   {
     "id": "020",
     "topic": "Evaluation",
     "question": "How do you sample evaluation cases with replacement?",
-    "answer": "I draw a bootstrap sample using repeated random choices.",
-    "detail": "```python\nfrom random import Random\nscores = [1, 0, 1, 1]\nprint(Random(7).choices(scores, k=len(scores)))\n```"
+    "answer": "I use choices to sample with replacement. Expected work and output size both grow linearly with the number of draws.",
+    "detail": "```python\nfrom random import Random\nscores = [1, 0, 1, 1]\nprint(Random(7).choices(scores, k=len(scores)))\n```",
+    "prose": "I use `choices` to *sample with replacement*. **Expected work** and **output size** both grow linearly with the number of draws.",
+    "cost": "$$\\textcolor{#79D8F7}{\\mathbb E[T]}=O(n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
     "id": "021",
     "topic": "Machine learning",
     "question": "What is the gradient descent update rule?",
-    "answer": "I step against the gradient scaled by the learning rate.",
-    "detail": "$$\\theta_{t+1}=\\theta_t-\\eta\\nabla L(\\theta_t)$$"
+    "answer": "I subtract the gradient scaled by the learning rate from the current weights.",
+    "detail": "$$\\theta_{t+1}=\\theta_t-\\textcolor{#F6C487}{\\eta}\\textcolor{#79D8F7}{\\nabla L(\\theta_t)}$$",
+    "prose": "I *subtract* the **gradient** scaled by the **learning rate** from the current weights."
   },
   {
     "id": "022",
     "topic": "Machine learning",
     "question": "What does the sigmoid function do?",
-    "answer": "It maps any real score to a value between zero and one.",
-    "detail": "$$\\sigma(z)=\\frac{1}{1+e^{-z}}$$"
+    "answer": "The sigmoid squashes a real score into a probability between zero and one.",
+    "detail": "$$\\textcolor{#F6C487}{\\sigma(z)}=\\frac{1}{1+e^{-\\textcolor{#79D8F7}{z}}}$$",
+    "prose": "The sigmoid *squashes* a **real score** into a **probability** between zero and one."
   },
   {
     "id": "023",
     "topic": "Machine learning",
     "question": "How does softmax convert scores into probabilities?",
-    "answer": "It normalizes the exponentials of the scores.",
-    "detail": "$$p_i=\\frac{e^{z_i}}{\\sum_j e^{z_j}}$$"
+    "answer": "I divide each exponentiated score by their sum, so the probabilities add up to one.",
+    "detail": "$$p_i=\\frac{\\textcolor{#79D8F7}{e^{z_i}}}{\\textcolor{#F6C487}{\\sum_j e^{z_j}}}$$",
+    "prose": "I divide each **exponentiated score** by **their sum**, so the probabilities *add up to one*."
   },
   {
     "id": "024",
     "topic": "Machine learning",
     "question": "Why subtract the maximum score before softmax?",
-    "answer": "It prevents overflow without changing the probabilities.",
-    "detail": "$$\\mathrm{softmax}(z)=\\mathrm{softmax}(z-\\max_j z_j)$$"
+    "answer": "Subtracting the maximum prevents overflow while preserving the probabilities.",
+    "detail": "$$\\textcolor{#F6C487}{\\mathrm{softmax}(z)}=\\mathrm{softmax}(z-\\textcolor{#79D8F7}{\\max_j z_j})$$",
+    "prose": "Subtracting the **maximum** prevents overflow while *preserving* the **probabilities**."
   },
   {
     "id": "025",
     "topic": "Machine learning",
     "question": "What does ridge regression penalize?",
-    "answer": "It penalizes the sum of squared coefficients.",
-    "detail": "$$L_{\\text{ridge}}=\\mathrm{MSE}+\\lambda\\sum_j w_j^2$$"
+    "answer": "Ridge adds a squared weight penalty to prediction error, shrinking large weights.",
+    "detail": "$$L_{\\mathrm{ridge}}=\\textcolor{#F6C487}{\\mathrm{MSE}}+\\textcolor{#79D8F7}{\\lambda\\sum_j w_j^2}$$",
+    "prose": "Ridge adds a **squared weight penalty** to **prediction error**, *shrinking* large weights."
   },
   {
     "id": "026",
     "topic": "Machine learning",
     "question": "Why use an L one penalty?",
-    "answer": "It encourages sparse weights and can remove features.",
-    "detail": "$$L_{\\mathrm{L1}}=L+\\lambda\\sum_j\\lvert w_j\\rvert$$"
+    "answer": "Adding the absolute weight penalty to the loss can drive weak coefficients exactly to zero.",
+    "detail": "$$L_1=\\textcolor{#F6C487}{L}+\\textcolor{#79D8F7}{\\lambda\\sum_j\\lvert w_j\\rvert}$$",
+    "prose": "Adding the **absolute weight penalty** to the **loss** can drive weak coefficients *exactly to zero*."
   },
   {
     "id": "027",
     "topic": "Machine learning",
     "question": "When would you prefer mean absolute error?",
-    "answer": "I use it to limit the influence of large errors.",
-    "detail": "$$\\mathrm{MAE}=\\frac1n\\sum_i\\lvert y_i-\\hat y_i\\rvert$$"
+    "answer": "I average absolute errors across examples when I want outliers to have linear influence.",
+    "detail": "$$\\mathrm{MAE}=\\frac{1}{\\textcolor{#F6C487}{n}}\\sum_i \\textcolor{#79D8F7}{\\lvert y_i-\\hat y_i\\rvert}$$",
+    "prose": "I average **absolute errors** across **examples** when I want outliers to have *linear influence*."
   },
   {
     "id": "028",
     "topic": "Machine learning",
     "question": "How do you standardize a feature?",
-    "answer": "Subtract the training mean and divide by the training standard deviation.",
-    "detail": "$$z=\\frac{x-\\mu_{\\text{train}}}{\\sigma_{\\text{train}}}$$"
+    "answer": "I subtract the training mean and divide by the training standard deviation.",
+    "detail": "$$z=\\frac{x-\\textcolor{#79D8F7}{\\mu_{\\mathrm{train}}}}{\\textcolor{#F6C487}{\\sigma_{\\mathrm{train}}}}$$",
+    "prose": "I *subtract* the **training mean** and *divide* by the **training standard deviation**."
   },
   {
     "id": "029",
     "topic": "Machine learning",
     "question": "What is the binary cross entropy loss?",
-    "answer": "It penalizes confident wrong predictions heavily.",
-    "detail": "$$\\ell=-y\\log p-(1-y)\\log(1-p)$$"
+    "answer": "I take the negative log of the probability assigned to the observed positive or negative class.",
+    "detail": "$$\\ell=-\\textcolor{#79D8F7}{y\\log p}-\\textcolor{#F6C487}{(1-y)\\log(1-p)}$$",
+    "prose": "I take the *negative log* of the probability assigned to the observed **positive** or **negative** class."
   },
   {
     "id": "030",
     "topic": "Machine learning",
     "question": "What does a rectified linear unit return?",
-    "answer": "It returns the positive part of its input.",
-    "detail": "$$\\mathrm{ReLU}(x)=\\max(0,x)$$"
+    "answer": "I take the larger of zero and the input.",
+    "detail": "$$\\mathrm{ReLU}(x)=\\max(\\textcolor{#79D8F7}{0},\\textcolor{#F6C487}{x})$$",
+    "prose": "I take the *larger* of **zero** and the **input**."
   },
   {
     "id": "031",
     "topic": "Machine learning",
     "question": "How does dropout preserve the expected activation during training?",
-    "answer": "I scale surviving activations by the inverse keep probability.",
-    "detail": "$$\\tilde{x}=\\frac{mx}{1-p},\\qquad m\\sim\\mathrm{Bernoulli}(1-p)$$"
+    "answer": "I apply a random mask, then divide by the keep probability to preserve the mean.",
+    "detail": "$$\\tilde x=\\frac{\\textcolor{#79D8F7}{m}x}{\\textcolor{#F6C487}{1-p}},\\quad m\\sim\\mathrm{Bernoulli}(1-p)$$",
+    "prose": "I apply a **random mask**, then *divide* by the **keep probability** to preserve the mean."
   },
   {
     "id": "032",
     "topic": "Machine learning",
     "question": "How does momentum smooth noisy gradients?",
-    "answer": "It averages recent gradients with exponentially decreasing weights.",
-    "detail": "$$m_t=\\beta m_{t-1}+(1-\\beta)g_t$$"
+    "answer": "I blend the previous average with the current gradient to smooth noisy updates.",
+    "detail": "$$m_t=\\beta \\textcolor{#79D8F7}{m_{t-1}}+(1-\\beta)\\textcolor{#F6C487}{g_t}$$",
+    "prose": "I *blend* the **previous average** with the **current gradient** to smooth noisy updates."
   },
   {
     "id": "033",
     "topic": "Machine learning",
     "question": "How does batch size affect independent gradient noise?",
-    "answer": "The variance falls inversely with batch size.",
-    "detail": "$$\\mathrm{Var}(\\bar g)=\\frac{\\sigma_g^2}{B}$$"
+    "answer": "With independent gradients, doubling the batch size halves the variance of the mean.",
+    "detail": "$$\\textcolor{#F6C487}{\\mathrm{Var}(\\bar g)}=\\frac{\\sigma_g^2}{\\textcolor{#79D8F7}{B}}$$",
+    "prose": "With independent gradients, *doubling* the **batch size** halves the **variance of the mean**."
   },
   {
     "id": "034",
     "topic": "Machine learning",
     "question": "How do you measure cosine similarity?",
-    "answer": "Divide the dot product by the product of both vector lengths.",
-    "detail": "$$\\cos\\theta=\\frac{x^\\top y}{\\lVert x\\rVert_2\\lVert y\\rVert_2}$$"
+    "answer": "For nonzero vectors, I divide the dot product by the product of their lengths.",
+    "detail": "$$\\cos\\theta=\\frac{\\textcolor{#79D8F7}{x^\\top y}}{\\textcolor{#F6C487}{\\lVert x\\rVert_2\\lVert y\\rVert_2}}$$",
+    "prose": "For nonzero vectors, I *divide* the **dot product** by the **product of their lengths**."
   },
   {
     "id": "035",
     "topic": "Machine learning",
     "question": "How does scaled dot product attention work?",
-    "answer": "I scale query-key scores, apply softmax, then weight the values.",
-    "detail": "$$\\mathrm{Attention}(Q,K,V)=\\mathrm{softmax}\\left(\\frac{QK^\\top}{\\sqrt{d_k}}\\right)V$$"
+    "answer": "I normalize the scaled query and key scores with softmax, then use those weights to mix values.",
+    "detail": "$$\\mathrm{Attention}=\\mathrm{softmax}\\!\\left(\\textcolor{#79D8F7}{\\frac{QK^\\top}{\\sqrt{d_k}}}\\right)\\textcolor{#F6C487}{V}$$",
+    "prose": "I *normalize* the **scaled query and key scores** with softmax, then use those weights to mix **values**."
   },
   {
     "id": "036",
     "topic": "Machine learning",
     "question": "What does the bias variance tradeoff describe?",
-    "answer": "Squared prediction error combines squared bias, variance and noise.",
-    "detail": "$$\\mathbb E[(Y-\\hat f)^2]=\\mathrm{Bias}^2+\\mathrm{Var}+\\sigma^2$$"
+    "answer": "More flexibility can lower squared bias but raise variance. Both add to irreducible noise.",
+    "detail": "$$\\mathbb E[(Y-\\hat f)^2]=\\textcolor{#79D8F7}{\\mathrm{Bias}^2}+\\textcolor{#F6C487}{\\mathrm{Var}}+\\textcolor{#C5ACFF}{\\sigma^2}$$",
+    "prose": "More flexibility can *lower* **squared bias** but *raise* **variance**. Both add to **irreducible noise**."
   },
   {
     "id": "037",
     "topic": "Machine learning",
     "question": "How can you clip a gradient by its norm?",
-    "answer": "I rescale it only when its norm exceeds the limit.",
-    "detail": "```python\nfrom math import hypot\ng = [3.0, 4.0]\nscale = min(1.0, 2.0 / max(hypot(*g), 1e-12))\nprint([x * scale for x in g])\n```"
+    "answer": "I rescale gradients above the limit. Work and output memory grow linearly with the number of components.",
+    "detail": "```python\nfrom math import hypot\ng = [3.0, 4.0]\nscale = min(1.0, 2.0 / max(hypot(*g), 1e-12))\nprint([x * scale for x in g])\n```",
+    "prose": "I *rescale* gradients above the limit. **Work** and **output memory** grow linearly with the number of components.",
+    "cost": "$$\\textcolor{#79D8F7}{T}=O(d),\\quad \\textcolor{#F6C487}{S}=O(d)$$"
   },
   {
     "id": "038",
     "topic": "Machine learning",
     "question": "How would you implement early stopping?",
-    "answer": "I stop after several validation checks without improvement.",
-    "detail": "```python\nloss = [0.9, 0.6, 0.7, 0.8]\nbest = min(range(len(loss)), key=loss.__getitem__)\nprint(\"stop\" if len(loss)-1-best >= 2 else \"continue\")\n```"
+    "answer": "I stop after two checks without improvement. Two scans take linear time and constant extra space.",
+    "detail": "```python\nloss = [0.9, 0.6, 0.7, 0.8]\nbest = min(range(len(loss)), key=loss.__getitem__)\nprint(\"stop\" if len(loss)-1-best >= 2 else \"continue\")\n```",
+    "prose": "I *stop* after two checks without improvement. Two scans take **linear time** and **constant extra space**.",
+    "cost": "$$\\textcolor{#79D8F7}{T}=O(n),\\quad \\textcolor{#F6C487}{S}=O(1)$$"
   },
   {
     "id": "039",
     "topic": "Machine learning",
     "question": "How would you initialize a reproducible random split?",
-    "answer": "I shuffle indices with a fixed local seed.",
-    "detail": "```python\nfrom random import Random\nids = list(range(10))\nRandom(7).shuffle(ids)\nprint(ids[:8], ids[8:])\n```"
+    "answer": "I shuffle indices with a fixed seed, then split them. Time and memory grow linearly with the dataset.",
+    "detail": "```python\nfrom random import Random\nids = list(range(10))\nRandom(7).shuffle(ids)\nprint(ids[:8], ids[8:])\n```",
+    "prose": "I *shuffle* indices with a fixed seed, then split them. **Time** and **memory** grow linearly with the dataset.",
+    "cost": "$$\\textcolor{#79D8F7}{T}=O(n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
     "id": "040",
     "topic": "Machine learning",
     "question": "How can you compute a stable log sum of exponentials?",
-    "answer": "I shift by the maximum before exponentiating.",
-    "detail": "```python\nfrom math import exp, log\nx = [1000, 999]\nm = max(x)\nprint(m + log(sum(exp(t - m) for t in x)))\n```"
+    "answer": "I subtract the maximum before exponentiating and add it back afterward. Two scans cost linear time and constant extra space.",
+    "detail": "```python\nfrom math import exp, log\nx = [1000, 999]\nm = max(x)\nprint(m + log(sum(exp(t - m) for t in x)))\n```",
+    "prose": "I *subtract* the maximum before exponentiating and add it back afterward. Two scans cost **linear time** and **constant extra space**.",
+    "cost": "$$\\textcolor{#79D8F7}{T}=O(n),\\quad \\textcolor{#F6C487}{S}=O(1)$$"
   },
   {
     "id": "041",
     "topic": "Tokenizers",
     "question": "How does byte pair encoding choose its next merge?",
-    "answer": "It merges the most frequent adjacent pair.",
-    "detail": "$$(a,b)^*=\\arg\\max_{a,b}\\mathrm{count}(a,b)$$"
+    "answer": "I count adjacent symbols and merge the pair with the highest frequency.",
+    "detail": "$$\\textcolor{#79D8F7}{(a,b)^*}=\\arg\\max_{a,b} \\textcolor{#F6C487}{\\mathrm{count}(a,b)}$$",
+    "prose": "I *count* adjacent symbols and merge the **pair** with the **highest frequency**."
   },
   {
     "id": "042",
     "topic": "Tokenizers",
     "question": "What does tokenizer fertility measure?",
-    "answer": "It counts tokens per word on average.",
-    "detail": "$$\\mathrm{fertility}=\\frac{\\text{token count}}{\\text{word count}}$$"
+    "answer": "I divide the token count by the word count to get average tokens per word.",
+    "detail": "$$\\mathrm{fertility}=\\frac{\\textcolor{#79D8F7}{N_{\\mathrm{tokens}}}}{\\textcolor{#F6C487}{N_{\\mathrm{words}}}}$$",
+    "prose": "I *divide* the **token count** by the **word count** to get average tokens per word."
   },
   {
     "id": "043",
     "topic": "Tokenizers",
     "question": "How do you compare tokenizers by compression?",
-    "answer": "I measure bytes represented per token.",
-    "detail": "$$\\mathrm{BPT}=\\frac{\\text{UTF-8 bytes}}{\\text{tokens}}$$"
+    "answer": "On the same corpus, I divide the byte count by the token count. Higher means better compression.",
+    "detail": "$$\\mathrm{BPT}=\\frac{\\textcolor{#79D8F7}{\\text{UTF-8 bytes}}}{\\textcolor{#F6C487}{\\text{tokens}}}$$",
+    "prose": "On the same corpus, I *divide* the **byte count** by the **token count**. Higher means better compression."
   },
   {
     "id": "044",
     "topic": "Tokenizers",
     "question": "What does a unigram tokenizer maximize?",
-    "answer": "It chooses a segmentation with the highest model probability.",
-    "detail": "$$s^*=\\arg\\max_s\\sum_{t\\in s}\\log p(t)$$"
+    "answer": "I pick the segmentation with the largest sum of token log probabilities.",
+    "detail": "$$\\textcolor{#79D8F7}{s^*}=\\arg\\max_s\\sum_{t\\in s}\\textcolor{#F6C487}{\\log p(t)}$$",
+    "prose": "I pick the **segmentation** with the *largest sum* of **token log probabilities**."
   },
   {
     "id": "045",
     "topic": "Tokenizers",
     "question": "How many possible values fit in a single byte?",
-    "answer": "A byte represents two hundred fifty six possible values.",
-    "detail": "$$2^8=256$$"
+    "answer": "Each of the eight bits has two choices, giving 256 values.",
+    "detail": "$$2^{\\textcolor{#79D8F7}{8}}=\\textcolor{#F6C487}{256}$$",
+    "prose": "Each of the **eight bits** has *two choices*, giving **256 values**."
   },
   {
     "id": "046",
     "topic": "Tokenizers",
     "question": "How does vocabulary size affect embedding memory?",
-    "answer": "Embedding memory grows linearly with vocabulary size.",
-    "detail": "$$M=V\\,d\\,b\\quad\\text{bytes for }b\\text{ bytes per weight}$$"
+    "answer": "I multiply vocabulary size by embedding width and bytes per weight. Memory grows linearly with vocabulary size.",
+    "detail": "$$M=\\textcolor{#79D8F7}{V}\\times \\textcolor{#F6C487}{d}\\times \\textcolor{#C5ACFF}{b}$$",
+    "prose": "I *multiply* **vocabulary size** by **embedding width** and **bytes per weight**. Memory grows linearly with vocabulary size."
   },
   {
     "id": "047",
     "topic": "Tokenizers",
     "question": "How many tokens fit after reserving output space?",
-    "answer": "Subtract prompt overhead and reserved output from the window.",
-    "detail": "$$T_{\\text{usable}}=T_{\\text{window}}-T_{\\text{overhead}}-T_{\\text{output}}$$"
+    "answer": "I subtract prompt overhead and reserved output from the context window.",
+    "detail": "$$T_{\\mathrm{usable}}=\\textcolor{#C5ACFF}{T_{\\mathrm{window}}}-\\textcolor{#79D8F7}{T_{\\mathrm{overhead}}}-\\textcolor{#F6C487}{T_{\\mathrm{output}}}$$",
+    "prose": "I *subtract* **prompt overhead** and **reserved output** from the **context window**."
   },
   {
     "id": "048",
     "topic": "Tokenizers",
     "question": "How do you measure padding waste in a batch?",
-    "answer": "I divide padded positions by all allocated positions.",
-    "detail": "$$w=1-\\frac{\\sum_i L_i}{B\\max_i L_i}$$"
+    "answer": "I subtract the ratio of real tokens to padded capacity from one.",
+    "detail": "$$w=1-\\frac{\\textcolor{#79D8F7}{\\sum_i L_i}}{\\textcolor{#F6C487}{B\\max_i L_i}}$$",
+    "prose": "I *subtract* the ratio of **real tokens** to **padded capacity** from one."
   },
   {
     "id": "049",
     "topic": "Tokenizers",
     "question": "What fraction of tokens are unknown to the vocabulary?",
-    "answer": "Divide unknown tokens by the total token count.",
-    "detail": "$$r_{\\text{unk}}=\\frac{N_{\\text{unk}}}{N}$$"
+    "answer": "I divide the number of unknown tokens by the total token count.",
+    "detail": "$$r_{\\mathrm{unk}}=\\frac{\\textcolor{#79D8F7}{N_{\\mathrm{unk}}}}{\\textcolor{#F6C487}{N}}$$",
+    "prose": "I *divide* the number of **unknown tokens** by the **total token count**."
   },
   {
     "id": "050",
     "topic": "Tokenizers",
     "question": "Why compare language models in bits per byte?",
-    "answer": "It normalizes loss by the original byte count.",
-    "detail": "$$\\mathrm{BPB}=-\\frac{\\sum_i\\log_2 p(t_i\\mid t_{<i})}{N_{\\text{bytes}}}$$"
+    "answer": "I divide the surprisal in bits by the byte count so different tokenizers share a common unit.",
+    "detail": "$$\\mathrm{BPB}=\\frac{\\textcolor{#79D8F7}{-\\sum_i\\log_2 p(t_i\\mid t_{<i})}}{\\textcolor{#F6C487}{N_{\\mathrm{bytes}}}}$$",
+    "prose": "I divide the **surprisal in bits** by the **byte count** so different tokenizers share a *common unit*."
   },
   {
     "id": "051",
     "topic": "Tokenizers",
     "question": "How do you derive perplexity from average token loss?",
-    "answer": "I exponentiate the mean loss measured in natural logs.",
-    "detail": "$$\\mathrm{PPL}=\\exp\\left(-\\frac1N\\sum_i\\log p(t_i\\mid t_{<i})\\right)$$"
+    "answer": "I exponentiate the mean token loss in natural log units to get perplexity.",
+    "detail": "$$\\textcolor{#F6C487}{\\mathrm{PPL}}=\\exp\\left(\\textcolor{#79D8F7}{-\\frac1N\\sum_i\\ln p(t_i\\mid t_{<i})}\\right)$$",
+    "prose": "I *exponentiate* the **mean token loss** in natural log units to get **perplexity**."
   },
   {
     "id": "052",
     "topic": "Tokenizers",
     "question": "How does doubling token length affect dense attention scores?",
-    "answer": "It quadruples the number of attention scores.",
-    "detail": "$$(2n)^2=4n^2$$"
+    "answer": "Doubling the sequence length doubles both matrix dimensions, giving four times as many scores.",
+    "detail": "$$(2\\textcolor{#79D8F7}{n})^2=\\textcolor{#F6C487}{4n^2}$$",
+    "prose": "*Doubling* the **sequence length** doubles both matrix dimensions, giving **four times as many scores**."
   },
   {
     "id": "053",
     "topic": "Tokenizers",
     "question": "How many adjacent pair positions are in a token sequence?",
-    "answer": "There is one fewer pair than tokens for nonempty sequences.",
-    "detail": "$$N_{\\text{pairs}}=\\max(0,n-1)$$"
+    "answer": "I count adjacent pairs by subtracting one from the token count, with a floor of zero.",
+    "detail": "$$\\textcolor{#79D8F7}{N_{\\mathrm{pairs}}}=\\max(0,\\textcolor{#F6C487}{n}-1)$$",
+    "prose": "I count **adjacent pairs** by *subtracting one* from the **token count**, with a floor of zero."
   },
   {
     "id": "054",
     "topic": "Tokenizers",
     "question": "How do you measure the extra cost of tokenizing another language?",
-    "answer": "I compare token counts for equivalent translated text.",
-    "detail": "$$r=\\frac{N_{\\text{translation}}}{N_{\\text{source}}}$$"
+    "answer": "I divide the translated token count by the original count. A ratio above one means more tokens.",
+    "detail": "$$r=\\frac{\\textcolor{#79D8F7}{N_{\\mathrm{translation}}}}{\\textcolor{#F6C487}{N_{\\mathrm{source}}}}$$",
+    "prose": "I *divide* the **translated token count** by the **original count**. A ratio above one means more tokens."
   },
   {
     "id": "055",
     "topic": "Tokenizers",
     "question": "How does overlapping chunk size affect the stride?",
-    "answer": "I subtract the overlap from the chunk size.",
-    "detail": "$$s=L_{\\text{chunk}}-L_{\\text{overlap}}$$"
+    "answer": "I subtract the overlap from the chunk length to get the stride.",
+    "detail": "$$\\textcolor{#C5ACFF}{s}=\\textcolor{#F6C487}{L_{\\mathrm{chunk}}}-\\textcolor{#79D8F7}{L_{\\mathrm{overlap}}}$$",
+    "prose": "I *subtract* the **overlap** from the **chunk length** to get the **stride**."
   },
   {
     "id": "056",
     "topic": "Tokenizers",
     "question": "What is the cost of adding a special token to an embedding table?",
-    "answer": "It adds one row of embedding weights.",
-    "detail": "$$\\Delta M=d_{\\text{model}}\\,b\\quad\\text{bytes}$$"
+    "answer": "One extra row costs the embedding width times the bytes per weight.",
+    "detail": "$$\\Delta M=\\textcolor{#79D8F7}{d_{\\mathrm{model}}}\\times \\textcolor{#F6C487}{b}$$",
+    "prose": "One extra row costs the **embedding width** *times* the **bytes per weight**."
   },
   {
     "id": "057",
     "topic": "Tokenizers",
     "question": "How do you test a tokenizer round trip?",
-    "answer": "I verify that decoding restores the intended text.",
-    "detail": "```python\ntext = \"café\"\ntokens = list(text.encode(\"utf-8\"))\nprint(bytes(tokens).decode(\"utf-8\") == text)\n```"
+    "answer": "I encode and decode UTF-8, then compare the text. Time and buffer space grow linearly with the byte count.",
+    "detail": "```python\ntext = \"café\"\ntokens = list(text.encode(\"utf-8\"))\nprint(bytes(tokens).decode(\"utf-8\") == text)\n```",
+    "prose": "I *encode* and *decode* `UTF-8`, then compare the text. **Time** and **buffer space** grow linearly with the byte count.",
+    "cost": "$$\\textcolor{#79D8F7}{T}=O(b),\\quad \\textcolor{#F6C487}{S}=O(b)$$"
   },
   {
     "id": "058",
     "topic": "Tokenizers",
     "question": "How would you count adjacent token pairs in Python?",
-    "answer": "I count overlapping pairs with a counter.",
-    "detail": "```python\nfrom collections import Counter\ntokens = [1, 2, 1, 2, 3]\nprint(Counter(zip(tokens, tokens[1:])))\n```"
+    "answer": "I pair neighboring tokens with zip and count them. Expected time is linear, and space covers the shifted copy and distinct pairs.",
+    "detail": "```python\nfrom collections import Counter\ntokens = [1, 2, 1, 2, 3]\nprint(Counter(zip(tokens, tokens[1:])))\n```",
+    "prose": "I *pair* neighboring tokens with `zip` and count them. **Expected time** is linear, and **space** covers the shifted copy and distinct pairs.",
+    "cost": "$$\\textcolor{#79D8F7}{\\mathbb E[T]}=O(n),\\quad \\textcolor{#F6C487}{S}=O(n+k)$$"
   },
   {
     "id": "059",
     "topic": "Tokenizers",
     "question": "How can you normalize equivalent Unicode spellings?",
-    "answer": "I use a consistent Unicode normalization form.",
-    "detail": "```python\nfrom unicodedata import normalize\nforms = [\"café\", \"cafe\\u0301\"]\nprint(len({normalize(\"NFC\", s) for s in forms}))\n```"
+    "answer": "I normalize both strings to NFC before comparing. Work is typically linear, and space scales with the text length.",
+    "detail": "```python\nfrom unicodedata import normalize\nforms = [\"café\", \"cafe\\u0301\"]\nprint(len({normalize(\"NFC\", s) for s in forms}))\n```",
+    "prose": "I *normalize* both strings to `NFC` before comparing. **Work** is typically linear, and **space** scales with the text length.",
+    "cost": "$$\\textcolor{#79D8F7}{T_{\\mathrm{typical}}}=O(n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
     "id": "060",
     "topic": "Tokenizers",
     "question": "How can you spot tokens missing from a vocabulary?",
-    "answer": "I compare the observed tokens with the known set.",
-    "detail": "```python\nvocabulary = {\"red\", \"blue\"}\ntokens = [\"red\", \"green\", \"blue\"]\nprint(set(tokens) - vocabulary)\n```"
+    "answer": "I subtract the vocabulary from observed tokens. With a prebuilt vocabulary, expected work and space grow at most linearly.",
+    "detail": "```python\nvocabulary = {\"red\", \"blue\"}\ntokens = [\"red\", \"green\", \"blue\"]\nprint(set(tokens) - vocabulary)\n```",
+    "prose": "I *subtract* the vocabulary from observed tokens. With a prebuilt vocabulary, **expected work** and **space** grow at most linearly.",
+    "cost": "$$\\textcolor{#79D8F7}{\\mathbb E[T]}=O(n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
     "id": "061",
     "topic": "Parallel computing",
     "question": "What limits parallel speedup in Amdahl's law?",
-    "answer": "The serial fraction limits the maximum speedup.",
-    "detail": "$$S(p)=\\frac{1}{s+(1-s)/p}$$"
+    "answer": "Only the parallel part shrinks with more workers. The serial fraction sets the speedup ceiling.",
+    "detail": "$$S(p)=\\frac1{\\textcolor{#F6C487}{s}+\\textcolor{#79D8F7}{(1-s)/p}}$$",
+    "prose": "Only the **parallel part** shrinks with more workers. The **serial fraction** sets the *speedup ceiling*."
   },
   {
     "id": "062",
     "topic": "Parallel computing",
     "question": "How do you calculate parallel efficiency?",
-    "answer": "Divide speedup by the number of workers.",
-    "detail": "$$E_p=\\frac{T_1}{pT_p}$$"
+    "answer": "I divide the single-worker time by the parallel time multiplied by the worker count.",
+    "detail": "$$E_p=\\frac{\\textcolor{#79D8F7}{T_1}}{\\textcolor{#C5ACFF}{p}\\textcolor{#F6C487}{T_p}}$$",
+    "prose": "I *divide* the **single-worker time** by the **parallel time** multiplied by the **worker count**."
   },
   {
     "id": "063",
     "topic": "Parallel computing",
     "question": "What does strong scaling keep fixed?",
-    "answer": "Strong scaling keeps the total workload fixed.",
-    "detail": "$$S_p=\\frac{T_1(N)}{T_p(N)}$$"
+    "answer": "I keep the problem size fixed and measure speedup as I add workers.",
+    "detail": "$$\\textcolor{#F6C487}{S_p}=\\frac{T_1(\\textcolor{#79D8F7}{N})}{T_p(\\textcolor{#79D8F7}{N})}$$",
+    "prose": "I keep the **problem size** fixed and measure **speedup** as I *add workers*."
   },
   {
     "id": "064",
     "topic": "Parallel computing",
     "question": "What does weak scaling keep fixed?",
-    "answer": "It keeps the workload per worker constant.",
-    "detail": "$$\\frac{N_p}{p}=N_1$$"
+    "answer": "I grow the total work with the worker count, keeping work per worker fixed.",
+    "detail": "$$\\frac{\\textcolor{#79D8F7}{N_p}}{\\textcolor{#F6C487}{p}}=\\textcolor{#C5ACFF}{N_1}$$",
+    "prose": "I *grow* the **total work** with the **worker count**, keeping **work per worker** fixed."
   },
   {
     "id": "065",
     "topic": "Parallel computing",
     "question": "How do you measure arithmetic intensity?",
-    "answer": "Divide floating point operations by bytes transferred.",
-    "detail": "$$I=\\frac{\\mathrm{FLOPs}}{\\mathrm{bytes}}$$"
+    "answer": "I divide the floating-point operation count by the bytes moved across the memory boundary.",
+    "detail": "$$I=\\frac{\\textcolor{#79D8F7}{\\mathrm{FLOPs}}}{\\textcolor{#F6C487}{\\mathrm{bytes}}}$$",
+    "prose": "I *divide* the **floating-point operation count** by the **bytes moved** across the memory boundary."
   },
   {
     "id": "066",
     "topic": "Parallel computing",
     "question": "What sets the roofline performance bound?",
-    "answer": "The lower of compute capacity and bandwidth times intensity.",
-    "detail": "$$P\\leq\\min(P_{\\text{peak}},B\\,I)$$"
+    "answer": "I take the lower of peak compute and memory bandwidth times arithmetic intensity.",
+    "detail": "$$P\\le\\min(\\textcolor{#79D8F7}{P_{\\mathrm{peak}}},\\textcolor{#F6C487}{B}\\,\\textcolor{#C5ACFF}{I})$$",
+    "prose": "I take the *lower* of **peak compute** and **memory bandwidth** times **arithmetic intensity**."
   },
   {
     "id": "067",
     "topic": "Parallel computing",
     "question": "How do you calculate the global training batch size?",
-    "answer": "Multiply local batch, replica count, and accumulation steps.",
-    "detail": "$$B_{\\text{global}}=B_{\\text{local}}\\,N_{\\text{replicas}}\\,N_{\\text{steps}}$$"
+    "answer": "I multiply the local batch size by the replica count and the gradient accumulation steps.",
+    "detail": "$$B_{\\mathrm{global}}=\\textcolor{#79D8F7}{B_{\\mathrm{local}}}\\,\\textcolor{#F6C487}{N_{\\mathrm{replicas}}}\\,\\textcolor{#C5ACFF}{N_{\\mathrm{steps}}}$$",
+    "prose": "I *multiply* the **local batch size** by the **replica count** and the **gradient accumulation steps**."
   },
   {
     "id": "068",
     "topic": "Parallel computing",
     "question": "How does a ring all reduce scale in bytes per worker?",
-    "answer": "Each worker sends nearly twice the tensor size at scale.",
-    "detail": "$$V_{\\text{sent}}=2\\frac{p-1}{p}M$$"
+    "answer": "Each worker sends two rounds of shards. As the worker count grows, bytes sent approach twice the message size.",
+    "detail": "$$\\textcolor{#F6C487}{V_{\\mathrm{sent}}}=2\\frac{\\textcolor{#79D8F7}{p}-1}{\\textcolor{#79D8F7}{p}}\\textcolor{#C5ACFF}{M}$$",
+    "prose": "Each worker sends two rounds of shards. As the **worker count** grows, **bytes sent** approach *twice* the **message size**."
   },
   {
     "id": "069",
     "topic": "Parallel computing",
     "question": "How does a balanced tree reduction scale in depth?",
-    "answer": "Its depth grows logarithmically with the worker count.",
-    "detail": "$$D=\\lceil\\log_2 p\\rceil$$"
+    "answer": "Each level halves the active worker count, so the depth grows logarithmically.",
+    "detail": "$$\\textcolor{#F6C487}{D}=\\lceil\\log_2 \\textcolor{#79D8F7}{p}\\rceil$$",
+    "prose": "Each level *halves* the active **worker count**, so the **depth** grows logarithmically."
   },
   {
     "id": "070",
     "topic": "Parallel computing",
     "question": "How do you average gradients from equal sized replicas?",
-    "answer": "I sum the gradients and divide by replica count.",
-    "detail": "$$\\bar g=\\frac1p\\sum_{i=1}^{p}g_i$$"
+    "answer": "I sum the replica gradients and divide by the replica count because each replica has equal weight.",
+    "detail": "$$\\bar g=\\frac{1}{\\textcolor{#F6C487}{p}}\\sum_{i=1}^{p}\\textcolor{#79D8F7}{g_i}$$",
+    "prose": "I *sum* the **replica gradients** and divide by the **replica count** because each replica has equal weight."
   },
   {
     "id": "071",
     "topic": "Parallel computing",
     "question": "How much memory does a half precision tensor use?",
-    "answer": "Two bytes per element, excluding overhead.",
-    "detail": "$$M=2\\prod_i d_i\\quad\\text{bytes}$$"
+    "answer": "I multiply the element count by two bytes for each half-precision value.",
+    "detail": "$$M=\\textcolor{#79D8F7}{\\prod_i d_i}\\times \\textcolor{#F6C487}{2}\\ \\mathrm{bytes}$$",
+    "prose": "I *multiply* the **element count** by **two bytes** for each half-precision value."
   },
   {
     "id": "072",
     "topic": "Parallel computing",
     "question": "What sets the runtime of a synchronized parallel step?",
-    "answer": "The slowest worker sets the pace, plus synchronization overhead.",
-    "detail": "$$T_{\\text{step}}=\\max_i T_i+T_{\\text{sync}}$$"
+    "answer": "I add the slowest worker’s time and the remaining synchronization overhead.",
+    "detail": "$$T_{\\mathrm{step}}=\\textcolor{#79D8F7}{\\max_i T_i}+\\textcolor{#F6C487}{T_{\\mathrm{sync}}}$$",
+    "prose": "I *add* the **slowest worker’s time** and the **remaining synchronization overhead**."
   },
   {
     "id": "073",
     "topic": "Parallel computing",
     "question": "How can you model the time to send a message?",
-    "answer": "I add startup latency to transmission time.",
-    "detail": "$$T=\\alpha+\\frac{M}{B}$$"
+    "answer": "I add the startup latency to the message size divided by the bandwidth.",
+    "detail": "$$T=\\textcolor{#79D8F7}{\\alpha}+\\frac{\\textcolor{#F6C487}{M}}{\\textcolor{#C5ACFF}{B}}$$",
+    "prose": "I *add* the **startup latency** to the **message size** divided by the **bandwidth**."
   },
   {
     "id": "074",
     "topic": "Parallel computing",
     "question": "What is the pipeline bubble fraction for a simple forward pipeline?",
-    "answer": "Idle time falls as the microbatch count grows.",
-    "detail": "$$f_{\\text{idle}}=\\frac{p-1}{m+p-1}$$"
+    "answer": "I divide the idle time slots by the total time slots. More microbatches reduce that fraction.",
+    "detail": "$$f_{\\mathrm{idle}}=\\frac{\\textcolor{#79D8F7}{p-1}}{\\textcolor{#F6C487}{m+p-1}}$$",
+    "prose": "I divide the **idle time slots** by the **total time slots**. More microbatches *reduce* that fraction."
   },
   {
     "id": "075",
     "topic": "Parallel computing",
     "question": "How do you estimate throughput from concurrent workers?",
-    "answer": "I multiply per-worker throughput by the worker count under ideal scaling.",
-    "detail": "$$R_{\\text{ideal}}=pR_1$$"
+    "answer": "With no contention, I multiply the worker count by the rate per worker.",
+    "detail": "$$R_{\\mathrm{ideal}}=\\textcolor{#79D8F7}{p}\\times \\textcolor{#F6C487}{R_1}$$",
+    "prose": "With *no contention*, I multiply the **worker count** by the **rate per worker**."
   },
   {
     "id": "076",
     "topic": "Parallel computing",
     "question": "How does sharding change parameter memory per worker?",
-    "answer": "Even sharding divides parameter memory by the worker count.",
-    "detail": "$$M_{\\text{worker}}=\\frac{M_{\\text{parameters}}}{p}$$"
+    "answer": "With even sharding, I divide total parameter memory by the worker count.",
+    "detail": "$$M_{\\mathrm{worker}}=\\frac{\\textcolor{#79D8F7}{M_{\\mathrm{parameters}}}}{\\textcolor{#F6C487}{p}}$$",
+    "prose": "With *even sharding*, I divide **total parameter memory** by the **worker count**."
   },
   {
     "id": "077",
     "topic": "Parallel computing",
     "question": "How would you split examples across workers without overlap?",
-    "answer": "I assign each worker a different strided slice.",
-    "detail": "```python\nitems = list(range(11))\nworkers = 3\nprint([items[i::workers] for i in range(workers)])\n```"
+    "answer": "I give each worker a strided slice. Work covers every item and worker, while storage holds the slices and their items.",
+    "detail": "```python\nitems = list(range(11))\nworkers = 3\nprint([items[i::workers] for i in range(workers)])\n```",
+    "prose": "I give each worker a *strided slice*. **Work** covers every item and worker, while **storage** holds the slices and their items.",
+    "cost": "$$\\textcolor{#79D8F7}{T}=O(n+p),\\quad \\textcolor{#F6C487}{S}=O(n+p)$$"
   },
   {
     "id": "078",
     "topic": "Parallel computing",
     "question": "How can you verify that parallel shards cover every item once?",
-    "answer": "I check that their combined indices match the original range.",
-    "detail": "```python\nshards = [[0, 2], [1, 3]]\nids = [i for shard in shards for i in shard]\nprint(sorted(ids) == list(range(4)))\n```"
+    "answer": "I sort the combined IDs and compare them with the full range. Sorting costs n log n and memory is linear.",
+    "detail": "```python\nshards = [[0, 2], [1, 3]]\nids = [i for shard in shards for i in shard]\nprint(sorted(ids) == list(range(4)))\n```",
+    "prose": "I *sort* the combined IDs and compare them with the full range. **Sorting** costs n log n and **memory** is linear.",
+    "cost": "$$\\textcolor{#79D8F7}{T}=O(n\\log n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
     "id": "079",
     "topic": "Parallel computing",
     "question": "How can you combine partial means from uneven batches?",
-    "answer": "I weight each mean by its sample count.",
-    "detail": "```python\nparts = [(2, 4.0), (3, 9.0)]\ntotal = sum(n * avg for n, avg in parts)\nprint(total / sum(n for n, avg in parts))\n```"
+    "answer": "I weight each mean by its sample count and divide by the total. Two passes take linear time and constant extra space.",
+    "detail": "```python\nparts = [(2, 4.0), (3, 9.0)]\ntotal = sum(n * avg for n, avg in parts)\nprint(total / sum(n for n, avg in parts))\n```",
+    "prose": "I *weight* each mean by its sample count and divide by the total. Two passes take **linear time** and **constant extra space**.",
+    "cost": "$$\\textcolor{#79D8F7}{T}=O(b),\\quad \\textcolor{#F6C487}{S}=O(1)$$"
   },
   {
     "id": "080",
     "topic": "Parallel computing",
     "question": "How do you measure load imbalance between workers?",
-    "answer": "I compare the slowest worker with the average time.",
-    "detail": "```python\nfrom statistics import mean\ntimes = [1.1, 1.3, 2.4]\nprint(max(times) / mean(times))\n```"
+    "answer": "I divide the slowest time by the average. Scanning worker times takes linear time and constant extra space.",
+    "detail": "```python\nfrom statistics import mean\ntimes = [1.1, 1.3, 2.4]\nprint(max(times) / mean(times))\n```",
+    "prose": "I *divide* the slowest time by the average. Scanning worker times takes **linear time** and **constant extra space**.",
+    "cost": "$$\\textcolor{#79D8F7}{T}=O(p),\\quad \\textcolor{#F6C487}{S}=O(1)$$"
   },
   {
     "id": "081",
     "topic": "System design",
     "question": "What does Little's law say about queue length?",
-    "answer": "Average work in progress equals throughput times average time in the system.",
-    "detail": "$$L=\\lambda W$$"
+    "answer": "In a stable queue, I multiply the arrival rate by the average wait to estimate average queue length.",
+    "detail": "$$\\textcolor{#C5ACFF}{L_q}=\\textcolor{#79D8F7}{\\lambda}\\,\\textcolor{#F6C487}{W_q}$$",
+    "prose": "In a stable queue, I *multiply* the **arrival rate** by the **average wait** to estimate **average queue length**."
   },
   {
     "id": "082",
     "topic": "System design",
     "question": "How do you estimate the utilization of a single server?",
-    "answer": "Divide the arrival rate by service capacity.",
-    "detail": "$$\\rho=\\frac{\\lambda}{\\mu}$$"
+    "answer": "I divide the arrival rate by the service rate. A stable single server needs utilization below one.",
+    "detail": "$$\\rho=\\frac{\\textcolor{#79D8F7}{\\lambda}}{\\textcolor{#F6C487}{\\mu}}$$",
+    "prose": "I *divide* the **arrival rate** by the **service rate**. A stable single server needs utilization below one."
   },
   {
     "id": "083",
     "topic": "System design",
     "question": "How do you calculate service availability from downtime?",
-    "answer": "Subtract the downtime fraction from one.",
-    "detail": "$$A=1-\\frac{T_{\\text{down}}}{T_{\\text{total}}}$$"
+    "answer": "I subtract the ratio of downtime to the measurement period from one.",
+    "detail": "$$A=1-\\frac{\\textcolor{#79D8F7}{T_{\\mathrm{down}}}}{\\textcolor{#F6C487}{T_{\\mathrm{total}}}}$$",
+    "prose": "I *subtract* the ratio of **downtime** to the **measurement period** from one."
   },
   {
     "id": "084",
     "topic": "System design",
     "question": "What is an error budget for a reliability target?",
-    "answer": "It is the allowed fraction of unsuccessful requests.",
-    "detail": "$$B_{\\text{error}}=1-\\mathrm{SLO}$$"
+    "answer": "The error budget is the fraction allowed to fail, so I subtract the reliability target from one.",
+    "detail": "$$\\textcolor{#79D8F7}{B_{\\mathrm{error}}}=1-\\textcolor{#F6C487}{\\mathrm{SLO}}$$",
+    "prose": "The **error budget** is the *fraction allowed to fail*, so I subtract the **reliability target** from one."
   },
   {
     "id": "085",
     "topic": "System design",
     "question": "How do you estimate the cache hit rate?",
-    "answer": "Divide cache hits by total lookups.",
-    "detail": "$$h=\\frac{\\text{hits}}{\\text{hits}+\\text{misses}}$$"
+    "answer": "I divide cache hits by the sum of hits and misses.",
+    "detail": "$$h=\\frac{\\textcolor{#79D8F7}{\\mathrm{hits}}}{\\textcolor{#79D8F7}{\\mathrm{hits}}+\\textcolor{#F6C487}{\\mathrm{misses}}}$$",
+    "prose": "I *divide* **cache hits** by the sum of hits and **misses**."
   },
   {
     "id": "086",
     "topic": "System design",
     "question": "How does caching affect expected request latency?",
-    "answer": "I weight the hit and miss paths by their probabilities.",
-    "detail": "$$\\mathbb E[T]=hT_{\\text{hit}}+(1-h)T_{\\text{miss}}$$"
+    "answer": "I weight hit latency by the hit rate and miss latency by the remaining probability.",
+    "detail": "$$\\mathbb E[T]=\\textcolor{#F6C487}{h}\\textcolor{#79D8F7}{T_{\\mathrm{hit}}}+(1-\\textcolor{#F6C487}{h})\\textcolor{#C5ACFF}{T_{\\mathrm{miss}}}$$",
+    "prose": "I *weight* **hit latency** by the **hit rate** and **miss latency** by the remaining probability."
   },
   {
     "id": "087",
     "topic": "System design",
     "question": "How do you estimate storage for retained events?",
-    "answer": "Multiply event rate, event size, and retention time.",
-    "detail": "$$S=r\\,b\\,T$$"
+    "answer": "I multiply the event rate by bytes per event and retention time to estimate raw storage.",
+    "detail": "$$S=\\textcolor{#79D8F7}{r}\\times \\textcolor{#F6C487}{b}\\times \\textcolor{#C5ACFF}{T}$$",
+    "prose": "I *multiply* the **event rate** by **bytes per event** and **retention time** to estimate raw storage."
   },
   {
     "id": "088",
     "topic": "System design",
     "question": "What happens to bandwidth when request size doubles?",
-    "answer": "At a fixed request rate the bandwidth requirement doubles.",
-    "detail": "$$B=r\\,s\\quad\\Rightarrow\\quad B'=2rs$$"
+    "answer": "At a fixed request rate, doubling the request size doubles the required bandwidth.",
+    "detail": "$$\\textcolor{#C5ACFF}{B'}=\\textcolor{#79D8F7}{r}\\times 2\\textcolor{#F6C487}{s}=2B$$",
+    "prose": "At a fixed **request rate**, *doubling* the **request size** doubles the **required bandwidth**."
   },
   {
     "id": "089",
     "topic": "System design",
     "question": "How do independent serial dependencies affect availability?",
-    "answer": "I multiply their individual availability probabilities.",
-    "detail": "$$A_{\\text{system}}=\\prod_i A_i$$"
+    "answer": "If every dependency must work, I multiply their independent availabilities to get system availability.",
+    "detail": "$$\\textcolor{#F6C487}{A_{\\mathrm{system}}}=\\prod_i \\textcolor{#79D8F7}{A_i}$$",
+    "prose": "If every dependency must work, I *multiply* their independent **availabilities** to get **system availability**."
   },
   {
     "id": "090",
     "topic": "System design",
     "question": "What is the benefit of two independent redundant replicas?",
-    "answer": "The service fails only when both replicas fail.",
-    "detail": "$$A_{\\text{pair}}=1-(1-A_1)(1-A_2)$$"
+    "answer": "Either replica can serve. I subtract the product of their independent failure probabilities from one to get availability.",
+    "detail": "$$\\textcolor{#F6C487}{A_{\\mathrm{pair}}}=1-\\textcolor{#79D8F7}{(1-A_1)(1-A_2)}$$",
+    "prose": "Either replica can serve. I *subtract* the product of their **independent failure probabilities** from one to get **availability**."
   },
   {
     "id": "091",
     "topic": "System design",
     "question": "How do you size replicas for a target request rate?",
-    "answer": "I divide demand by safe per-replica capacity and round up.",
-    "detail": "$$N=\\left\\lceil\\frac{\\lambda}{u_{\\text{target}}\\mu}\\right\\rceil$$"
+    "answer": "I divide the request rate by per-replica capacity at target utilization, then round up.",
+    "detail": "$$N=\\left\\lceil\\frac{\\textcolor{#79D8F7}{\\lambda}}{\\textcolor{#F6C487}{\\mu}\\,\\textcolor{#C5ACFF}{u_{\\mathrm{target}}}}\\right\\rceil$$",
+    "prose": "I divide the **request rate** by **per-replica capacity** at **target utilization**, then *round up*."
   },
   {
     "id": "092",
     "topic": "System design",
     "question": "How much memory does a transformer key value cache need?",
-    "answer": "I count both keys and values across layers and tokens.",
-    "detail": "$$M=2\\,B\\,L\\,T\\,H_{\\mathrm{KV}}\\,d_h\\,b$$"
+    "answer": "I double the product of batch size, layers, tokens, and bytes for one key across all heads to include values.",
+    "detail": "$$M=2\\,\\textcolor{#79D8F7}{B}\\,\\textcolor{#F6C487}{L}\\,\\textcolor{#C5ACFF}{T}\\,\\textcolor{#96E4B1}{H_{\\mathrm{KV}}\\,d_h\\,b}$$",
+    "prose": "I *double* the product of **batch size**, **layers**, **tokens**, and **bytes for one key across all heads** to include values."
   },
   {
     "id": "093",
     "topic": "System design",
     "question": "How does exponential backoff change retry delays?",
-    "answer": "The delay doubles each time until it reaches a cap.",
-    "detail": "$$d_k=\\min(d_{\\max},d_0\\,2^k)$$"
+    "answer": "I double the initial delay for each retry until I reach the cap.",
+    "detail": "$$d_k=\\min(\\textcolor{#C5ACFF}{d_{\\max}},\\textcolor{#79D8F7}{d_0}\\,2^{\\textcolor{#F6C487}{k}})$$",
+    "prose": "I *double* the **initial delay** for each **retry** until I reach the **cap**."
   },
   {
     "id": "094",
     "topic": "System design",
     "question": "How do you estimate the time to drain a backlog?",
-    "answer": "Divide the backlog by excess processing capacity.",
-    "detail": "$$T=\\frac{Q}{\\mu-\\lambda},\\qquad\\mu>\\lambda$$"
+    "answer": "I divide the backlog by the service rate minus the arrival rate. That difference must be positive.",
+    "detail": "$$T=\\frac{\\textcolor{#79D8F7}{Q}}{\\textcolor{#F6C487}{\\mu}-\\textcolor{#C5ACFF}{\\lambda}},\\quad\\mu>\\lambda$$",
+    "prose": "I *divide* the **backlog** by the **service rate** minus the **arrival rate**. That difference must be positive."
   },
   {
     "id": "095",
     "topic": "System design",
     "question": "When must a read quorum overlap a write quorum?",
-    "answer": "Their combined sizes must exceed the replica count.",
-    "detail": "$$R+W>N$$"
+    "answer": "The read quorum and write quorum must overlap when their sizes sum to more than the replica count.",
+    "detail": "$$\\textcolor{#79D8F7}{R}+\\textcolor{#F6C487}{W} > \\textcolor{#C5ACFF}{N}$$",
+    "prose": "The **read quorum** and **write quorum** must overlap when their sizes *sum to more* than the **replica count**."
   },
   {
     "id": "096",
     "topic": "System design",
     "question": "What determines the latency of parallel requests when all are required?",
-    "answer": "The slowest response sets the completion time.",
-    "detail": "$$T_{\\text{fan-out}}=\\max_i T_i$$"
+    "answer": "If every response is required, the slowest request sets the total latency, ignoring overhead.",
+    "detail": "$$\\textcolor{#F6C487}{T_{\\mathrm{fan-out}}}=\\textcolor{#79D8F7}{\\max_i T_i}$$",
+    "prose": "If every response is required, the **slowest request** sets the **total latency**, *ignoring overhead*."
   },
   {
     "id": "097",
     "topic": "System design",
     "question": "How can you measure a ninety fifth percentile latency?",
-    "answer": "I use the nearest rank in sorted samples.",
-    "detail": "```python\nfrom math import ceil\nms = sorted([42, 3, 12, 8, 21, 30])\nprint(ms[ceil(0.95 * len(ms)) - 1])\n```"
+    "answer": "I sort the samples and round the percentile rank up. Sorting takes n log n time and memory grows linearly.",
+    "detail": "```python\nfrom math import ceil\nms = sorted([42, 3, 12, 8, 21, 30])\nprint(ms[ceil(0.95 * len(ms)) - 1])\n```",
+    "prose": "I *sort* the samples and round the percentile rank up. **Sorting** takes n log n time and **memory** grows linearly.",
+    "cost": "$$\\textcolor{#79D8F7}{T}=O(n\\log n),\\quad \\textcolor{#F6C487}{S}=O(n)$$"
   },
   {
     "id": "098",
     "topic": "System design",
     "question": "How would you remove duplicate requests in a small batch?",
-    "answer": "I keep one request per idempotency key.",
-    "detail": "```python\nkeys = [\"a\", \"b\", \"a\", \"c\"]\nunique = list(dict.fromkeys(keys))\nprint(unique)\n```"
+    "answer": "I use a dictionary to keep the first occurrence. Expected time is linear, and memory scales with distinct keys.",
+    "detail": "```python\nkeys = [\"a\", \"b\", \"a\", \"c\"]\nunique = list(dict.fromkeys(keys))\nprint(unique)\n```",
+    "prose": "I use a dictionary to *keep the first occurrence*. **Expected time** is linear, and **memory** scales with distinct keys.",
+    "cost": "$$\\textcolor{#79D8F7}{\\mathbb E[T]}=O(n),\\quad \\textcolor{#F6C487}{S}=O(k)$$"
   },
   {
     "id": "099",
     "topic": "System design",
     "question": "How would you route a numeric key across fixed shards?",
-    "answer": "I take the key modulo the shard count.",
-    "detail": "```python\nkey = 517\nshards = 8\nprint(key % shards)\n```"
+    "answer": "I take the key modulo the shard count. For fixed-width keys, time and extra memory are constant.",
+    "detail": "```python\nkey = 517\nshards = 8\nprint(key % shards)\n```",
+    "prose": "I take the key *modulo* the shard count. For fixed-width keys, **time** and **extra memory** are constant.",
+    "cost": "$$\\textcolor{#79D8F7}{T}=O(1),\\quad \\textcolor{#F6C487}{S}=O(1)$$"
   },
   {
     "id": "100",
     "topic": "System design",
     "question": "How would you bound a growing request queue?",
-    "answer": "I use a fixed capacity and reject excess work.",
-    "detail": "```python\nfrom queue import Queue, Full\nq = Queue(maxsize=1)\ntry:\n    for job in [\"A\", \"B\"]:\n        q.put_nowait(job)\nexcept Full:\n    print(\"Apply backpressure\")\n```"
+    "answer": "I reject work when the queue fills. Each enqueue takes constant work, and memory is bounded by capacity.",
+    "detail": "```python\nfrom queue import Queue, Full\nq = Queue(maxsize=1)\ntry:\n    for job in [\"A\", \"B\"]:\n        q.put_nowait(job)\nexcept Full:\n    print(\"Apply backpressure\")\n```",
+    "prose": "I *reject* work when the queue fills. Each enqueue takes **constant work**, and **memory** is bounded by capacity.",
+    "cost": "$$\\textcolor{#79D8F7}{T_{\\mathrm{enqueue}}}=O(1),\\quad \\textcolor{#F6C487}{S}=O(C)$$"
   }
 ]

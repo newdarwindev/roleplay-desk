@@ -21,7 +21,7 @@ def choose(tag=None):
 
 
 def response(item):
-    return item["answer"] + "\n\n" + item["detail"]
+    return "\n\n".join(filter(None, (item["prose"], item["detail"], item.get("cost"))))
 
 
 def normalized(text):
