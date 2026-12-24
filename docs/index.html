@@ -149,12 +149,28 @@ shasum -a 256 -c SHA256SUMS</code></pre>
             <div class="eyebrow">Before recording</div>
             <h2>Choose the run</h2>
             <p>
-              Choose <strong>Desk → Copy Codex request</strong> and select a
-              mode. Paste into a persistent Codex session on this Mac. Confirm
-              the recording scope, restricted Drive folder and Slack channel or
-              thread. Leave the session running. Codex operates the workflow,
-              writes live responses and checks delivery.
+              Open a persistent Codex session on the recording Mac. If you use
+              the command line, press <kbd>⌘</kbd> <kbd>Space</kbd>, open
+              <strong>Terminal</strong> and run this after opening Desk.
             </p>
+            <pre><code>cd "$HOME/Movies/Roleplay Desk" &amp;&amp; codex</code></pre>
+            <ol>
+              <li>
+                Choose <strong>Desk → Copy Codex request</strong> and select a
+                mode. For the first run, choose <b>1 Short mock + upload</b>.
+              </li>
+              <li>
+                At the Codex prompt, type <code>/goal</code> and a space, paste
+                the copied request with <kbd>⌘</kbd> <kbd>V</kbd> and press
+                <kbd>Return</kbd>. The request points to the skill in the app.
+              </li>
+              <li>
+                Confirm permission to record and the exact restricted Drive
+                folder and Slack destination. Check that Codex has access to
+                both. Keep the session running and switch to the browser when
+                prompted. Codex handles captions, live responses and delivery.
+              </li>
+            </ol>
             <div class="choice">
               <div>
                 <a href="#short"
