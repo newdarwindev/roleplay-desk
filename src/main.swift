@@ -168,7 +168,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     let path = resources.appendingPathComponent(".agents/skills/roleplay-desk/SKILL.md").path
     let request =
       "Use the $roleplay-desk skill at " + path + ". " + tasks[item.tag]
-      + " Send the structured résumé and vacancy. Stream concise, richly formatted Markdown speech that explains every example. Pair prose concepts with matching KaTeX colors. Include spoken Big O time and memory costs with runnable code when useful. Keep the same problem and example through follow-ups, and reset on a clear change of problem. Show progress for screenshots and delivery."
+      + " Send the structured résumé and vacancy. Stream concise, impersonal Markdown speech that integrates the question into the explanation of each example, with no first-person language. Pair prose, exact code expressions and KaTeX concepts using the same color keys. Include spoken Big O time and memory costs with runnable code when useful. Keep the same problem and example through follow-ups, and reset on a clear change of problem. Show progress for screenshots and delivery."
       + " Ask for missing context and delivery destinations. Tell me when to speak. Stay until the reviewed recording is uploaded to my agreed Drive folder and its link is verified in my agreed Slack destination."
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(request, forType: .string)

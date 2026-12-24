@@ -113,6 +113,7 @@ class BankTest(unittest.TestCase):
             self.assertEqual(questions.choose(item["id"]), item)
             spoken = item["prose"].replace("*", "").replace("`", "")
             self.assertEqual(spoken, item["answer"])
+            self.assertNotRegex(spoken, r"(?i)\b(i|me|my|mine|we|our|ours)\b")
             self.assertIn("**", item["prose"])
             self.assertIn("*", item["prose"].replace("**", ""))
             self.assertLessEqual(len(spoken.split()), 26)

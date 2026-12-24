@@ -126,6 +126,18 @@ def test_panel():
                         page.locator("#phase").inner_text(),
                     )
                     assert page.locator("code.hljs span").count() > 0
+                    assert page.evaluate("""() => {
+                        const el=document.querySelector("code.hljs");
+                        const marks=[...el.querySelectorAll("mark[data-concept]")];
+                        return marks.length>=2 && marks.every(m=>{
+                            const formula=document.querySelector('.katex-html [data-concept="'+m.dataset.concept+'"]');
+                            return !!formula && m.title && getComputedStyle(m).backgroundColor===getComputedStyle(formula).backgroundColor;
+                        });
+                    }"""), item["id"]
+                    assert (
+                        page.locator("code.hljs").text_content()
+                        == result["samples"][0]["code"]
+                    ), item["id"]
                 details = page.evaluate("""() => {
                   const a=document.querySelector('#answer');
                   return [innerHeight,a.clientHeight,a.clientWidth,a.scrollWidth,parseFloat(getComputedStyle(a).fontSize),a.scrollHeight,document.body.scrollHeight];
@@ -192,15 +204,15 @@ def test_panel():
             )
 
         assert highlights("spoken") == []
-        state["partial"] = {"text": "I intersect"}
+        state["partial"] = {"text": "The set"}
         assert show()["partial_words"] == 2
-        assert highlights("interim") == ["I", "intersect"]
-        assert highlights("up-next") == ["the"]
+        assert highlights("interim") == ["The", "set"]
+        assert highlights("up-next") == ["intersection"]
         state["partial"] = {"text": "unrelated words"}
         assert show()["partial_words"] == 0
-        state["spoken"] = "I intersect the sets"
+        state["spoken"] = "The set intersection returns ID three"
         state.pop("partial")
-        assert show()["spoken_words"] == 4
+        assert show()["spoken_words"] == 6
         assert highlights("up-next") == ["Expected"]
         assert not page.evaluate(
             """()=>[...CSS.highlights.get("spoken")].some(range=>range.startContainer.parentElement.closest("pre,.katex"))"""
@@ -208,7 +220,7 @@ def test_panel():
         state["question_at"] = str(time.time())
         state["spoken"] = ""
         assert show()["spoken_words"] == 0
-        assert highlights("up-next") == ["I"]
+        assert highlights("up-next") == ["The"]
         page.click('[data-action="copy"]')
         page.click('[data-action="run"]')
         assert [a[0] for a in actions] == ["copy", "run"]
