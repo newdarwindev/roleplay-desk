@@ -3,6 +3,8 @@
 # microphone, network probe, shortcuts, status log or interview data.
 set -euo pipefail
 mkdir -p build/guide-menu
+swiftc -swift-version 5 src/CaptureSafety.swift tests/capture_safety.swift -o build/guide-menu/check-safety
+build/guide-menu/check-safety
 python3 - <<'PY'
 from pathlib import Path
 

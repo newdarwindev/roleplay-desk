@@ -23,6 +23,15 @@ final class FloatingViewCheck: NSObject, NSApplicationDelegate {
     else { exit(2) }
     let ui = MacCompanion(resources: Bundle.main.bundleURL) { print($0) }
     companion = ui
+    ui.prepareForCapture()
+    precondition(!ui.canFloat, "wait until the capture filter is known")
+    guard let stableID = ui.captureWindowNumber else {
+      fatalError("the prepared, empty panel must have a window number")
+    }
+    ui.allowFloatingView(only: stableID &+ 1)
+    precondition(!ui.canFloat, "a replacement window is outside the filter")
+    ui.allowFloatingView(only: stableID)
+    precondition(ui.canFloat)
     ui.float(url)
     Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { timer in
       self.attempts += 1
@@ -62,7 +71,13 @@ final class FloatingViewCheck: NSObject, NSApplicationDelegate {
             ui.act("overlay")
             precondition(!panel.isVisible && panel.contentView == nil)
             precondition(view.navigationDelegate == nil)
-            print("AppKit panel and WKWebView checked")
+            precondition(ui.captureWindowNumber == stableID && ui.canFloat)
+            ui.suspendFloatingView()
+            ui.float(url)
+            precondition(!panel.isVisible && !ui.canFloat)
+            ui.expire()
+            precondition(ui.canFloat)
+            print("AppKit panel identity, suppression and WKWebView checked")
             exit(0)
           } catch { exit(5) }
         }

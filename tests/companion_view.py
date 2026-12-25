@@ -65,6 +65,7 @@ def check(browser, target=None, root=ROOT / "panel"):
                                 "5",
                                 "src/MacField.swift",
                                 "src/MacCompanion.swift",
+                                "src/CaptureSafety.swift",
                                 "tests/mac_floating.swift",
                                 "-o",
                                 str(binary),

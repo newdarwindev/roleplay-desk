@@ -16,7 +16,7 @@ stage=$(mktemp -d build/bundle.XXXXXXXX)
 app="$stage/Roleplay Desk.app"
 resources="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$resources/scripts" "$resources/src"
-swiftc -O -swift-version 5 -target arm64-apple-macos27.0 src/main.swift src/MacField.swift src/MacCompanion.swift -o "$app/Contents/MacOS/RoleplayDesk"
+swiftc -O -swift-version 5 -target arm64-apple-macos27.0 src/main.swift src/MacField.swift src/MacCompanion.swift src/CaptureSafety.swift -o "$app/Contents/MacOS/RoleplayDesk"
 swift scripts/icon.swift "$stage/RoleplayDesk.iconset"
 iconutil -c icns "$stage/RoleplayDesk.iconset" -o "$resources/RoleplayDesk.icns"
 cp src/Info.plist "$app/Contents/"

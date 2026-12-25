@@ -7,7 +7,11 @@ final class MacCompanion: NSObject, WKNavigationDelegate, NSWindowDelegate {
   let field: MacField
   var status: (String) -> Void
   var available = [String]()
-  var canFloat = true
+  private var floatingEnabled = true
+  private var excludedPanel: CGWindowID?
+  var canFloat: Bool {
+    floatingEnabled && (excludedPanel == nil || captureWindowNumber == excludedPanel)
+  }
   private var helper: Process?
   private var commands: Pipe?
   private var panel: NSPanel?
@@ -15,6 +19,11 @@ final class MacCompanion: NSObject, WKNavigationDelegate, NSWindowDelegate {
   private var requested = false
   private var copiedAt: Int?
   private var generation = UUID()
+
+  var captureWindowNumber: CGWindowID? {
+    guard let panel, panel.windowNumber > 0 else { return nil }
+    return CGWindowID(panel.windowNumber)
+  }
 
   init(resources: URL, status: @escaping (String) -> Void) {
     self.resources = resources
@@ -28,7 +37,8 @@ final class MacCompanion: NSObject, WKNavigationDelegate, NSWindowDelegate {
     case "overlay":
       if panel?.isVisible == true || requested {
         requested = false
-        panel?.close()
+        panel?.orderOut(nil)
+        detachWebView()
         status("Floating view closed")
         return
       }
@@ -59,25 +69,48 @@ final class MacCompanion: NSObject, WKNavigationDelegate, NSWindowDelegate {
   func windowWillClose(_ notification: Notification) {
     guard let window = notification.object as? NSPanel, window === panel else { return }
     requested = false
-    web?.navigationDelegate = nil
-    web?.stopLoading()
-    web?.loadHTMLString("", baseURL: nil)
-    window.contentView = nil
+    detachWebView()
     window.delegate = nil
-    web = nil
     panel = nil
   }
 
-  func suspendFloatingView() {
-    canFloat = false
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    guard let panel, sender === panel else { return true }
     requested = false
-    panel?.close()
+    panel.orderOut(nil)
+    detachWebView()
+    status("Floating view closed")
+    return false
+  }
+
+  /// Hide and prepare the same native window before asking ScreenCaptureKit
+  /// for shareable content. Keeping its window number stable lets a window
+  /// filter continue to protect it if the app itself is absent from the list.
+  func prepareForCapture() {
+    suspendFloatingView()
+    _ = ensurePanel(frame: NSRect(x: 0, y: 0, width: 500, height: 400))
+  }
+
+  func allowFloatingView(only window: CGWindowID? = nil) {
+    excludedPanel = window
+    floatingEnabled = true
+  }
+
+  func suspendFloatingView() {
+    floatingEnabled = false
+    hideFloatingView()
+  }
+
+  private func hideFloatingView() {
+    requested = false
+    panel?.orderOut(nil)
+    detachWebView()
   }
 
   func expire() {
     reset()
-    suspendFloatingView()
-    canFloat = true
+    hideFloatingView()
+    allowFloatingView()
     if helper?.isRunning == true { send("expire") }
   }
 
@@ -124,7 +157,7 @@ final class MacCompanion: NSObject, WKNavigationDelegate, NSWindowDelegate {
           DispatchQueue.main.async {
             if self.generation == run {
               self.requested = false
-              self.panel?.close()
+              self.hideFloatingView()
               self.reset()
               self.status("Local view unavailable")
             }
@@ -149,7 +182,7 @@ final class MacCompanion: NSObject, WKNavigationDelegate, NSWindowDelegate {
       if clipboard.setString(code, forType: .string) {
         copiedAt = clipboard.changeCount
         field.stage(code, slips: record["slips"] as? Bool == true)
-        status("Copied · ⌃⌥N word · ⌃⌥M edit")
+        status("Copied · ⌘V paste · ⌃⌥V insert in mock")
       } else {
         reset()
         status("Clipboard unavailable")
@@ -188,27 +221,15 @@ final class MacCompanion: NSObject, WKNavigationDelegate, NSWindowDelegate {
   }
 
   func float(_ url: URL) {
+    guard canFloat else { return }
     let area = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1024, height: 768)
     let width = min(690, area.width * 0.52)
     let height = min(580, area.height * 0.72)
     let frame = NSRect(
       x: area.maxX - width - 20, y: area.maxY - height - 20,
       width: width, height: height)
-    let window =
-      panel
-      ?? NSPanel(
-        contentRect: frame,
-        styleMask: [.titled, .closable, .resizable, .nonactivatingPanel, .utilityWindow],
-        backing: .buffered, defer: false)
-    window.title = "Roleplay Desk  ·  Other screen shares may show this window"
-    window.delegate = self
-    window.isReleasedWhenClosed = false
-    window.hidesOnDeactivate = false
-    window.level = .floating
-    window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-    window.minSize = NSSize(width: 430, height: 350)
-    window.alphaValue = 0.91
-    window.appearance = NSAppearance(named: .darkAqua)
+    let window = ensurePanel(frame: frame)
+    window.setFrame(frame, display: false)
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
     let view = WKWebView(frame: .zero, configuration: config)
@@ -220,6 +241,33 @@ final class MacCompanion: NSObject, WKNavigationDelegate, NSWindowDelegate {
     web = view
     window.orderFrontRegardless()
     status("Floating view opened · may appear in shares")
+  }
+
+  private func ensurePanel(frame: NSRect) -> NSPanel {
+    if let panel { return panel }
+    let window = NSPanel(
+      contentRect: frame,
+      styleMask: [.titled, .closable, .resizable, .nonactivatingPanel, .utilityWindow],
+      backing: .buffered, defer: false)
+    window.title = "Roleplay Desk  ·  Other screen shares may show this window"
+    window.delegate = self
+    window.isReleasedWhenClosed = false
+    window.hidesOnDeactivate = false
+    window.level = .floating
+    window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+    window.minSize = NSSize(width: 430, height: 350)
+    window.alphaValue = 0.91
+    window.appearance = NSAppearance(named: .darkAqua)
+    panel = window
+    return window
+  }
+
+  private func detachWebView() {
+    guard let web else { return }
+    web.navigationDelegate = nil
+    web.stopLoading()
+    panel?.contentView = nil
+    self.web = nil
   }
 
   func webView(

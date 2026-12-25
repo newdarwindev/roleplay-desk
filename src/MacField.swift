@@ -51,11 +51,9 @@ final class MacField {
     guard Thread.isMainThread else { return "Use Desk on the main thread" }
     guard !code.isEmpty else { return "Copy a Desk snippet first" }
     guard valid(code) else { return "Snippet is too large or invalid" }
-    guard
-      AXIsProcessTrustedWithOptions(
-        [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-      )
-    else { return "Allow Accessibility in Settings" }
+    guard AXIsProcessTrusted() else {
+      return "Paste with ⌘V or use Set up text editing… for other apps"
+    }
 
     let requestedMode = edit ? "edit" : "insert"
     do {

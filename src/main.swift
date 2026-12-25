@@ -7,10 +7,15 @@ let home = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponen
   "Movies/Roleplay Desk")
 try! FileManager.default.createDirectory(
   at: home, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+private let statusLock = NSLock()
 func log(_ line: String) {
+  // Both the audio queue and the menu write here. Keep the status markers whole.
+  statusLock.lock()
+  defer { statusLock.unlock() }
   let file = home.appendingPathComponent("status.log")
   if !FileManager.default.fileExists(atPath: file.path) {
-    FileManager.default.createFile(atPath: file.path, contents: nil)
+    FileManager.default.createFile(
+      atPath: file.path, contents: nil, attributes: [.posixPermissions: 0o600])
   }
   if let h = try? FileHandle(forWritingTo: file) {
     h.seekToEndOfFile()
@@ -24,9 +29,13 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
   let icon = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   let queue = DispatchQueue(label: "frames")
   var stream: SCStream?
+  let sessions = CaptureSessionGate()
   var output: SCRecordingOutput?
+  var activeFilter: SCContentFilter?
+  var activeDisplaySize: CGSize?
   var bridge: Process?
   var pipe: Pipe?
+  var frameStream: SCStream?
   var state = "Ready"
   var dir = home
   var shortcuts = [UInt32: EventHotKeyRef]()
@@ -43,7 +52,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
   let resetItem = NSMenuItem(
     title: "Reset problem context    ⌃⌥P", action: #selector(resetProblem), keyEquivalent: "")
   let feedback = NSMenuItem(
-    title: "Shortcuts · copy a snippet first", action: nil, keyEquivalent: "")
+    title: "Paste with ⌘V · Insert in the mock with ⌃⌥V", action: nil, keyEquivalent: "")
   var entries = [NSMenuItem]()
   let commands = ["browser", "overlay", "copy", "run", "next", "edit"]
   var timer: Timer?
@@ -103,12 +112,14 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     }
     entries[0].toolTip = "Open https://roleplay-desk.local:47652/ in Safari."
     entries[1].toolTip = "Other apps may include this panel in their screen shares."
-    entries[4].toolTip = "One change per press. Practice typos are repaired on the next press."
-    entries[5].toolTip =
-      "Select the old snippet, then press repeatedly to apply the copied version."
+    entries[2].toolTip = "Copy a complete example. Use ⌘V to paste it."
+    entries[4].toolTip = "Place the cursor in the mock editor and press once per word or operator."
+    entries[5].toolTip = "Select the old code and press once per change."
     let grant = menu.addItem(
       withTitle: "Set up text editing…", action: #selector(editing), keyEquivalent: "")
     grant.target = self
+    grant.toolTip =
+      "Optional for editing in other apps. The mock editor and ⌘V work without Accessibility."
     grant.image = NSImage(systemSymbolName: "accessibility", accessibilityDescription: nil)
     let trust = menu.addItem(
       withTitle: "Trust Strix for Safari…", action: #selector(trustBrowser), keyEquivalent: "")
@@ -159,10 +170,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
         }
         return noErr
       }, 2, &specs, nil, nil)
-    let codes = [
-      kVK_ANSI_R, kVK_ANSI_P, kVK_ANSI_B, kVK_ANSI_O, kVK_ANSI_C, kVK_ANSI_E, kVK_ANSI_N,
-      kVK_ANSI_M,
-    ]
+    let codes = [kVK_ANSI_R, kVK_ANSI_P, kVK_ANSI_B, kVK_ANSI_O, kVK_ANSI_C, kVK_ANSI_E]
     let items = [menu.item(withTitle: "Start / stop recording    ⌃⌥R")!, resetItem] + entries
     for (position, code) in codes.enumerated() {
       let id = UInt32(position + 1)
@@ -182,16 +190,24 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
           + "   ·   Shortcut in use"
       }
     }
-    log("Global shortcuts registered \(shortcuts.count)/\(codes.count)")
+    refreshEditingShortcuts()
+    log("Global shortcuts registered \(shortcuts.count)/\(AXIsProcessTrusted() ? 8 : 6)")
+    log(
+      "mic granted=\(AVCaptureDevice.authorizationStatus(for: .audio) == .authorized) screen granted=\(CGPreflightScreenCaptureAccess()) editing=\(AXIsProcessTrusted())"
+    )
     timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
       let path = home.appendingPathComponent("command")
       guard
         let cmd = try? String(contentsOf: path, encoding: .utf8).trimmingCharacters(
           in: .whitespacesAndNewlines)
       else { return }
+      let issued = try? path.resourceValues(forKeys: [.contentModificationDateKey])
+        .contentModificationDate
       try? FileManager.default.removeItem(at: path)
       switch cmd {
-      case "start" where self.state == "Ready", "stop" where self.state == "REC": self.toggle()
+      case "start" where self.state == "Ready":
+        if let issued { self.beginCapture(requestedAt: issued) }
+      case "stop" where self.state == "REC": self.toggle()
       case "check": self.check()
       case "editing": self.editing()
       case "trust-browser": self.trustBrowser()
@@ -211,7 +227,41 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     companion.stop()
     for ref in shortcuts.values { UnregisterEventHotKey(ref) }
   }
+  func applicationDidBecomeActive(_ notification: Notification) {
+    refreshEditingShortcuts()
+  }
+
+  /// N and M must reach a mock page when Accessibility is unavailable.
+  /// A nonprompting trust check also lets a newly granted permission take
+  /// effect when Desk returns from System Settings.
+  func refreshEditingShortcuts() {
+    guard entries.count == commands.count else { return }
+    let trusted = AXIsProcessTrusted()
+    let conflict = "   ·   Shortcut in use"
+    for (id, code, command) in [(7, kVK_ANSI_N, "next"), (8, kVK_ANSI_M, "edit")] {
+      let item = entries[id - 3]
+      if item.title.hasSuffix(conflict) { item.title.removeLast(conflict.count) }
+      if trusted {
+        guard shortcuts[UInt32(id)] == nil else { continue }
+        var ref: EventHotKeyRef?
+        let result = RegisterEventHotKey(
+          UInt32(code), UInt32(controlKey | optionKey),
+          EventHotKeyID(signature: 1234, id: UInt32(id)), GetApplicationEventTarget(), 0, &ref)
+        if result == noErr, let ref {
+          shortcuts[UInt32(id)] = ref
+          companion.available.append(command)
+        } else {
+          item.title += conflict
+        }
+      } else {
+        if let ref = shortcuts.removeValue(forKey: UInt32(id)) { UnregisterEventHotKey(ref) }
+        companion.available.removeAll { $0 == command }
+        pressed.remove(UInt32(id))
+      }
+    }
+  }
   func activate(_ id: UInt32) {
+    refreshEditingShortcuts()
     switch id {
     case 1: toggle()
     case 2: resetProblem()
@@ -220,6 +270,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     }
   }
   @objc func performDesk(_ sender: NSMenuItem) {
+    refreshEditingShortcuts()
     if commands.indices.contains(sender.tag) { companion.act(commands[sender.tag]) }
   }
   @objc func resetProblem() {
@@ -248,7 +299,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
   @objc func copyRequest(_ item: NSMenuItem) {
     let tasks = [
       "Run mode 1, the one-question website mic check with fictional context.",
-      "Run mode 2, exactly two mock questions. Require my actual résumé, use the fictional vacancy and select a shareable excerpt from my résumé. Keep the Python example through both questions. Wait for my typed result, the requested revision and both spoken replies.",
+      "Run mode 2, exactly two mock questions. Require my actual résumé, use the fictional vacancy and select a shareable excerpt from my résumé. Keep the Python example through both questions. Allow ten minutes for both spoken replies. After each reply let me submit code or choose ‘Next question without code’ or ‘Finish without code’. Never submit automatically.",
       "Run mode 3. Require my actual résumé and a verified one-question website mic check. Wait for me to open my interview site, then read the visible job details. Wait for my instruction before the real recording.",
     ]
     let path = resources.appendingPathComponent(".agents/skills/roleplay-desk/SKILL.md").path
@@ -258,13 +309,15 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       + " Ask for missing context and delivery destinations. Tell me when to speak. Stay until the reviewed recording is uploaded to my agreed Drive folder and its link is verified in my agreed Slack destination."
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(request, forType: .string)
+    refreshEditingShortcuts()
+    feedback.title = "Request copied · Paste with ⌘V"
   }
   func describePermissions() {
     let mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     let screen = CGPreflightScreenCaptureAccess()
     permissions.title =
       "Mic " + (mic ? "✓" : "—") + "    Screen " + (screen ? "✓" : "—")
-      + "    Editing " + (AXIsProcessTrusted() ? "✓" : "—")
+      + "    External editing " + (AXIsProcessTrusted() ? "✓" : "optional")
   }
   @objc func trustBrowser() {
     companion.act("trust")
@@ -273,6 +326,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     let trusted = AXIsProcessTrustedWithOptions(
       [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
     describePermissions()
+    refreshEditingShortcuts()
     companion.status(trusted ? "Text editing ready" : "Allow Accessibility in Settings")
   }
   func flash(_ message: String) {
@@ -348,6 +402,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       DispatchQueue.main.async {
         let screen = CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess()
         self.describePermissions()
+        self.refreshEditingShortcuts()
         log("mic granted=\(granted) screen granted=\(screen) editing=\(AXIsProcessTrusted())")
       }
     }
@@ -358,59 +413,102 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     let own = content.applications.filter {
       $0.processID == ProcessInfo.processInfo.processIdentifier
     }
-    if own.isEmpty {
-      companion.suspendFloatingView()
-      log("Floating view disabled · no capture filter available")
-    } else {
+    let processID = ProcessInfo.processInfo.processIdentifier
+    let panelID = CaptureExclusionPlan.matchingPanelWindowID(
+      companion.captureWindowNumber, processID: processID,
+      windows: content.windows.map {
+        CaptureWindowReference(
+          windowID: $0.windowID, processID: $0.owningApplication?.processID ?? -1)
+      })
+    let panelWindow = content.windows.first { $0.windowID == panelID }
+    switch CaptureExclusionPlan.choose(
+      applicationAvailable: !own.isEmpty, panelWindowAvailable: panelWindow != nil)
+    {
+    case .application:
+      companion.allowFloatingView()
       log("Capture filter excludes the Desk app")
+      return SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
+    case .panelWindow:
+      companion.allowFloatingView(only: panelID)
+      log("Capture filter excludes the floating Desk window")
+      return SCContentFilter(display: display, excludingWindows: [panelWindow!])
+    case .suppressPanel:
+      companion.suspendFloatingView()
+      log("Floating view suppressed · no capture exclusion available")
+      return SCContentFilter(display: display, excludingWindows: [])
     }
-    return SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
   }
   @MainActor func snapshot() async throws {
-    let content = try await SCShareableContent.excludingDesktopWindows(
-      false, onScreenWindowsOnly: false)
-    guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }),
-      state == "REC"
-    else { return }
+    guard let session = sessions.current, state == "REC" else { return }
+    let sessionDirectory = dir
+    guard let filter = activeFilter, let displaySize = activeDisplaySize else { return }
     let config = SCStreamConfiguration()
     config.width = 1680
-    config.height = 1680 * display.height / display.width
-    let filter = captureFilter(content, display)
+    config.height = Int(1680 * displaySize.height / displaySize.width)
     let frame = try await SCScreenshotManager.captureImage(
       contentFilter: filter, configuration: config)
+    guard sessions.isCurrent(session), state == "REC", dir == sessionDirectory else { return }
     let png = NSBitmapImageRep(cgImage: frame).representation(using: .png, properties: [:])
-    try png?.write(to: dir.appendingPathComponent("latest.png"), options: .atomic)
+    try png?.write(to: sessionDirectory.appendingPathComponent("latest.png"), options: .atomic)
     log("snapshot saved")
   }
   @objc func toggle() {
     if state == "REC" {
+      guard let session = sessions.current else { return }
       set("Saving")
       stream?.stopCapture { e in
         if let e {
-          log(e.localizedDescription)
-          DispatchQueue.main.async { if self.state == "Saving" { self.finish(false) } }
+          DispatchQueue.main.async {
+            guard self.sessions.isCurrent(session), self.state == "Saving" else { return }
+            self.logCaptureError(e)
+            self.finish(session, ok: false)
+          }
         }
       }
     } else if state == "Ready" {
-      set("Starting")
-      Task { @MainActor in
-        do { try await start() } catch {
-          log(String(describing: error))
-          finish(false)
-        }
+      beginCapture(requestedAt: Date())
+    }
+  }
+  func beginCapture(requestedAt: Date) {
+    let session = sessions.begin(requestedAt: requestedAt)
+    set("Starting")
+    let remaining = sessions.startTimeLeft(session)
+    guard remaining > 0 else { return expireStart(session) }
+    DispatchQueue.main.asyncAfter(deadline: .now() + remaining) {
+      self.expireStart(session)
+    }
+    companion.prepareForCapture()
+    Task { @MainActor in
+      do { try await start(session) } catch {
+        guard sessions.isCurrent(session) else { return }
+        logCaptureError(error)
+        finish(session, ok: false)
       }
     }
   }
-  @MainActor func start() async throws {
-    guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+  func expireStart(_ session: UUID) {
+    guard sessions.isCurrent(session), state == "Starting" else { return }
+    log("Recorder start timed out")
+    stream?.stopCapture { _ in }
+    finish(session, ok: false)
+  }
+  @MainActor func start(_ session: UUID) async throws {
+    guard sessions.startTimeLeft(session) > 0 else { return expireStart(session) }
+    // A newly granted permission applies to a fresh start. Do not leave an
+    // unattended start waiting behind a macOS dialog after practice times out.
+    guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
+      CGPreflightScreenCaptureAccess()
+    else {
+      log("Recording permissions required")
       check()
-      set("Ready")
+      finish(session, ok: false)
       return
     }
     let content = try await SCShareableContent.excludingDesktopWindows(
       false, onScreenWindowsOnly: false)
+    guard sessions.startTimeLeft(session) > 0 else { return expireStart(session) }
     guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else {
-      set("Ready")
+      finish(session, ok: false)
       return
     }
     let fmt = DateFormatter()
@@ -426,8 +524,11 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     c.captureMicrophone = true
     c.sampleRate = 48000
     c.channelCount = 1
+    let filter = captureFilter(content, display)
+    activeFilter = filter
+    activeDisplaySize = CGSize(width: display.width, height: display.height)
     let s = SCStream(
-      filter: captureFilter(content, display), configuration: c,
+      filter: filter, configuration: c,
       delegate: self)
     stream = s
     let rc = SCRecordingOutputConfiguration()
@@ -448,20 +549,26 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     ) { _, new in new }
     p.standardInput = input
     let path = dir.appendingPathComponent("relay.log")
-    FileManager.default.createFile(atPath: path.path, contents: nil)
+    FileManager.default.createFile(
+      atPath: path.path, contents: nil, attributes: [.posixPermissions: 0o600])
     p.standardError = try FileHandle(forWritingTo: path)
     try p.run()
     bridge = p
     queue.sync {
       pipe = input
+      frameStream = s
       count = [0, 0]
     }
+    guard sessions.startTimeLeft(session) > 0 else { return expireStart(session) }
     try await s.startCapture()
+    // An in-flight start may have outlived the stop request on timeout.
+    if !sessions.isCurrent(session) { try? await s.stopCapture() }
   }
   func stream(
     _ stream: SCStream, didOutputSampleBuffer b: CMSampleBuffer, of type: SCStreamOutputType
   ) {
-    guard type == .audio || type == .microphone, let desc = b.formatDescription,
+    guard frameStream === stream, type == .audio || type == .microphone,
+      let desc = b.formatDescription,
       let a = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee,
       let block = b.dataBuffer, let h = pipe?.fileHandleForWriting
     else { return }
@@ -509,32 +616,61 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     }
   }
   func recordingOutputDidStartRecording(_ recordingOutput: SCRecordingOutput) {
-    DispatchQueue.main.async { self.set("REC") }
-  }
-  func recordingOutputDidFinishRecording(_ recordingOutput: SCRecordingOutput) {
-    DispatchQueue.main.async { self.finish(true) }
-  }
-  func recordingOutput(_ recordingOutput: SCRecordingOutput, didFailWithError error: Error) {
-    log(error.localizedDescription)
-    DispatchQueue.main.async { self.finish(false) }
-  }
-  func stream(_ stream: SCStream, didStopWithError error: Error) {
-    log(error.localizedDescription)
-    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-      if self.stream === stream { self.finish(false) }
+    DispatchQueue.main.async {
+      guard self.output === recordingOutput, let session = self.sessions.current,
+        self.state == "Starting"
+      else { return }
+      guard self.sessions.startTimeLeft(session) > 0 else { return self.expireStart(session) }
+      self.set("REC")
     }
   }
-  func finish(_ ok: Bool) {
+  func recordingOutputDidFinishRecording(_ recordingOutput: SCRecordingOutput) {
+    DispatchQueue.main.async {
+      guard self.output === recordingOutput, let session = self.sessions.current else { return }
+      self.finish(session, ok: true)
+    }
+  }
+  func recordingOutput(_ recordingOutput: SCRecordingOutput, didFailWithError error: Error) {
+    DispatchQueue.main.async {
+      guard self.output === recordingOutput, let session = self.sessions.current else { return }
+      self.logCaptureError(error)
+      self.finish(session, ok: false)
+    }
+  }
+  func stream(_ stream: SCStream, didStopWithError error: Error) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+      if self.stream === stream, let session = self.sessions.current {
+        self.logCaptureError(error)
+        self.finish(session, ok: false)
+      }
+    }
+  }
+  func finish(_ session: UUID, ok: Bool) {
+    guard sessions.end(session) else { return }
     queue.async {
       try? self.pipe?.fileHandleForWriting.close()
       self.pipe = nil
+      self.frameStream = nil
     }
     stream = nil
     output = nil
+    activeFilter = nil
+    activeDisplaySize = nil
     bridge = nil
     companion.expire()
     log(ok ? "capture finished" : "capture failed")
     set("Ready")
+  }
+
+  func logCaptureError(_ error: Error) {
+    let failure = error as NSError
+    if CaptureStartFailure.isPermissionRejection(
+      domain: failure.domain, code: failure.code, captureDomain: SCStreamErrorDomain as String)
+    {
+      log("Recording permissions required")
+    } else {
+      log(error.localizedDescription)
+    }
   }
 }
 let app = NSApplication.shared
