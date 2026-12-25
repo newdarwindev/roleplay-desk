@@ -35,6 +35,9 @@ FRAME_HEADER_BYTES = 5
 MAX_FRAME_PCM_BYTES = 65536
 DEFLATE_FRAGMENT_BYTES = MAX_WIRE_AUDIO - 1024
 FILL_WINDOW = 0.08
+# A final send can include the eight-second socket timeout, retries and
+# recognizer backpressure before stop gets its separate 24-second deadline.
+DRAIN_SECONDS = 60
 
 
 class FrameBuffer:
@@ -48,6 +51,23 @@ class FrameBuffer:
         self._bytes = 0
         self._closed = False
         self._condition = threading.Condition()
+        self.source_bytes = [0, 0]
+        self.peak_bytes = self.dropped = self.retries = 0
+        self.failure = None
+        self.endpoint_exit = None
+
+    def summary(self):
+        """A content-free record, including failures before the first caption."""
+        with self._condition:
+            return {
+                "source_bytes": self.source_bytes.copy(),
+                "peak_bytes": self.peak_bytes,
+                "unacknowledged_bytes": self._bytes,
+                "dropped": self.dropped,
+                "retries": self.retries,
+                "endpoint_exit": self.endpoint_exit,
+                "failure": self.failure,
+            }
 
     @property
     def buffered_bytes(self):
@@ -72,6 +92,8 @@ class FrameBuffer:
                 raise BufferError("PCM backlog reached its 120-second capacity")
             self._frames.append(frame)
             self._bytes += length
+            self.source_bytes[frame[0]] += length
+            self.peak_bytes = max(self.peak_bytes, self._bytes)
             self._condition.notify()
             return True
 
@@ -143,14 +165,22 @@ def packets(stream):
     states = {}
     while True:
         header = stream.read(16)
-        if len(header) != 16:
+        if not header:
             return
+        if len(header) != 16:
+            raise ValueError("Truncated PCM header")
         source, rate, size, length = struct.unpack("<4I", header)
-        if source > 1 or size not in (2, 4) or length > 1048576 or not rate:
+        if (
+            source > 1
+            or size not in (2, 4)
+            or length > 1048576
+            or not rate
+            or length % size
+        ):
             raise ValueError("Invalid PCM header")
         raw = stream.read(length)
         if len(raw) != length:
-            return
+            raise ValueError("Truncated PCM payload")
         if size == 4:
             raw = array.array(
                 "h", (int(max(-1, min(1, x)) * 32767) for x in array.array("f", raw))
@@ -252,17 +282,28 @@ def recorder_load():
 
 def transmit(frames, directory):
     link = directory.parent / ".connection.json"
+    delivery = directory.parent / ".delivery.json"
+    captions = directory / "captions.jsonl"
     client = None
+    state = None
+    stage = "startup"
+
+    def owns_link():
+        try:
+            return state is not None and json.loads(link.read_text()) == state
+        except (OSError, ValueError):
+            return False
+
     try:
         client = Client()
         state = client.start(directory.name)
-        write_private(link, state)
-        delivery = directory.parent / ".delivery.json"
-        delivery.unlink(missing_ok=True)
-        measured = 0
-        print("transport https", file=sys.stderr, flush=True)
-        with (directory / "captions.jsonl").open("a") as output:
-            try:
+        try:
+            write_private(link, state)
+            delivery.unlink(missing_ok=True)
+            measured = 0
+            print("transport https", file=sys.stderr, flush=True)
+            stage = "audio"
+            with captions.open("a") as output:
                 for batch in batches(
                     frames, audio_deflate=getattr(client, "audio_deflate", False)
                 ):
@@ -280,16 +321,22 @@ def transmit(frames, directory):
                     if acknowledge is not None:
                         acknowledge(batch_bytes)
                     store_events(output, events)
-            finally:
-                result = client.stop()
+            stage = "stop"
+        finally:
+            result = client.stop()
+            frames.endpoint_exit = result["exit"]
+            if result["exit"] != 0:
+                frames.failure = "worker"
+            with captions.open("a") as output:
                 store_events(output, result["events"])
+            if owns_link():
                 if result.get("delivery"):
                     write_private(delivery, result["delivery"])
                 if result.get("context"):
                     write_private(
                         directory.parent / ".last-context.json", result["context"]
                     )
-                print("endpoint exit", result["exit"], file=sys.stderr, flush=True)
+            print("endpoint exit", result["exit"], file=sys.stderr, flush=True)
     except (
         OSError,
         ValueError,
@@ -297,22 +344,32 @@ def transmit(frames, directory):
         http.client.HTTPException,
         Unavailable,
     ) as exc:
-        print("HTTPS captions unavailable:", exc, file=sys.stderr, flush=True)
+        frames.failure = stage
+        # Never log server response text, connection details or local paths.
+        print(
+            "HTTPS captions unavailable:",
+            stage,
+            type(exc).__name__,
+            file=sys.stderr,
+            flush=True,
+        )
     finally:
-        if link.exists() and json.loads(link.read_text())["session"] == directory.name:
-            link.unlink()
+        if client is not None:
+            frames.retries = int(client.headers.get("X-Retries", 0))
+        if owns_link():
+            link.unlink(missing_ok=True)
 
 
 def main(directory):
     os.umask(0o077)
     frames = FrameBuffer()
-    frames.dropped = 0
     print("monitor sources", file=sys.stderr, flush=True)
     thread = threading.Thread(target=transmit, args=(frames, directory), daemon=True)
     thread.start()
     ready_sources = set()
     overflow = False
     dropped = 0
+    bad_input = None
     try:
         for packet in packets(sys.stdin.buffer):
             if overflow:
@@ -338,12 +395,20 @@ def main(directory):
                 # Keep consuming the recorder pipe so its audio callback cannot
                 # block. The capture remains intact in original.mp4; captions
                 # fail explicitly after the bounded relay buffer drains.
+    except (ValueError, OSError, audioop.error) as exc:
+        bad_input = exc
     finally:
         frames.close()
     print("dropped", dropped, file=sys.stderr, flush=True)
-    thread.join(25)
+    thread.join(DRAIN_SECONDS)
     if thread.is_alive():
-        print("relay transmission exceeded its 25-second join window", file=sys.stderr)
+        frames.failure = "drain"
+        print("relay transmission exceeded its drain deadline", file=sys.stderr)
+    if overflow:
+        frames.failure = "overflow"
+    if bad_input:
+        frames.failure = "input"
+    print("relay summary", json.dumps(frames.summary()), file=sys.stderr, flush=True)
     if (directory / "original.mp4").exists():
 
         def mark(phase, size=0):
@@ -381,10 +446,12 @@ def main(directory):
         mark(
             "done", (directory / ("Roleplay-" + directory.name + ".mp4")).stat().st_size
         )
+    if bad_input:
+        raise bad_input
     if overflow:
         raise SystemExit("Audio relay stopped at its finite PCM buffer limit.")
-    if thread.is_alive():
-        raise SystemExit("Audio relay did not finish within 25 seconds.")
+    if frames.failure:
+        raise SystemExit(f"Audio relay failed during {frames.failure}.")
     if frames.buffered_bytes:
         raise SystemExit(
             f"Audio relay left {frames.buffered_bytes} unacknowledged PCM bytes."

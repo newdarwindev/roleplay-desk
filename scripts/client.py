@@ -18,6 +18,9 @@ HOST = "roleplay-desk.local"
 PORT = 47652
 MAX_WIRE_AUDIO = 128 * 1024
 MAX_PCM_AUDIO = 512 * 1024
+# The server rejects these requests before accepting the batch. Wait on
+# the sending thread while capture fills its bounded queue.
+BUSY_DELAYS = (0.1, 0.2, 0.4, 0.8) + (1.0,) * 6
 MAIN = Path.home() / "Movies/Roleplay Desk"
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -106,7 +109,8 @@ class Client:
         else:
             headers["Content-Type"] = "application/json"
             data = json.dumps(data or {}).encode()
-        for attempt in range(3):
+        reconnects = waits = 0
+        while True:
             try:
                 start = time.monotonic()
                 if path == "health":
@@ -115,21 +119,39 @@ class Client:
                     self.http.request("POST", "/v1/" + path, body=data, headers=headers)
                 response = self.http.getresponse()
                 result = json.loads(response.read())
-                if response.status != 200:
-                    raise Unavailable(result.get("error", "HTTP request failed"))
-                self.headers["X-Rtt-Ms"] = str(round(1000 * (time.monotonic() - start)))
-                return result
+                if response.status == 200:
+                    self.headers["X-Rtt-Ms"] = str(
+                        round(1000 * (time.monotonic() - start))
+                    )
+                    return result
+                detail = result.get("error", "HTTP request failed")
+                if response.status != 503:
+                    raise Unavailable(detail)
+                if path == "sessions" and detail == "Display not ready" and not waits:
+                    delay, note = 0.25, "waiting for display"
+                elif (
+                    path == "audio"
+                    and detail == "Recognizer busy"
+                    and waits < len(BUSY_DELAYS)
+                ):
+                    delay, note = BUSY_DELAYS[waits], "waiting for recognizer"
+                else:
+                    raise Unavailable(detail)
+                waits += 1
+                self.http.close()
             except (ssl.SSLCertVerificationError, Unavailable):
                 self.http.close()
                 raise
             except (OSError, http.client.HTTPException):
                 self.http.close()
-                if attempt == 2 or path == "stop":
+                if reconnects >= 2 or path == "stop":
                     raise
-                self.headers["X-Retries"] = str(int(self.headers["X-Retries"]) + 1)
-                headers["X-Retries"] = self.headers["X-Retries"]
-                print("reconnecting", file=sys.stderr, flush=True)
-                time.sleep(0.2 * (attempt + 1))
+                reconnects += 1
+                delay, note = 0.2 * reconnects, "reconnecting"
+            self.headers["X-Retries"] = str(int(self.headers["X-Retries"]) + 1)
+            headers["X-Retries"] = self.headers["X-Retries"]
+            print(note, file=sys.stderr, flush=True)
+            time.sleep(delay)
 
     def start(self, sid):
         reply = self.request(

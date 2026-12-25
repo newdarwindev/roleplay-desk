@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import random
 import struct
 import tempfile
@@ -9,9 +10,9 @@ import unittest
 import zlib
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from scripts.client import MAX_PCM_AUDIO, MAX_WIRE_AUDIO
+from scripts.client import MAX_PCM_AUDIO, MAX_WIRE_AUDIO, Unavailable
 from scripts.relay import (
     BUFFER_PCM_BYTES,
     FrameBuffer,
@@ -63,7 +64,47 @@ class Relay(unittest.TestCase):
             )
 
     def test_missing_pcm(self):
-        self.assertFalse(list(packets(io.BytesIO(struct.pack("<4I", 0, 48000, 4, 8)))))
+        for data in (b"partial", struct.pack("<4I", 0, 48000, 4, 8) + bytes(4)):
+            with self.assertRaisesRegex(ValueError, "Truncated"):
+                list(packets(io.BytesIO(data)))
+        self.assertEqual(list(packets(io.BytesIO(b""))), [])
+
+    def test_failed_stop_is_not_a_success_even_when_every_frame_was_accepted(self):
+        # Previously an empty backlog and "dropped 0" masked a failed shutdown.
+        fake = Mock(audio_deflate=False, headers={"X-Retries": "2"})
+        fake.start.return_value = {"session": "fixture", "key": "private"}
+        fake.audio.return_value = []
+        fake.stop.side_effect = Unavailable("sensitive error details")
+        source = struct.pack("<4I", 1, 16000, 2, 4) + b"abcd"
+        output = io.StringIO()
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("scripts.relay.os.umask"),
+            patch("scripts.relay.Client", return_value=fake),
+            patch("scripts.relay.recorder_load", return_value={}),
+            patch(
+                "scripts.relay.sys.stdin", SimpleNamespace(buffer=io.BytesIO(source))
+            ),
+            contextlib.redirect_stderr(output),
+        ):
+            take = Path(tmp) / "fixture"
+            take.mkdir()
+            with self.assertRaisesRegex(SystemExit, "stop"):
+                main(take)
+            self.assertFalse((take.parent / ".connection.json").exists())
+        log = output.getvalue()
+        self.assertNotIn("sensitive", log)
+        self.assertNotIn("private", log)
+        summary = self.summary(log)
+        self.assertEqual(summary["failure"], "stop")
+        self.assertEqual(summary["retries"], 2)
+        self.assertEqual(summary["unacknowledged_bytes"], 0)
+        self.assertEqual(summary["source_bytes"], [0, 4])
+
+    def summary(self, log):
+        lines = [row for row in log.splitlines() if row.startswith("relay summary ")]
+        self.assertEqual(len(lines), 1)
+        return json.loads(lines[0].removeprefix("relay summary "))
 
     def test_source_readiness_reports_only_first_queued_nonempty_frame(self):
         source = b"".join(
@@ -96,9 +137,13 @@ class Relay(unittest.TestCase):
             main(Path(directory))
 
         self.assertEqual(
-            output.getvalue().splitlines(),
+            output.getvalue().splitlines()[:4],
             ["monitor sources", "source 0 ready", "source 1 ready", "dropped 0"],
         )
+        summary = self.summary(output.getvalue())
+        self.assertEqual(summary["source_bytes"], [8, 4])
+        self.assertGreaterEqual(summary["peak_bytes"], 4)
+        self.assertEqual(summary["unacknowledged_bytes"], 0)
 
     def test_rejected_packet_does_not_report_source_ready(self):
         source = struct.pack("<4I", 2, 16000, 2, 2) + bytes([0, 0])
@@ -121,7 +166,9 @@ class Relay(unittest.TestCase):
         ):
             main(Path(directory))
 
-        self.assertEqual(output.getvalue().splitlines(), ["monitor sources"])
+        self.assertNotIn("source 0 ready", output.getvalue())
+        self.assertNotIn("source 1 ready", output.getvalue())
+        self.assertEqual(self.summary(output.getvalue())["failure"], "input")
 
     def test_reject_bad_input(self):
         for data in [

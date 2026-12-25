@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import queue
 import ssl
 import struct
 import subprocess
@@ -13,7 +14,7 @@ import time
 import unittest
 import zlib
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from scripts import browser_link, client, companion, relay
 from src import browser_views, controls, desk, service
@@ -285,6 +286,58 @@ class TransportTest(unittest.TestCase):
         self.assertEqual(self.control.current.network.state["retries"], 1)
         self.session.stop()
         self.assertEqual(Path("sessions/retry/frames").read_bytes(), data)
+
+    def test_slow_panel_start_retries_the_same_take_before_audio(self):
+        self.control.panel = Mock(
+            side_effect=[subprocess.TimeoutExpired("panel", 7), None]
+        )
+        with patch.object(
+            client.secrets, "token_urlsafe", wraps=client.secrets.token_urlsafe
+        ) as token:
+            self.session.start("slow-panel")
+            # One request nonce and one worker key, even across a retry.
+            self.assertEqual(token.call_count, 2)
+        self.assertEqual(self.control.panel.call_count, 2)
+        self.session.audio(FRAME)
+        self.assertEqual(self.session.stop()["exit"], 0)
+        self.assertEqual(Path("sessions/slow-panel/frames").read_bytes(), FRAME)
+
+    def test_backpressure_retries_only_unaccepted_audio(self):
+        self.session.start("busy")
+        pending = self.control.current.pending
+        put = pending.put_nowait
+        attempts = []
+
+        def slow(packet):
+            attempts.append(packet)
+            if len(attempts) <= 3:
+                raise queue.Full
+            put(packet)
+
+        with patch.object(pending, "put_nowait", side_effect=slow):
+            self.session.audio(FRAME)
+        self.assertEqual(attempts, [FRAME] * 4)
+        self.assertEqual(self.control.current.network.state["retries"], 3)
+        self.assertEqual(self.session.number, 1)
+        self.session.audio(FRAME * 2)
+        self.assertEqual(self.session.stop()["exit"], 0)
+        self.assertEqual(Path("sessions/busy/frames").read_bytes(), FRAME * 3)
+
+    def test_backpressure_has_a_limit_and_does_not_acknowledge(self):
+        self.session.start("blocked")
+        pending = self.control.current.pending
+        with (
+            patch.object(pending, "put_nowait", side_effect=queue.Full) as attempt,
+            patch.object(client.time, "sleep") as sleep,
+            self.assertRaisesRegex(client.Unavailable, "Recognizer busy"),
+        ):
+            self.session.audio(FRAME)
+        self.assertGreater(attempt.call_count, 1)
+        self.assertLessEqual(sum(c.args[0] for c in sleep.call_args_list), 8)
+        self.assertEqual(self.session.number, 0)
+        self.assertEqual(self.control.current.number, 0)
+        self.session.stop()
+        self.assertEqual(Path("sessions/blocked/frames").read_bytes(), b"")
 
     def test_legacy_audio_fallback_and_local_size_limits(self):
         request = self.session.request

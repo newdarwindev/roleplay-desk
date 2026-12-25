@@ -276,7 +276,12 @@ class Controller:
                 )
                 if take is None:
                     if self.panel:
-                        self.panel()
+                        try:
+                            self.panel()
+                        except (OSError, subprocess.SubprocessError):
+                            # No worker or session files exist yet. The same
+                            # start request may safely try this display again.
+                            raise Error(503, "Display not ready") from None
                     take = self.current = Take(sid, self.worker, nonce)
                     self.delivery = None
                 else:
