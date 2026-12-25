@@ -17,6 +17,27 @@ from test_companion import Fictional
 from scripts.companion import Bridge, LocalServer
 
 
+def check_resize(page, width, height):
+    page.set_viewport_size({"width": width, "height": height})
+    # ResizeObserver fits the formula to its new column before painting.
+    # Measuring immediately can pair the old font size with the new width.
+    bounds = page.evaluate("""async () => {
+        await document.fonts.ready;
+        await new Promise(done => requestAnimationFrame(
+            () => requestAnimationFrame(done)));
+        const answer = document.querySelector('#answer');
+        return {
+            width: innerWidth, height: innerHeight,
+            documentWidth: document.documentElement.scrollWidth,
+            answerWidth: answer.clientWidth, answerHeight: answer.clientHeight,
+            contentWidth: answer.scrollWidth
+        };
+    }""")
+    assert (bounds["width"], bounds["height"]) == (width, height), bounds
+    assert bounds["documentWidth"] <= width and bounds["answerHeight"] > 100, bounds
+    assert 0 < bounds["contentWidth"] <= bounds["answerWidth"] + 1, bounds
+
+
 def check(browser, target=None, root=ROOT / "panel"):
     api = Fictional()
     messages = []
@@ -79,11 +100,14 @@ def check(browser, target=None, root=ROOT / "panel"):
                             text=True,
                             timeout=22,
                         )
-                for width, height in [(690, 510), (440, 360), (940, 600)]:
-                    page.set_viewport_size({"width": width, "height": height})
-                    assert page.evaluate("""document.documentElement.scrollWidth<=innerWidth &&
-                       document.querySelector('#answer').clientHeight>100 &&
-                       document.querySelector('#answer').scrollWidth<=document.querySelector('#answer').clientWidth+1""")
+                for size in [
+                    (690, 510),
+                    (440, 360),
+                    (940, 600),
+                    (440, 360),
+                    (940, 600),
+                ]:
+                    check_resize(page, *size)
                 page.click('[data-action="copy"]')
                 expect(page.locator("#shortcut-note")).to_contain_text("next word")
                 assert [row["copy"] for row in messages if "copy" in row] == [
