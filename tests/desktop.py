@@ -230,8 +230,47 @@ def desktop():
             window = rich_panel.find_window()
             assert window, workspace.read("wmctrl", "-lpx")
             workspace.move(window[0], target, focus=True)
-            page.wait_for_timeout(150)
-            assert rich_panel.find_window()[1] == target
+            workspace.run(
+                "/usr/bin/python3", "-B", workspace.__file__, window[0], target
+            )
+            keys.channel.send(
+                json.dumps({"watch": window[0], "desktop": target}).encode()
+            )
+
+            def panel_desktop():
+                value = workspace.read("xprop", "-id", window[0], "_NET_WM_DESKTOP")
+                return int(value.rsplit("=", 1)[-1].strip())
+
+            for _ in range(40):
+                if panel_desktop() == int(target):
+                    break
+                time.sleep(0.05)
+            assert panel_desktop() == int(target)
+            workspace.run("wmctrl", "-ir", window[0], "-t", "0")
+            for _ in range(40):
+                if panel_desktop() == int(target):
+                    break
+                time.sleep(0.05)
+            assert panel_desktop() == int(target), (
+                "window watcher did not restore the Desk workspace"
+            )
+
+            workspace.run("wmctrl", "-s", "0")
+            telemetry.write(
+                Path("panel-window.json"),
+                {"window": window[0], "desktop": target, "pid": os.getpid()},
+            )
+            workspace.run(
+                "/usr/bin/python3", "-B", workspace.__file__, "--activate-panel"
+            )
+            for _ in range(40):
+                active = int(workspace.read("xdotool", "getactivewindow").strip())
+                current = workspace.read("xdotool", "get_desktop").strip()
+                if active == int(window[0], 16) and current == target:
+                    break
+                time.sleep(0.05)
+            assert active == int(window[0], 16), active
+            assert current == target, current
             placement = workspace.read("wmctrl", "-lG")
 
             def rectangle(wid):

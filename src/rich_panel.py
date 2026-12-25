@@ -281,9 +281,24 @@ class Display:
 
 
 def find_window():
-    for line in workspace.read("wmctrl", "-lpx").splitlines():
-        if "Roleplay Desk · Workspace" in line and "RoleplayExample" not in line:
-            return line.split()[:2]
+    # The distribution interpreter provides python3-xlib.
+    found = workspace.read(
+        "/usr/bin/python3", "-B", workspace.__file__, "--find-panel", timeout=10
+    ).split()
+    return found or None
+
+
+def place_panel(page, desktop):
+    # Keep the same browser alive while a busy X server catches up.
+    while not page.is_closed():
+        try:
+            window = find_window()
+            if window:
+                workspace.move(window[0], desktop)
+                return window[0]
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"Retrying panel placement: {error}", flush=True)
+        page.wait_for_timeout(1000)
     return None
 
 
@@ -341,21 +356,17 @@ def main(keys):
             )
             display = Display(page, desktop, keys)
             display.update()
-            window = find_window()
+            window = place_panel(page, desktop)
             if not window:
-                raise RuntimeError("Display window missing")
-            workspace.move(window[0], desktop)
-            telemetry.write(
-                marker, {"window": window[0], "desktop": desktop, "pid": os.getpid()}
+                return
+            keys.channel.send(
+                json.dumps({"watch": window, "desktop": desktop}).encode()
             )
-            last_check = time.monotonic()
+            telemetry.write(
+                marker, {"window": window, "desktop": desktop, "pid": os.getpid()}
+            )
             while not page.is_closed():
                 display.update()
-                if time.monotonic() - last_check > 4:
-                    last_check = time.monotonic()
-                    window = find_window()
-                    if window and window[1] != desktop:
-                        workspace.move(window[0], desktop)
                 page.wait_for_timeout(160 if desk.session() else 350)
         finally:
             if display:
@@ -380,7 +391,7 @@ def shortcut():
         )
     channel.setblocking(False)
     proc.channel = channel
-    for _ in range(60):
+    for _ in range(300):
         if proc.poll() is not None:
             raise RuntimeError("Cannot register reset shortcut")
         if marker.exists() and marker.read_text() == str(proc.pid):

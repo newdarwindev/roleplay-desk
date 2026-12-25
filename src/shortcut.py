@@ -12,10 +12,11 @@ from Xlib import XK, X, display
 from Xlib.error import XError
 
 if __package__:
-    from . import desk
+    from . import desk, workspace
     from .linux_field import Writer, active, clipboard_owner
 else:
     import desk
+    import workspace
     from linux_field import Writer, active, clipboard_owner
 
 ACTIONS = {"p": "reset", "c": "copy", "e": "run", "n": "next", "m": "edit"}
@@ -57,6 +58,9 @@ def listen(channel):
     parent = os.getppid()
     keys = register(server)
     writer = Writer()
+    desktop_atom = server.intern_atom("_NET_WM_DESKTOP")
+    watched = None
+    target_desktop = None
     held = set()
     pending = {}
     released = {}
@@ -104,6 +108,15 @@ def listen(channel):
                 if not message:
                     return
                 item = json.loads(message)
+                if "watch" in item:
+                    # Use the existing X connection instead of polling every desktop.
+                    watched = server.create_resource_object(
+                        "window", int(item["watch"], 16)
+                    )
+                    target_desktop = int(item["desktop"])
+                    watched.change_attributes(event_mask=X.PropertyChangeMask)
+                    workspace.keep_on_desktop(server, watched, target_desktop)
+                    continue
                 pending.clear()
                 writer.stage(
                     item["code"],
@@ -113,6 +126,13 @@ def listen(channel):
             if not server.pending_events():
                 continue
             event = server.next_event()
+            if (
+                event.type == X.PropertyNotify
+                and event.window == watched
+                and event.atom == desktop_atom
+            ):
+                workspace.keep_on_desktop(server, watched, target_desktop)
+                continue
             if event.type not in (X.KeyPress, X.KeyRelease) or event.detail not in keys:
                 continue
             code = event.detail
