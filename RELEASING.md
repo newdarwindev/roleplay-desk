@@ -25,6 +25,8 @@ gh run watch RUN_ID --exit-status
 
 Confirm both [Strix CI](https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml) and [Release](https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml) succeeded at that commit. The release job checks for an idle service, prepares a revision directory, installs the login entry and user units, and switches the desktop to the new revision. It checks speech over HTTPS, then replays all 100 prompts and stops the worker. A failed deployment check restores the previous service when one exists.
 
+The health and browser checks use the IPv4 address advertised by Strix. Brief discovery and connection failures can trigger up to three attempts, or fifteen for startup after a restart. Certificate and HTTP errors fail immediately. A partial response never replaces a verified file.
+
 The controller advertises `roleplay-desk.local:47652`. The service creates its own LAN certificate authority on first use. Its public certificate and fingerprint are the only trust material exported through Actions. Both private keys stay on Strix. Deployments preserve the authority so existing clients keep connecting. The Mac app's bundled trust for its service connection remains separate from Safari trust. If the certificate is not trusted, **Control + Option + B** must ask the user to choose **Trust Strix for Safari…** in Desk. macOS then asks them to authenticate. Desk trusts only the verified current Strix server certificate for `roleplay-desk.local` in their own login Keychain. Safari opens after trust succeeds. Never ask them to trust a system-wide authority or bypass TLS verification. Never print session keys or upload the service data directory.
 
 ## 3. Package and test the exact candidate

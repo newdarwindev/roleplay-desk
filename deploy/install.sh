@@ -21,7 +21,7 @@ install -m 644 "$root/tls/identity/trust.pem" build/server.pem
 if systemctl --user is-active --quiet roleplay-desk.service; then
   previous_cert="$root/tls/identity/trust.pem"
   if ! grep -q 'tls/identity/' "$root/current/deploy/start.sh"; then previous_cert="$root/tls/server.pem"; fi
-  curl -fsS --max-time 5 --cacert "$previous_cert" https://roleplay-desk.local:47652/v1/health >build/previous-health.json
+  deploy/probe.sh "$previous_cert" /v1/health build/previous-health.json
   python3 -c 'import json; assert json.load(open("build/previous-health.json"))["busy"] is False, "Active take. Retry after it stops."'
 fi
 previous=$(readlink "$root/current" || true)
@@ -62,15 +62,12 @@ rollback() {
 }
 trap rollback ERR
 activate "$dest"
-for try in {1..30}; do
-  if curl -fsS --max-time 3 --cacert build/server.pem https://roleplay-desk.local:47652/v1/health >build/health.json 2>/dev/null; then break; fi
-  sleep 1
-done
+deploy/probe.sh build/server.pem /v1/health build/health.json --startup
 python3 -c 'import json; data=json.load(open("build/health.json")); assert data["version"]==open("VERSION").read().strip() and not data["busy"]'
 # The public browser entry point must serve the renderer without session data.
-curl -fsS --max-time 5 --cacert build/server.pem https://roleplay-desk.local:47652/ >build/start-page.html
+deploy/probe.sh build/server.pem / build/start-page.html
 cmp "$dest/panel/index.html" build/start-page.html
-curl -fsS --max-time 5 --cacert build/server.pem https://roleplay-desk.local:47652/companion.js >build/desk-browser.js
+deploy/probe.sh build/server.pem /companion.js build/desk-browser.js
 cmp "$dest/panel/companion.js" build/desk-browser.js
 "$HOME/.roleplay-venv/bin/python" tests/live_http.py "$HOME/roleplay-desk/reference.wav"
 systemctl --user is-active --quiet roleplay-panel.service
