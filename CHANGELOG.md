@@ -2,6 +2,7 @@
 
 ## [1.1.4](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.4) · 25 December 2026
 
+- The Mac relay holds a temporary power assertion through capture, caption shutdown and video export. It releases the assertion when the relay exits, including after a failed take.
 - The two-question mock gives you ten minutes and a separate choice on each turn. Submit checked Python or continue after speaking without submitting the draft. Both paths still require your microphone reply and the matching suggestion.
 - Insert the current example with **Control + Option + V**. Word and edit shortcuts work in the focused mock editor without Accessibility permission. The editor accepts complete Python examples with Windows or Mac line endings.
 - Strix watches the Desk window for workspace changes. It retries slow placement and waits for a fresh registration on startup, avoiding repeated full desktop scans and restarts.

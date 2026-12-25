@@ -21,6 +21,8 @@
 
 **A steadier Strix display** · Desk tracks its own window to avoid restarts on busy desktops. It retries slow display startup and temporary speech queue delays. A local summary in each take’s `relay.log` records audio byte counts, retries, peak backlog and shutdown status without including speech or credentials.
 
+**Long recordings** · Desk temporarily prevents idle sleep during capture and export. Your display and lock settings stay unchanged. Keep the Mac open and connected to the LAN throughout the take.
+
 **Short mic check** · Wait for **SPEAK NOW** and read the line once. The countdown allows up to 20 seconds. Desk checks the complete transcript after the audio stream closes.
 
 | What the page says | What to do |

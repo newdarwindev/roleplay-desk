@@ -13,6 +13,7 @@ import threading
 import time
 import zlib
 from collections import deque
+from contextlib import contextmanager
 from pathlib import Path
 
 if __package__:
@@ -38,6 +39,34 @@ FILL_WINDOW = 0.08
 # A final send can include the eight-second socket timeout, retries and
 # recognizer backpressure before stop gets its separate 24-second deadline.
 DRAIN_SECONDS = 60
+
+
+@contextmanager
+def relay_activity():
+    """Keep the Mac awake through capture, audio drain and local export."""
+    guard = None
+    if sys.platform == "darwin":
+        try:
+            # Bind to the relay PID so even an abrupt exit releases the
+            # assertion. Leave the display, lock screen and settings alone.
+            guard = subprocess.Popen(
+                ["/usr/bin/caffeinate", "-is", "-w", str(os.getpid())],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except OSError:
+            print("Idle sleep protection unavailable", file=sys.stderr, flush=True)
+    try:
+        yield guard
+    finally:
+        if guard is not None:
+            guard.terminate()
+            try:
+                guard.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                guard.kill()
+                guard.wait()
 
 
 class FrameBuffer:
@@ -459,4 +488,5 @@ def main(directory):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    with relay_activity():
+        main(Path(sys.argv[1]))

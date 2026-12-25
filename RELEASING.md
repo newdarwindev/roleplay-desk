@@ -47,13 +47,15 @@ On the test Mac, check permission status from the menu. For an extracted candida
 ~~~sh
 export ROLEPLAY_TEST_RESOURCES="$app/Contents/Resources"
 scripts/desk health
-/usr/bin/python3 -B tests/load_replay.py --live
-/usr/bin/python3 tests/live_http.py build/reference.wav
-/usr/bin/python3 tests/read_along.py
-/usr/bin/python3 tests/disconnect.py build/reference.wav
-/usr/bin/python3 tests/mac_relay.py build/reference.wav
-/usr/bin/python3 tests/latency.py build/reference.wav
+/usr/bin/caffeinate -is /usr/bin/python3 -B tests/load_replay.py --live
+/usr/bin/caffeinate -is /usr/bin/python3 -B tests/live_http.py build/reference.wav
+/usr/bin/caffeinate -is /usr/bin/python3 -B tests/read_along.py
+/usr/bin/caffeinate -is /usr/bin/python3 -B tests/disconnect.py build/reference.wav
+PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -B tests/mac_relay.py build/reference.wav
+/usr/bin/python3 -B tests/latency.py build/reference.wav
 ~~~
+
+The first four commands exercise the client without launching the recording relay. Their temporary sleep protection keeps a background Mac from exceeding the service's idle limit. The relay itself holds a power assertion until export finishes. Verify that its assertion disappears after it exits.
 
 The load replay compares every frame in four accelerated 15-minute streams, including a simulated 115-second queue and legacy uncompressed transport. The queue simulation does not model an actual 115-second network outage. The optional `--live` step sends a 42-second prerecorded backlog to idle Strix. Require six correctly labelled speech turns, an empty queue and a clean stop. A second replay ends without trailing silence and checks that the final microphone-channel caption arrives with the stop response.
 

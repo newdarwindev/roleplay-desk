@@ -1,8 +1,11 @@
 import contextlib
 import io
 import json
+import os
 import random
 import struct
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -20,6 +23,7 @@ from scripts.relay import (
     main,
     packets,
     pcm_payload_bytes,
+    relay_activity,
 )
 
 
@@ -42,6 +46,66 @@ def unpack_batch(batch):
 
 
 class Relay(unittest.TestCase):
+    def test_idle_sleep_guard_releases_on_error_and_never_reads_pcm(self):
+        with (
+            patch("scripts.relay.sys.platform", "darwin"),
+            patch("scripts.relay.subprocess.Popen") as launch,
+            self.assertRaisesRegex(ValueError, "bad stream"),
+            relay_activity() as guard,
+        ):
+            launch.assert_called_once_with(
+                ["/usr/bin/caffeinate", "-is", "-w", str(os.getpid())],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            guard.terminate.assert_not_called()
+            guard.wait.side_effect = [subprocess.TimeoutExpired("caffeinate", 2), 0]
+            raise ValueError("bad stream")
+        guard.terminate.assert_called_once_with()
+        guard.kill.assert_called_once_with()
+        self.assertEqual(guard.wait.call_count, 2)
+
+    def test_no_sleep_helper_still_allows_recording(self):
+        output = io.StringIO()
+        with (
+            patch("scripts.relay.sys.platform", "darwin"),
+            patch("scripts.relay.subprocess.Popen", side_effect=OSError("private")),
+            contextlib.redirect_stderr(output),
+            relay_activity() as guard,
+        ):
+            self.assertIsNone(guard)
+        self.assertEqual(output.getvalue(), "Idle sleep protection unavailable\n")
+        with (
+            patch("scripts.relay.sys.platform", "linux"),
+            patch("scripts.relay.subprocess.Popen") as launch,
+            relay_activity() as guard,
+        ):
+            self.assertIsNone(guard)
+            launch.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS power assertions")
+    def test_real_idle_sleep_assertion_exists_only_for_the_relay(self):
+        with relay_activity() as guard:
+            self.assertIsNotNone(guard)
+            prefix = f"pid {guard.pid}(caffeinate):"
+            deadline = time.monotonic() + 3
+            while True:
+                lines = subprocess.check_output(
+                    ["/usr/bin/pmset", "-g", "assertions"], text=True, timeout=3
+                ).splitlines()
+                ours = [s for s in lines if prefix in s]
+                if any("PreventUserIdleSystemSleep" in s for s in ours):
+                    break
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(0.05)
+            self.assertFalse(any("PreventUserIdleDisplaySleep" in s for s in ours))
+        self.assertIsNotNone(guard.poll())
+        remaining = subprocess.check_output(
+            ["/usr/bin/pmset", "-g", "assertions"], text=True, timeout=3
+        )
+        self.assertFalse(prefix in remaining, "Relay power assertion was not released")
+
     def test_two_devices(self):
         source = bytearray()
         for _ in range(10):
