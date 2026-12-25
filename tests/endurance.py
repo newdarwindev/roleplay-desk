@@ -3,6 +3,7 @@
 import argparse
 import json
 import secrets
+import statistics
 import struct
 import subprocess
 import sys
@@ -10,8 +11,8 @@ import tempfile
 import time
 from pathlib import Path
 
-APP = Path.home() / "Applications/Roleplay Desk.app/Contents/Resources"
-sys.path.insert(0, str(APP))
+from release_resources import APP
+
 from scripts.client import Client
 from scripts.questions import BANK, response, similarity
 
@@ -96,7 +97,8 @@ def stream(directory, relay, minutes):
         time.sleep(max(0, started + (tick + 1) / 50 - time.monotonic()))
     assert len(observed) == 2 * minutes and len(answered) == minutes
     print(
-        f"{minutes} min · {len(observed)} speech turns · {len(answered)} examples · max decode {max(observed)} ms"
+        f"{minutes} min · {len(observed)} speech turns · {len(answered)} examples · "
+        f"median decode {statistics.median(observed):g} ms · max decode {max(observed)} ms"
     )
 
 
@@ -106,21 +108,57 @@ def main(minutes):
     with tempfile.TemporaryDirectory() as root:
         session = Path(root) / ("questions-endurance-" + secrets.token_hex(8))
         session.mkdir()
-        relay = subprocess.Popen(
-            [sys.executable, "-B", str(APP / "scripts/relay.py"), str(session)],
-            stdin=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
-        try:
-            stream(session, relay, minutes)
-        finally:
-            relay.stdin.close()
-            relay.wait(timeout=45)
-            report = relay.stderr.read().decode()
-            print(report, flush=True)
-        for line in ("dropped 0", "transport https", "endpoint exit 0"):
-            assert line in report.splitlines(), report
+        log = session / "relay.log"
+        with log.open("w") as output:
+            relay = subprocess.Popen(
+                [sys.executable, "-B", str(APP / "scripts/relay.py"), str(session)],
+                stdin=subprocess.PIPE,
+                stderr=output,
+            )
+            try:
+                stream(session, relay, minutes)
+            finally:
+                relay.stdin.close()
+                relay.wait(timeout=70)
+                report = log.read_text()
+                print(report, flush=True)
+        for line in (
+            "dropped 0",
+            "transport https",
+            "endpoint exit 0",
+            "source 0 ready",
+            "source 1 ready",
+        ):
+            assert report.splitlines().count(line) == 1, report
         assert relay.returncode == 0 and not (Path(root) / ".connection.json").exists()
+        context = json.loads((Path(root) / ".last-context.json").read_text())
+        assert (
+            context["session"] == session.name and context["status"] == "Session ended"
+        )
+        net = context["network"]
+        counters = {
+            key: net[key]
+            for key in (
+                "packets",
+                "pcm_size",
+                "size",
+                "backlog",
+                "dropped",
+                "queue",
+                "retries",
+            )
+        }
+        print("Final relay counters", json.dumps(counters), flush=True)
+        assert net["pcm_size"] == minutes * 60 * 50 * 2 * 645
+        assert net["backlog"] == net["dropped"] == net["queue"] == 0
+        assert 0 < net["size"] < net["pcm_size"]
+        summary = next(
+            json.loads(line.removeprefix("relay summary "))
+            for line in report.splitlines()
+            if line.startswith("relay summary ")
+        )
+        assert summary["source_bytes"] == [minutes * 60 * 32000] * 2
+        assert summary["unacknowledged_bytes"] == 0 and not summary["failure"]
         assert not Client().request("health")["busy"]
 
 

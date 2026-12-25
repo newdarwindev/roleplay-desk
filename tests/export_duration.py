@@ -2,12 +2,11 @@
 
 import audioop
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
-APP = Path.home() / "Applications/Roleplay Desk.app/Contents/Resources"
-sys.path.insert(0, str(APP))
+from release_resources import APP
+
 from scripts.compress import encode, probe
 
 SAMPLES = APP / "mock/audio/short"

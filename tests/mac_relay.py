@@ -8,10 +8,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+from release_resources import APP
+
 fixture = Path(sys.argv[1])
-relay = (
-    Path.home() / "Applications/Roleplay Desk.app/Contents/Resources/scripts/relay.py"
-)
+relay = APP / "scripts/relay.py"
 with tempfile.TemporaryDirectory(prefix="fixture-") as tmp:
     root = Path(tmp)
     session = root / ("replay-1-" + secrets.token_hex(8))

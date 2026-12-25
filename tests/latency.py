@@ -10,15 +10,15 @@ import time
 import wave
 from pathlib import Path
 
-relay = (
-    Path.home() / "Applications/Roleplay Desk.app/Contents/Resources/scripts/relay.py"
-)
+from release_resources import APP
+
+relay = APP / "scripts/relay.py"
 with tempfile.TemporaryDirectory() as tmp, wave.open(sys.argv[1]) as w:
     root = Path(tmp) / ("paced-replay-" + secrets.token_hex(8))
     root.mkdir()
     log = root / "captions.jsonl"
     proc = subprocess.Popen(
-        [sys.executable, str(relay), str(root)], stdin=subprocess.PIPE
+        [sys.executable, "-B", str(relay), str(root)], stdin=subprocess.PIPE
     )
     audio = w.readframes(w.getnframes())
     start = time.monotonic()
@@ -42,5 +42,6 @@ with tempfile.TemporaryDirectory() as tmp, wave.open(sys.argv[1]) as w:
     finally:
         proc.stdin.close()
         proc.wait(timeout=15)
+    assert proc.returncode == 0
     assert last is not None and last > 9
     print("Last caption after WAV end (s)", round(last - len(audio) / 32000, 3))
