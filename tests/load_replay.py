@@ -1,12 +1,14 @@
 """Accelerate synthetic two-channel sessions. --live also exercises idle Strix."""
 
 import argparse
+import audioop
 import hashlib
 import json
 import secrets
 import struct
 import subprocess
 import tempfile
+import time
 import zlib
 from pathlib import Path
 
@@ -14,7 +16,7 @@ from release_resources import APP
 
 from scripts import relay
 from scripts.client import MAX_PCM_AUDIO, MAX_WIRE_AUDIO, Client
-from scripts.questions import BANK, similarity
+from scripts.questions import BANK, question, similarity
 
 TICKS = 50  # two 20 ms packets per tick
 SIZE = 640  # 16 kHz mono, signed 16-bit samples
@@ -138,12 +140,53 @@ def burst(tracks):
         )
 
 
+def final_on_close(tracks):
+    """End the microphone-channel fixture in speech, without a trailing pause."""
+    client = Client()
+    rows = []
+
+    def send(channel, pcm):
+        for offset in range(0, len(pcm), 16000):
+            part = pcm[offset : offset + 16000]
+            rows.extend(client.audio(struct.pack("<BI", channel, len(part)) + part))
+
+    def wait_for(predicate):
+        deadline = time.monotonic() + 20
+        while not predicate():
+            assert time.monotonic() < deadline, "Pending speech event"
+            rows.extend(client.audio(b""))
+            time.sleep(0.06)
+
+    # Use different bundled questions, never a participant's expected reply.
+    last = b"".join(tracks[1])
+    while len(last) > 320 and audioop.rms(last[-320:], 2) < 100:
+        last = last[:-320]
+    assert not client.request("health")["busy"], "Desk already in use"
+    client.start("qa-flush-" + secrets.token_hex(8))
+    try:
+        wait_for(lambda: any(e["text"].startswith("Listening") for e in rows))
+        send(0, b"".join(tracks[0]) + bytes(48000))
+        wait_for(lambda: question(rows, ITEMS[0]))
+        send(1, last)
+        assert not any(e.get("source") == 1 for e in rows)
+    finally:
+        result = client.stop()
+    events = result["events"]
+    assert result["exit"] == 0 and events[-1]["text"] == "Session ended"
+    mic = [e["text"] for e in events if e["role"] == "YOU" and e.get("source") == 1]
+    score = similarity(" ".join(mic), ITEMS[1]["question"])
+    assert score >= 0.78 and not Client().request("health")["busy"]
+    print(
+        f"Strix HTTPS: last microphone-channel turn arrived on stop ({score:.1%}), idle"
+    )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--live",
         action="store_true",
-        help="also replay a burst on an idle, private Strix",
+        help="also replay a burst and a final segment on an idle, private Strix",
     )
     args = parser.parse_args()
     tracks = [samples(item) for item in ITEMS]
@@ -158,3 +201,4 @@ if __name__ == "__main__":
     simulate(tracks, "Legacy uncompressed", [80], dense=True, compressed=False)
     if args.live:
         burst(tracks)
+        final_on_close(tracks)

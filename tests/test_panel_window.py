@@ -2,6 +2,7 @@
 
 import json
 import os
+import runpy
 import subprocess
 import sys
 import unittest
@@ -24,6 +25,72 @@ def xlib_stubs():
 
 
 class PanelWindowTests(unittest.TestCase):
+    def test_lookup_uses_only_the_panel_helper_even_when_not_yet_visible(self):
+        with patch.object(
+            workspace, "read", side_effect=["", "0x00000012 2\n"]
+        ) as read:
+            self.assertIsNone(rich_panel.find_window())
+            self.assertEqual(rich_panel.find_window(), ["0x00000012", "2"])
+        lookup = call(
+            "/usr/bin/python3", "-B", workspace.__file__, "--find-panel", timeout=10
+        )
+        self.assertEqual(read.call_args_list, [lookup, lookup])
+
+    def test_window_closed_during_scan_cannot_steal_focus(self):
+        server = Mock()
+        stubs = xlib_stubs()
+        window = server.create_resource_object.return_value
+        window.get_wm_class.side_effect = stubs["Xlib.error"].BadWindow
+        with (
+            patch.dict(sys.modules, stubs),
+            patch.object(workspace, "request") as request,
+        ):
+            self.assertFalse(workspace.activate_panel(server, 0x123, 2))
+        request.assert_not_called()
+        server.sync.assert_not_called()
+
+    def test_watcher_ignores_unrelated_events_and_never_changes_user_focus(self):
+        stubs = xlib_stubs()
+        xlib = stubs["Xlib"]
+        xlib.XK = Mock()
+        xlib.display = Mock()
+        xlib.X = SimpleNamespace(
+            PropertyNotify=28, PropertyChangeMask=1 << 22, KeyPress=2, KeyRelease=3
+        )
+        stubs["Xlib.error"].XError = Exception
+        stubs["src.linux_field"] = Mock()
+        with patch.dict(sys.modules, stubs):
+            shortcut = runpy.run_module("src.shortcut")
+        server = xlib.display.Display.return_value
+        panel = server.create_resource_object.return_value
+        server.intern_atom.return_value = 7
+        events = [
+            SimpleNamespace(type=28, window=Mock(), atom=7),
+            SimpleNamespace(type=28, window=panel, atom=8),
+            SimpleNamespace(type=28, window=panel, atom=7),
+            SimpleNamespace(type=28, window=panel, atom=7),
+        ]
+        server.pending_events.side_effect = lambda: len(events)
+        server.next_event.side_effect = lambda: events.pop(0)
+        channel = Mock()
+        channel.recv.side_effect = [b'{"watch":"0x12","desktop":"2"}', b""]
+        ready = [([channel], [], [])] + [([server], [], [])] * len(events)
+        ready.append(([channel], [], []))
+        with (
+            patch.dict(shortcut, register=Mock(return_value={})),
+            patch.object(shortcut["select"], "select", side_effect=ready),
+            patch.object(Path, "write_text"),
+            patch.object(workspace, "panel_desktop", side_effect=[2, 0, 2]) as desktop,
+            patch.object(workspace, "request") as request,
+        ):
+            shortcut["listen"](channel)
+        server.create_resource_object.assert_called_once_with("window", 0x12)
+        panel.change_attributes.assert_called_once_with(event_mask=1 << 22)
+        self.assertEqual(desktop.call_args_list, [call(server, panel)] * 3)
+        request.assert_called_once_with(server, panel, "_NET_WM_DESKTOP", 2, 2)
+        server.flush.assert_called_once_with()
+        server.close.assert_called_once_with()
+
     def test_waits_for_a_usable_marker_instead_of_activating_a_stale_window(self):
         marker = Mock()
         server = Mock()
