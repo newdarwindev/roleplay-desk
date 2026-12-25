@@ -6,27 +6,33 @@
 <p align="center"><strong>Record from the Mac menu bar. Follow live answers on Mac and Strix.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.3"><img alt="Release 1.1.3" src="https://img.shields.io/badge/1.1.3-Apple%20Silicon-163847?style=flat-square"></a>
+  <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.4"><img alt="Release 1.1.4" src="https://img.shields.io/badge/1.1.4-Apple%20Silicon-163847?style=flat-square"></a>
   <a href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml"><img alt="Strix CI" src="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml/badge.svg"></a>
   <a href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml"><img alt="Release deployment" src="https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml/badge.svg"></a>
 </p>
 
-<p align="center"><a href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/Roleplay-Desk-1.1.3-macos-arm64.zip"><strong>Download for Mac ↓</strong></a> · <a href="https://newdarwindev.github.io/roleplay-desk/"><strong>Illustrated guide</strong></a> · <a href="https://github.com/newdarwindev/roleplay-desk/releases/latest">Release notes</a> · <a href="CHANGELOG.md">Changelog</a></p>
+<p align="center"><a href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.4/Roleplay-Desk-1.1.4-macos-arm64.zip"><strong>Download for Mac ↓</strong></a> · <a href="https://newdarwindev.github.io/roleplay-desk/"><strong>Illustrated guide</strong></a> · <a href="https://github.com/newdarwindev/roleplay-desk/releases/latest">Release notes</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
-## Version 1.1.3
+## Version 1.1.4
 
-**25 December 2026** · Incremental maintenance release · [Deployment checks](https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml) · [Source at v1.1.3](https://github.com/newdarwindev/roleplay-desk/tree/v1.1.3) · [Checksum](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/SHA256SUMS)
+**25 December 2026** · Incremental maintenance release · [Deployment checks](https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml) · [Source at v1.1.4](https://github.com/newdarwindev/roleplay-desk/tree/v1.1.4) · [Checksum](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.4/SHA256SUMS)
 
-**A clearer mic check** · Both practice modes look for microphone audio before playing the first question. For the short check, wait for **SPEAK NOW** and read the line once. A countdown shows up to 20 seconds. When recording stops, Desk checks the complete transcript, including the last words sent as the audio stream closed.
+**Two-question practice** · You can answer aloud on either turn without submitting code. Use **Insert example** or **⌃ ⌥ V** to bring the current Python example into the editor. The mock supports word and edit shortcuts without Accessibility permission. [See the exercise →](https://newdarwindev.github.io/roleplay-desk/#practice)
+
+**A steadier Strix display** · Desk tracks its own window to avoid restarts on busy desktops. It retries slow display startup and temporary speech queue delays. A local summary in each take’s `relay.log` records audio byte counts, retries, peak backlog and shutdown status without including speech or credentials.
+
+**Short mic check** · Wait for **SPEAK NOW** and read the line once. The countdown allows up to 20 seconds. Desk checks the complete transcript after the audio stream closes.
 
 | What the page says | What to do |
 |---|---|
+| **Recording permission needed** | Choose **Check permissions**, enable the microphone and screen recording with system audio in macOS, then reopen the idle app. |
+| **Strix captions unavailable** | Wait for saving to finish, choose **Check Strix** and check the Strix desktop before starting a new take. |
 | **No live microphone signal** | Check the Mac’s input and microphone permission. Once Desk is idle, reopen it and start a new check. |
 | **Couldn’t confirm the spoken line** | Check the input level and read the full line once on a fresh check. |
 | **Saving → Pending** | Keep the page open. Desk checks the video and the operator verifies delivery. |
 | **Passed** | The recording and requested delivery have been verified. |
 
-[See the mic check in pictures →](https://newdarwindev.github.io/roleplay-desk/#short) · [Previous release](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.2)
+[See the mic check in pictures →](https://newdarwindev.github.io/roleplay-desk/#short) · [Previous release](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.3)
 
 The Mac and Strix retain the lossless audio compression, two-minute buffer and playback echo filtering from 1.1.2. A prolonged network interruption can still disrupt captions.
 
@@ -40,7 +46,7 @@ If the certificate is not trusted, Desk asks you to choose **Trust Strix for Saf
 
 ## First run
 
-1. On an Apple Silicon Mac running macOS 27 or later, [download the ZIP](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/Roleplay-Desk-1.1.3-macos-arm64.zip), verify its [SHA-256](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/SHA256SUMS), unzip and move **Roleplay Desk** to Applications. This build is ad hoc signed and has no Apple notarization. macOS may ask you to grant the app's permissions again after an update. See [Apple's first-open guidance](https://support.apple.com/en-us/102445).
+1. On an Apple Silicon Mac running macOS 27 or later, [download the ZIP](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.4/Roleplay-Desk-1.1.4-macos-arm64.zip), verify its [SHA-256](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.4/SHA256SUMS), unzip and move **Roleplay Desk** to Applications. This build is ad hoc signed and has no Apple notarization. macOS may ask you to grant the app's permissions again after an update. See [Apple's first-open guidance](https://support.apple.com/en-us/102445).
 2. Open the app. Choose **Desk → Check permissions**, allow microphone and screen/system audio recording, then choose **Check Strix**. The Mac and the configured Strix host must share the private network.
 3. Choose **Copy Codex request → 1 Short mock + upload**. Paste it into a persistent Codex session on this Mac. Confirm the restricted Drive folder and Slack destination. Keep unrelated content off the main display.
 4. On the Mac loopback practice site, press **Start mic check**. Read the line once when **SPEAK NOW** appears. Wait for **PASSED**. A pending result still needs review and delivery verification.
@@ -48,20 +54,22 @@ If the certificate is not trusted, Desk asks you to choose **Trust Strix for Saf
 | Mode | Required context | Outcome |
 |---|---|---|
 | [01 · Short check](https://newdarwindev.github.io/roleplay-desk/#short) | Fictional résumé and vacancy | One of 100 prerecorded artificial intelligence and machine learning questions, one live mic reply and a verified upload |
-| [02 · Two-question practice](https://newdarwindev.github.io/roleplay-desk/#practice) | Your real résumé and a fictional vacancy | Type a Python check, revise it in the same editor and explain a real work example, then verify delivery |
+| [02 · Two-question practice](https://newdarwindev.github.io/roleplay-desk/#practice) | Your real résumé and a fictional vacancy | Explain a Python check and a real work example, with optional code on each turn, then verify delivery |
 | [03 · User-opened interview](https://newdarwindev.github.io/roleplay-desk/#interview) | Your real résumé, actual job description, consent and an unused short pass | The user opens the site and authorizes the take. The interview gets its own recording and verified upload |
 
 ### Try the two-question exercise
 
 Provide a real résumé privately to Codex and approve one shareable excerpt. The fictional vacancy asks you to check whether a database change preserves every old field. Enter `result = old_fields <= new_fields` and explain how to test it. The interviewer then asks for a count. Revise the same line to `result = len(old_fields - new_fields)` and explain what you owned and measured in the selected work example.
 
-The website checks the Python structure locally without executing your submission. Each step requires both the code and a spoken reply. The recording includes the editor and the approved excerpt. [See both steps →](https://newdarwindev.github.io/roleplay-desk/#practice)
+The website checks the Python structure locally without executing your submission. You have ten minutes for both spoken replies. You can choose **Next question without code** or **Finish without code** after speaking. These buttons leave any draft out of the submission. The recording includes the editor and the approved excerpt. [See both steps →](https://newdarwindev.github.io/roleplay-desk/#practice)
 
 ### Controls
 
 | Action | Mac | Strix |
 |---|---|---|
 | Copy selected snippet | **⌃ ⌥ C** | **Ctrl Alt C** |
+| Paste from the clipboard | **⌘ V** | Use your editor’s paste shortcut |
+| Insert the current example in the mock | **⌃ ⌥ V** or **Insert example** | Mac only |
 | Execute in a new Strix terminal | **⌃ ⌥ E** | **Ctrl Alt E** |
 | Type next word or symbol | **⌃ ⌥ N** | **Ctrl Alt N** |
 | Apply next edit | **⌃ ⌥ M** | **Ctrl Alt M** |
@@ -74,9 +82,11 @@ The website checks the Python structure locally without executing your submissio
 
 **Choose the example.** The first complete block is selected by default. Click another block to change the target. Copy uses the clipboard of the computer where the shortcut was pressed. Execute runs the reviewed example on Strix. The 20 bundled Python examples are preapproved. For custom code, select **Allow Mac** on the Strix desk to enable Mac execution until reset or stop.
 
-**Practise in an editor.** Choose **Desk → Set up text editing…** on Mac to grant Accessibility. Copy with Desk, place the caret in a supported editable field and tap **N** with the modifiers above. To revise an example, copy the replacement with Desk, select the old snippet and tap **M**. Each press changes one word, operator or range. A practice typo takes one more press to correct. Editor text stays on its computer. A reset or stop clears the Mac’s last Desk copy if nothing has replaced it. Some editors lack the required accessibility controls. Secure fields and terminals are excluded.
+**In the mock editor**, press **⌃ ⌥ C** to copy an example and **⌘ V** to paste it. You can also click **Insert example** or press **⌃ ⌥ V** when the example is ready. The mock supports word and edit shortcuts without macOS Accessibility permission.
 
-**Check sharing before presenting.** The floating window is a private Mac native view. Desk filters it from its own recordings and snapshots, but there is no universal exclusion from third-party screen sharing. Browser tabs and other apps' display shares may show Desk. [Apple describes the old window sharing flag as obsolete](https://developer.apple.com/documentation/appkit/nswindow/sharingtype-swift.enum). Close the panel or share a specific window and check the preview.
+**For other Mac editors**, choose **Desk → Set up text editing…** to grant Accessibility. Copy with Desk, place the caret in a supported editable field and tap **N** with the modifiers above. To revise an example, copy the replacement with Desk, select the old snippet and tap **M**. Each press changes one word, operator or range. A practice typo takes one more press to correct. Editor text stays on its computer. A reset or stop clears the Mac’s last Desk copy if nothing has replaced it. Some editors lack the required accessibility controls. Secure fields and terminals are excluded.
+
+**Check sharing before presenting.** Desk excludes its own application or the exact floating window from recordings and snapshots. If it cannot establish either exclusion, the panel stays off for that take. Browser tabs and other apps' display shares may show Desk. [Apple describes the old window sharing flag as obsolete](https://developer.apple.com/documentation/appkit/nswindow/sharingtype-swift.enum). Close the panel or share a specific window and check the preview.
 
 Follow-ups retain the problem and previous answer. Reset clears the working problem and terminals. It preserves the ongoing recording, résumé, vacancy and interview history. Use the guided workflow for checked interviews.
 

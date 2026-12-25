@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.4](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.4) · 25 December 2026
+
+- The two-question mock gives you ten minutes and a separate choice on each turn. Submit checked Python or continue after speaking without submitting the draft. Both paths still require your microphone reply and the matching suggestion.
+- Insert the current example with **Control + Option + V**. Word and edit shortcuts work in the focused mock editor without Accessibility permission. The editor accepts complete Python examples with Windows or Mac line endings.
+- Strix watches the Desk window for workspace changes. It retries slow placement and waits for a fresh registration on startup, avoiding repeated full desktop scans and restarts.
+- The relay retries a temporarily busy recognizer without counting a batch twice. Its local summary records per-channel audio byte counts, peak backlog, retries, unacknowledged bytes and shutdown status. A failed stop or truncated audio input cannot pass verification.
+- The practice page explains missing Mac permissions and unavailable captions. It stops the countdown after a connection failure and provides **End early** after a reload.
+- Desk reuses the same capture filter for recordings and snapshots, including an exact-window fallback for its floating panel. Stale callbacks cannot finish a later take. Without a safe exclusion, the panel stays off during capture. Check third-party sharing previews separately.
+
 ## [1.1.3](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.3) · 25 December 2026
 
 - Both practice modes check for live mic data before the first question. The relay reports the first queued audio frame from each source without logging its contents.

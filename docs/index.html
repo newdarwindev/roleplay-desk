@@ -33,7 +33,7 @@
         <div class="wrap hero">
           <div>
             <div class="eyebrow">
-              <span class="status"></span>Mac + Strix &nbsp; / &nbsp; v1.1.3
+              <span class="status"></span>Mac + Strix &nbsp; / &nbsp; v1.1.4
             </div>
             <h1>Your first<br /><em>mic check.</em></h1>
             <p>
@@ -43,8 +43,8 @@
             <div class="actions">
               <a class="primary" href="#start">Set up the Mac ↓</a
               ><a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/Roleplay-Desk-1.1.3-macos-arm64.zip"
-                >Download 1.1.3 ↗</a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.4/Roleplay-Desk-1.1.4-macos-arm64.zip"
+                >Download 1.1.4 ↗</a
               >
             </div>
           </div>
@@ -85,16 +85,16 @@
               <li>
                 <strong>Install the app.</strong> Download
                 <a
-                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/Roleplay-Desk-1.1.3-macos-arm64.zip"
-                  >Roleplay Desk 1.1.3 for Apple Silicon</a
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.4/Roleplay-Desk-1.1.4-macos-arm64.zip"
+                  >Roleplay Desk 1.1.4 for Apple Silicon</a
                 >. Compare the ZIP with
                 <a
-                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.3/SHA256SUMS"
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.4/SHA256SUMS"
                   >SHA256SUMS</a
                 >, extract it, move the app to Applications and open it. This
                 build is ad hoc signed. An update may require you to grant Mac
-                permissions again. If macOS blocks it, verify the source
-                and follow
+                permissions again. If macOS blocks it, verify the source and
+                follow
                 <a href="https://support.apple.com/en-us/102445"
                   >Apple’s guidance for opening a trusted app</a
                 >.
@@ -109,8 +109,8 @@
               <li>
                 <strong>Check the private link.</strong> Choose
                 <b>Check Strix</b>. A successful check reports HTTPS and
-                latency. The certificate for the Mac app's service connection
-                is bundled. The Mac needs no Strix login or manual certificate
+                latency. The certificate for the Mac app's service connection is
+                bundled. The Mac needs no Strix login or manual certificate
                 import for this check.
               </li>
             </ol>
@@ -211,8 +211,7 @@ shasum -a 256 -c SHA256SUMS</code></pre>
             </p>
             <ol>
               <li>
-                Codex opens the mock website on the Mac loopback address.
-                Select
+                Codex opens the mock website on the Mac loopback address. Select
                 <strong>Start mic check</strong> once when ready. The Mac starts
                 recording, connects to Strix over HTTPS and checks for live
                 microphone audio before playing the question.
@@ -223,9 +222,9 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               </li>
               <li>
                 When <strong>YOUR TURN · SPEAK NOW</strong> appears, say the
-                displayed line aloud once in English. The counter shows how
-                much of the 20-second window remains. The check can finish
-                early when it recognizes the line.
+                displayed line aloud once in English. The counter shows how much
+                of the 20-second window remains. The check can finish early when
+                it recognizes the line.
               </li>
               <li>
                 Let capture stop automatically. Keep the page open through
@@ -249,7 +248,8 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               </figure>
               <figure data-shot="mac/saving">
                 <figcaption>
-                  Recording stops. Desk checks the final transcript and the video.
+                  Recording stops. Desk checks the final transcript and the
+                  video.
                 </figcaption>
               </figure>
               <figure data-shot="mac/captured">
@@ -268,8 +268,8 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               Wait for Desk to return to its idle state. If the page says
               <strong>Not passed</strong>, start a fresh check after addressing
               the message. If it says <strong>Pending</strong>, keep the page
-              open while the operator checks delivery. You don’t need to
-              repeat the line.
+              open while the operator checks delivery. You don’t need to repeat
+              the line.
             </p>
             <div class="shots">
               <figure data-shot="mac/mic-missing">
@@ -286,9 +286,9 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               </figure>
             </div>
             <p>
-              For a standalone check, stop after a pass. For a real session, this pass
-              is tied to the Mac, audio setup, display, destination and upcoming
-              interview. Use it only once.
+              For a standalone check, stop after a pass. For a real session,
+              this pass is tied to the Mac, audio setup, display, destination
+              and upcoming interview. Use it only once.
             </p>
           </section>
           <section id="practice">
@@ -297,23 +297,24 @@ shasum -a 256 -c SHA256SUMS</code></pre>
             <p>
               Supply your real résumé privately to Codex. The vacancy is
               fictional. Agree on one shareable excerpt to appear in the
-              recording. The practice page stays on the Mac loopback address
-              for recording start and stop. It is separate from the Strix
-              browser view. The practice page shows the excerpt, so leave
-              contact details and confidential figures out.
+              recording. The practice page stays on the Mac loopback address for
+              recording start and stop. It is separate from the Strix browser
+              view. The practice page shows the excerpt, so leave contact
+              details and confidential figures out.
             </p>
             <p>
-              Both prompts use one editor. The recording includes your typed
-              solution and the approved résumé excerpt. Use the supplied sets
+              You have ten minutes for two spoken answers. Code is optional on
+              either question. The recording includes the approved résumé
+              excerpt and any code on screen. To practise coding, use the sets
               <code>old_fields</code> and <code>new_fields</code>. First, assign
               <code>result</code> a Python subset check, then explain aloud how
               to catch a broken release. Select <strong>Next question</strong>.
             </p>
             <p>
-              Keep your first answer in place. Revise <code>result</code> to
-              count the fields missing from the new set, using the length of the
-              set difference. Explain what you owned in your real work sample
-              and how you measured it. You can type directly or use the
+              On the second question, revise <code>result</code> to count the
+              fields missing from the new set, using the length of the set
+              difference. Explain what you owned in your real work sample and
+              how you measured it. You can type directly or use the
               <a href="#shortcuts">word and edit controls</a>. Changing spacing
               or comments alone cannot finish this question.
             </p>
@@ -341,11 +342,19 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               </figure>
             </div>
             <p>
-              The Mac checks the submitted Python without executing it. Wait for
-              the typed answer, microphone reply and desk suggestion before
-              advancing. Choose <strong>Finish</strong> after the second
-              question. This take receives its own upload. Only a passed
-              one-question check can unlock mode 03.
+              Wait for each spoken reply and the Desk suggestion. To skip
+              coding, choose <strong>Next question without code</strong> or
+              <strong>Finish without code</strong>. These buttons leave your
+              draft out of the submission. The Mac checks submitted code locally
+              without running it. This take receives its own upload. Only a
+              passed one-question check can unlock mode 03.
+            </p>
+            <p>
+              If you reload while recording, the page shows
+              <strong>Recording in progress</strong>. Continue in the original
+              tab if it is still open. Otherwise choose
+              <strong>End early</strong>
+              and start a fresh check once Desk is idle.
             </p>
           </section>
           <section id="interview">
@@ -495,14 +504,15 @@ shasum -a 256 -c SHA256SUMS</code></pre>
             </p>
           </section>
           <section id="shortcuts">
-            <div class="eyebrow">Version 1.1.1 &nbsp; / &nbsp; Mac and Strix</div>
+            <div class="eyebrow">
+              Version 1.1.1 &nbsp; / &nbsp; Mac and Strix
+            </div>
             <h2>Work from either keyboard</h2>
             <p>
               Press <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>B</kbd> to
-              open Safari at
-              <code>https://roleplay-desk.local:47652/</code>, served by Strix.
-              Desk pairs only that view. The limited pairing is separate from
-              the temporary audio and controller key. A direct
+              open Safari at <code>https://roleplay-desk.local:47652/</code>,
+              served by Strix. Desk pairs only that view. The limited pairing is
+              separate from the temporary audio and controller key. A direct
               unpaired visit shows a safe waiting page. The local practice
               interview page stays on the Mac loopback address for recording
               start and stop. Both the Strix browser view and the translucent
@@ -515,8 +525,8 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               authenticate. Desk trusts only the verified current Strix server
               certificate for <code>roleplay-desk.local</code> in your login
               Keychain. Safari opens after trust succeeds. Do not trust a
-              system-wide authority or bypass a certificate warning. The Mac
-              app uses its own bundled trust separately.
+              system-wide authority or bypass a certificate warning. The Mac app
+              uses its own bundled trust separately.
             </p>
             <div class="shots">
               <figure data-shot="mac/browser">
@@ -534,10 +544,10 @@ shasum -a 256 -c SHA256SUMS</code></pre>
             </div>
             <aside>
               <strong>Before sharing your screen</strong> The translucent panel
-              is a private Mac native view. Desk filters it from Desk's own
-              recordings and snapshots, but there is no universal exclusion
-              from third-party screen sharing. The browser tab and panel can
-              appear in other apps' display shares.
+              is a private Mac native view. Desk excludes its application or
+              that exact window from its recordings and snapshots. If neither
+              exclusion is available, the panel stays off for that take. The
+              browser tab and panel can appear in other apps' display shares.
               <a
                 href="https://developer.apple.com/documentation/appkit/nswindow/sharingtype-swift.enum"
                 >Apple no longer uses the old exclusion flag.</a
@@ -555,7 +565,7 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               </thead>
               <tbody>
                 <tr>
-                <td>Open Strix browser view</td>
+                  <td>Open Strix browser view</td>
                   <td><kbd>⌃ ⌥ B</kbd></td>
                   <td>Mac only</td>
                 </tr>
@@ -568,6 +578,16 @@ shasum -a 256 -c SHA256SUMS</code></pre>
                   <td>Copy snippet</td>
                   <td><kbd>⌃ ⌥ C</kbd></td>
                   <td><kbd>Ctrl Alt C</kbd></td>
+                </tr>
+                <tr>
+                  <td>Paste copied text</td>
+                  <td><kbd>⌘ V</kbd></td>
+                  <td>Use your editor’s paste shortcut</td>
+                </tr>
+                <tr>
+                  <td>Insert the current example in the mock</td>
+                  <td><kbd>⌃ ⌥ V</kbd> or <strong>Insert example</strong></td>
+                  <td>Mac only</td>
                 </tr>
                 <tr>
                   <td>Execute on Strix</td>
@@ -604,10 +624,11 @@ shasum -a 256 -c SHA256SUMS</code></pre>
             </figure>
             <ol>
               <li>
-                On Mac choose <strong>Desk → Set up text editing…</strong> and
-                enable Roleplay Desk under Privacy &amp; Security →
-                Accessibility. On Strix use an editor with accessible text
-                controls.
+                The Mac mock editor handles word and edit shortcuts without
+                Accessibility permission. To use them in other apps, choose
+                <strong>Desk → Set up text editing…</strong> and enable Roleplay
+                Desk under Privacy &amp; Security → Accessibility. On Strix use
+                an editor with accessible text controls.
               </li>
               <li>
                 Copy the example through Desk, place your caret in a blank field
@@ -808,8 +829,9 @@ shasum -a 256 -c SHA256SUMS</code></pre>
                 Choose Check Strix on the same private network, allow local
                 network access and verify the deployed service is running. A
                 certificate mismatch calls for the matching release build. If
-                Desk asks you to choose <strong>Trust Strix for Safari…</strong>,
-                verify that it is the current Strix server certificate for
+                Desk asks you to choose
+                <strong>Trust Strix for Safari…</strong>, verify that it is the
+                current Strix server certificate for
                 <code>roleplay-desk.local</code>. macOS then asks you to
                 authenticate. Desk trusts only that certificate in the login
                 Keychain, then opens Safari. Never trust a system-wide authority
@@ -887,40 +909,56 @@ scripts/desk context</code></pre>
           </section>
           <section id="changes">
             <div class="eyebrow">Release notes</div>
-            <h2>Version 1.1.3</h2>
+            <h2>Version 1.1.4</h2>
             <p>
-              Both practice modes check the live microphone before the first
-              question. The short check shows a 20-second countdown and
-              includes words that arrive as the speech stream closes. Separate
-              messages explain a missing signal and an unrecognized answer.
-              The operator still reviews and verifies delivery before a pass.
+              Answer either practice question aloud without submitting code. Use
+              <strong>Insert example</strong> for the current Python example.
+              The focused editor supports word and edit shortcuts without
+              Accessibility permission. Strix tracks the Desk window to avoid
+              repeated restarts on a busy desktop. Brief delays at startup or in
+              the speech queue can now be retried. The practice page reports
+              missing Mac permissions and interrupted captions.
             </p>
             <p>
-              <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.2"
+              <a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.3"
+                >Version 1.1.3</a
+              >
+              added a live microphone check before the first question. The short
+              check shows a 20-second countdown and includes words that arrive
+              as the speech stream closes. Separate messages explain a missing
+              signal and an unrecognized answer. The operator still reviews and
+              verifies delivery before a pass.
+            </p>
+            <p>
+              <a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.2"
                 >Version 1.1.2</a
-              > improved captions on slow connections.
-              The Mac can buffer up to two minutes of two-channel audio while
-              the connection catches up. Compatible clients use lossless
-              compression over HTTPS. Older versions send uncompressed audio.
-              A connection outage can still interrupt live captions. The new
-              echo filter checks whether the interviewer was playing through
-              the speakers when the mic picked up a similar phrase.
+              >
+              improved captions on slow connections. The Mac can buffer up to
+              two minutes of two-channel audio while the connection catches up.
+              Compatible clients use lossless compression over HTTPS. Older
+              versions send uncompressed audio. A connection outage can still
+              interrupt live captions. The new echo filter checks whether the
+              interviewer was playing through the speakers when the mic picked
+              up a similar phrase.
             </p>
             <p>
               Version 1.1.1 added the Safari Strix view with a limited pairing
-              separate from the audio and controller key. Practice pages stay
-              on the Mac loopback address. Spoken answers retain conventional
+              separate from the audio and controller key. Practice pages stay on
+              the Mac loopback address. Spoken answers retain conventional
               technical names and spell out abbreviations. An ad hoc update may
               require granting Mac permissions again. Read the
-              <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.1"
+              <a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.1"
                 >Version 1.1.1 notes</a
               >. Version 1.1.0 added keyboard controls, one-step text editing
-              and the two-question Python exercise. Version 1.0.0 introduced
-              the three guided modes and 100 prerecorded questions.
+              and the two-question Python exercise. Version 1.0.0 introduced the
+              three guided modes and 100 prerecorded questions.
             </p>
             <div class="actions">
               <a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.3"
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.4"
                 >Release &amp; assets ↗</a
               ><a
                 href="https://github.com/newdarwindev/roleplay-desk/blob/main/CHANGELOG.md"
@@ -946,7 +984,7 @@ scripts/desk context</code></pre>
       </div>
     </main>
     <footer class="wrap">
-      <p>Roleplay Desk · 1.1.3</p>
+      <p>Roleplay Desk · 1.1.4</p>
       <a href="#top">Back to top ↑</a>
     </footer>
     <dialog id="lightbox" aria-labelledby="caption">
