@@ -4,6 +4,26 @@ from scripts import exercise
 
 
 class Exercises(unittest.TestCase):
+    def test_editor_copies_only_complete_relevant_python(self):
+        first = "result = old_fields <= new_fields"
+        second = "result = len(old_fields - new_fields)"
+        answer = (
+            f'Explanation.\n```python ["result"]\n{first}\n```\n'
+            f"New request.\n```python\n{second}\n```"
+        )
+        self.assertEqual(exercise.example(answer, 0), first)
+        self.assertEqual(exercise.example(answer, 1), second)
+        self.assertEqual(exercise.example(f"```python\r\n{first}\r\n```", 0), first)
+        for unusable in (
+            first,
+            f"```python\n{first}",
+            f"```text\n{first}\n```",
+            f"```python\n{second}\n```",
+            f"```python\n{first}\nrun()\n```",
+        ):
+            with self.subTest(unusable=unusable):
+                self.assertEqual(exercise.example(unusable, 0), "")
+
     def test_both_forms_and_a_complete_example(self):
         for source in exercise.BASE:
             first = exercise.validate("result = " + source, 0, None)

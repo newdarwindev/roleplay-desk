@@ -1,6 +1,7 @@
 """Check the two practice answers structurally. Never run submitted Python."""
 
 import ast
+import re
 
 BASE = (
     "old_fields <= new_fields",
@@ -101,3 +102,17 @@ def validate(text, turn, previous):
             "Assign result the length of the set of old fields absent from new_fields."
         )
     return value
+
+
+def example(markdown, turn):
+    """Give the local editor only a complete Python block for this exercise."""
+    markdown = markdown.replace("\r\n", "\n").replace("\r", "\n")
+    for match in re.finditer(
+        r"^```python(?:[ \t]+[^\n]*)?\n(.*?)^```[ \t]*$",
+        markdown,
+        re.MULTILINE | re.DOTALL,
+    ):
+        code = match[1].strip()
+        if assignment(code) in ANSWERS[turn]:
+            return code
+    return ""

@@ -231,6 +231,91 @@ button:disabled {
   color: var(--green);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+.editor-tools,
+.editor-tools div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.editor-tools {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+#answer-box .editor-tools label {
+  margin: 0;
+}
+.editor-tools label span {
+  color: var(--soft);
+  margin-left: 5px;
+  font-weight: 400;
+}
+.editor-tools button {
+  font-size: 13px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  color: var(--green);
+}
+#insert-example {
+  background: #173a32;
+  border-color: #376252;
+}
+#shortcut-help kbd {
+  color: #dfeef0;
+  white-space: nowrap;
+  font:
+    600 13px system-ui,
+    sans-serif;
+}
+#edit-feedback {
+  margin: 6px 0 0;
+  min-height: 1.5em;
+  font-size: 13px;
+  color: var(--green);
+}
+#time-left {
+  color: var(--green);
+  font:
+    600 16px ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+#time-left.ending {
+  color: #ffca92;
+}
+#skip-code {
+  border-color: #7fbaa3;
+  color: var(--green);
+}
+#cancel {
+  border-color: transparent;
+  color: #f6bcab;
+}
+#cancel:hover {
+  border-color: currentColor;
+}
+body.longer-practice main {
+  width: min(980px, 92%);
+}
+body.longer-practice #hint {
+  max-width: 72ch;
+  text-wrap: balance;
+}
+@media (max-width: 850px) {
+  body.longer-practice footer,
+  body.longer-practice footer div {
+    justify-content: center;
+    gap: 8px;
+  }
+  body.longer-practice footer button {
+    padding: 12px 14px;
+    font-size: 14px;
+  }
+  body.longer-practice .progress {
+    width: 100%;
+    order: -1;
+  }
+}
 body.longer-practice section {
   width: 100%;
   padding: 16px 0;

@@ -95,11 +95,14 @@ def website(browser, target=None):
         for issue, label, message in [
             ("mic", "mic-missing", "No live microphone signal"),
             ("reply", "reply-unmatched", "confirm the spoken line"),
+            ("permissions", None, "Recording permission needed"),
+            ("connection", None, "Strix captions unavailable"),
         ]:
             page.reload()
             expect(page.locator("#state")).to_have_text("NOT PASSED")
             expect(page.locator("#line")).to_contain_text(message)
-            save(page, target, label)
+            if label:
+                save(page, target, label)
         issue = None
         mode = "longer"
         phase = "idle"

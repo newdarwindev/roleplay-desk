@@ -41,6 +41,15 @@ REPLY = {"role": "YOU", "source": 1, "at": 9, "text": ITEM["answer"]}
 SID = "20261224-000000-001"
 
 
+def longer_candidate():
+    return {
+        "fictional": False,
+        "resume": "Test fixture. Improved the staging deployment process on a test service.",
+        "highlight": "Improved the staging deployment process",
+        "candidate": CANDIDATE,
+    }
+
+
 class PreflightTest(unittest.TestCase):
     def test_one_live_reply(self):
         self.assertTrue(gate.heard([QUESTION, REPLY]))
@@ -258,6 +267,74 @@ class ControllerTest(unittest.TestCase):
         self.assertFalse(self.record.exists())
         self.assertEqual(self.latest.read_text(), "")
 
+    def test_permission_error_is_specific_to_this_start(self):
+        self.status.write_text("prior Recording permissions required\nphase Ready\n")
+
+        def refused(_action):
+            with self.status.open("a") as log:
+                log.write(
+                    "phase Starting\nerror Recording permissions required\nphase Ready\n"
+                )
+
+        self.command.side_effect = refused
+        with patch.object(gate, "start", self.new_take):
+            self.check.run()
+        self.assertEqual(
+            self.check.public_status(), {"phase": "failed", "issue": "permissions"}
+        )
+        self.command.assert_called_once_with("start")
+        self.assertFalse(self.record.exists())
+        self.command.side_effect = lambda _action: None
+        with (
+            patch.object(gate.time, "monotonic", side_effect=[0, 0, 11]),
+            patch.object(gate.time, "sleep"),
+            self.assertRaises(gate.PollTimeout),
+        ):
+            self.new_take()
+
+    def test_unavailable_captions_stop_without_waiting_for_a_question(self):
+        self.log.write_text(
+            "monitor sources\nHTTPS captions unavailable: startup Unavailable\n"
+        )
+        self.events.unlink()
+        with patch.object(
+            gate.time, "sleep", side_effect=AssertionError("late failure")
+        ):
+            self.check.run()
+        self.assertEqual(
+            self.check.public_status(), {"phase": "failed", "issue": "connection"}
+        )
+        self.command.assert_called_once_with("stop")
+        self.assertFalse(self.record.exists())
+
+    def test_only_the_completed_log_can_reject_a_partial_summary(self):
+        self.log.write_text('transport https\nrelay summary {"failure":')
+        self.assertEqual(gate.relay_log(self.folder), ["transport https"])
+        with self.assertRaises(gate.RelayInterrupted):
+            gate.verify_capture(self.folder)
+
+    def test_failed_or_unacknowledged_stream_cannot_receive_a_receipt(self):
+        clean = {
+            "endpoint_exit": 0,
+            "failure": None,
+            "dropped": 0,
+            "unacknowledged_bytes": 0,
+        }
+        for failure in (
+            {"endpoint_exit": 1},
+            {"failure": "input"},
+            {"dropped": 1},
+            {"unacknowledged_bytes": 64},
+        ):
+            self.log.write_text(
+                "transport https\ndropped 0\nendpoint exit 0\nrelay summary "
+                + json.dumps(clean | failure)
+                + "\n"
+            )
+            with self.assertRaises(gate.RelayInterrupted):
+                gate.verify_capture(self.folder)
+            self.assertFalse(self.record.exists())
+
     def test_capture_stops_and_waits_for_evidence(self):
         tracks = [{"codec_type": "video", "width": 1440, "height": 934}]
         with (
@@ -286,6 +363,7 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(
             json.loads(self.record.read_text())["sha256"], gate.digest(self.clip)
         )
+        self.assertNotIn("turn_types", json.loads(self.record.read_text()))
 
     def run_to_reply_deadline(self, on_stop):
         self.write_rows(QUESTION, REPLY | {"text": "Precision is"})
@@ -494,12 +572,7 @@ class ControllerTest(unittest.TestCase):
             self.new_take()
 
     def test_longer_requires_two_separate_turns_and_real_excerpt(self):
-        candidate = {
-            "fictional": False,
-            "resume": "Test fixture. Improved the staging deployment process on a test service.",
-            "highlight": "Improved the staging deployment process",
-            "candidate": CANDIDATE,
-        }
+        candidate = longer_candidate()
         for bad in (
             gate.PROFILE,
             candidate | {"resume": ""},
@@ -555,3 +628,179 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(check.turn, 2)
         self.assertIsNone(check.previous)
         self.assertFalse(check.advance(1, changed))
+
+    def test_editor_only_returns_the_current_ready_example(self):
+        check = gate.Longer(longer_candidate())
+        check.sid = SID
+        code = "result = old_fields <= new_fields"
+        reply = {"phase": "ready", "text": f"```python\n{code}\n```"}
+        ctx = {"session": SID, "question_at": "4~1", "response": reply}
+        self.command.side_effect = None
+        self.command.return_value = json.dumps(ctx)
+        self.assertEqual(check.editor_example(), "")
+        check.phase = "listening"
+        self.assertEqual(check.editor_example(), code)
+        for change in (
+            {"session": "another"},
+            {"question_at": "9"},
+            {"status": "Session ended"},
+            {"response": reply | {"phase": "streaming"}},
+        ):
+            with self.subTest(change=change):
+                self.command.return_value = json.dumps(ctx | change)
+                self.assertEqual(check.editor_example(), "")
+        self.command.return_value = json.dumps(ctx)
+        check.cancelled.set()
+        self.assertEqual(check.editor_example(), "")
+
+    def test_spoken_only_advances_still_require_evidence_and_can_mix_turn_types(self):
+        check = gate.Longer(longer_candidate())
+        check.phase = "listening"
+        check.sid = SID
+        first = QUESTION | {"text": "Database change that breaks older clients?"}
+        second = QUESTION | {"text": "How did you measure the result?", "at": 11}
+        self.events.write_text("")
+
+        def emit(event):
+            with self.events.open("a") as out:
+                print(json.dumps(event), file=out)
+
+        emit(first)
+        self.assertFalse(check.advance(0, skip_code=True))
+        emit(REPLY)
+        self.command.side_effect = None
+        self.command.return_value = json.dumps(
+            {
+                "session": SID,
+                "question_at": "4",
+                "response": {"phase": "streaming", "text": "Not complete yet"},
+            }
+        )
+        self.assertFalse(check.advance(0, skip_code=True))
+        self.command.return_value = json.dumps(
+            {
+                "session": "20261224-000000-002",
+                "question_at": "4",
+                "response": {"phase": "ready", "text": "Wrong take"},
+            }
+        )
+        self.assertFalse(check.advance(0, skip_code=True))
+        self.command.return_value = json.dumps(
+            {
+                "session": SID,
+                "question_at": "4",
+                "response": {"phase": "ready", "text": "A completed suggestion"},
+            }
+        )
+        self.assertTrue(check.advance(0, skip_code=True))
+        self.assertEqual(check.turn_types, ["spoken"])
+        self.assertIsNone(check.previous)
+
+        emit(second)
+        emit(REPLY | {"at": 15})
+        self.command.return_value = json.dumps(
+            {
+                "session": SID,
+                "question_at": "11",
+                "response": {"phase": "ready", "text": "A new completed suggestion"},
+            }
+        )
+        self.assertTrue(check.advance(1, "result = len(old_fields - new_fields)"))
+        self.assertEqual(check.turn, 2)
+        self.assertEqual(check.turn_types, ["spoken", "code"])
+
+    def test_both_spoken_turns_finish_and_are_private_metadata(self):
+        check = gate.Longer(longer_candidate())
+        check.phase = "listening"
+        check.sid = SID
+        first = QUESTION | {"text": "Database change that breaks older clients?"}
+        second = QUESTION | {"text": "How did you measure the result?", "at": 11}
+        self.events.write_text("")
+
+        def finish_turn(question_row, reply, turn):
+            with self.events.open("a") as out:
+                print(json.dumps(question_row), file=out)
+                print(json.dumps(reply), file=out)
+            self.command.side_effect = None
+            self.command.return_value = json.dumps(
+                {
+                    "session": SID,
+                    "question_at": str(question_row["at"]),
+                    "response": {"phase": "ready", "text": "Completed suggestion"},
+                }
+            )
+            self.assertTrue(check.advance(turn, skip_code=True))
+
+        finish_turn(first, REPLY, 0)
+        finish_turn(second, REPLY | {"at": 15}, 1)
+        self.assertEqual(check.turn_types, ["spoken", "spoken"])
+
+        (self.folder / f"Roleplay-{SID}.mp4").touch()
+        with (
+            patch.object(gate, "state", return_value=("Ready", SID)),
+            patch.object(gate, "verify_capture", return_value="sha256"),
+        ):
+            check.finalize_capture()
+        record = json.loads(self.record.read_text())
+        self.assertEqual(record["turn_types"], ["spoken", "spoken"])
+        self.assertNotIn("solution", record)
+        self.assertNotIn("highlight", record)
+
+    def test_advance_http_contract_rejects_malformed_and_short_requests(self):
+        longer = gate.Longer(longer_candidate())
+        short = gate.Check(["local"])
+
+        def server_for(check):
+            http = gate.web_server(check)
+            thread = threading.Thread(target=http.serve_forever, args=(0.02,))
+            thread.start()
+
+            def stop():
+                http.shutdown()
+                thread.join(2)
+                http.server_close()
+
+            self.addCleanup(stop)
+            return f"http://127.0.0.1:{http.server_port}"
+
+        def post(base, body):
+            raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+            req = Request(
+                base + "/advance",
+                data=raw,
+                headers={"X-Roleplay": "mic", "Origin": base},
+            )
+            try:
+                with urlopen(req, timeout=2) as response:
+                    return response.status, response.read()
+            except HTTPError as error:
+                return error.code, error.read()
+
+        base = server_for(longer)
+        status, payload = post(base, {"turn": 0, "skip_code": True})
+        self.assertEqual(status, 200)
+        self.assertFalse(json.loads(payload)["accepted"])
+        with patch.object(longer, "advance", return_value=True) as advance:
+            status, payload = post(base, {"turn": 1, "solution": "typed answer"})
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(payload)["accepted"])
+        advance.assert_called_once_with(1, "typed answer")
+        for malformed in (
+            {"turn": True, "skip_code": True},
+            {"turn": 0, "skip_code": False},
+            {"turn": 0, "skip_code": True, "solution": "result = 1"},
+            {"turn": 0, "skip_code": True, "extra": "value"},
+            {"turn": 2, "skip_code": True},
+            b"{not json",
+        ):
+            self.assertEqual(post(base, malformed)[0], 400, malformed)
+        self.assertEqual(
+            post(server_for(short), {"turn": 0, "skip_code": True})[0], 404
+        )
+
+    def test_longer_timeout_includes_saving_margin(self):
+        check = gate.Longer(longer_candidate())
+        with patch.object(check, "poll") as poll:
+            check.interview()
+        self.assertEqual(poll.call_args.args[1], 600)
+        self.assertGreaterEqual(gate.SERVE_SECONDS, 600 + 45)

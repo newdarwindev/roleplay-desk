@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from scripts.exercise import example
 from scripts.exercise import validate as validate_exercise
 from scripts.questions import BANK, choose, heard, question, response
 from src.profile_schema import profile
@@ -25,6 +26,10 @@ HOME = Path.home() / "Movies/Roleplay Desk"
 DESK = ROOT / "scripts/desk"
 PROFILE = json.loads((MOCK / "profile.json").read_text())
 REPLY_SECONDS = 20
+PRACTICE_SECONDS = 600
+SERVE_SECONDS = PRACTICE_SECONDS + 120
+# Allow two bounded Strix display attempts and recognizer initialization.
+LISTEN_SECONDS = 22
 SID = re.compile(r"\d{8}-\d{6}-\d{3}")
 
 
@@ -63,6 +68,14 @@ class MissingReply(ValueError):
     """The completed check did not contain the requested spoken line."""
 
 
+class PermissionBlocked(ValueError):
+    """The recorder reported a missing Mac recording grant on this start."""
+
+
+class RelayInterrupted(ValueError):
+    """No usable caption stream for this take."""
+
+
 class PollTimeout(ValueError):
     """The wait ended before its condition became true."""
 
@@ -80,11 +93,22 @@ def wait_for(fn, seconds, reason):
 def start():
     mode, previous = state()
     require(mode == "Ready", "Recording already in progress or app not ready")
+    log = HOME / "status.log"
+    before = log.stat().st_size
     command("start")
 
     def new_session():
         mode, sid = state()
-        return sid if mode == "REC" and sid and sid != previous else None
+        if mode == "REC" and sid and sid != previous:
+            return sid
+        with log.open("rb") as journal:
+            journal.seek(before)
+            current = journal.read()
+        if b"Recording permissions required" in current:
+            raise PermissionBlocked("Check microphone and screen recording permissions")
+        if b"capture failed" in current:
+            raise ValueError("Recorder could not start")
+        return None
 
     return wait_for(new_session, 10, "No new REC session. Check Mac grants.")
 
@@ -133,10 +157,49 @@ def send_profile(sid, data):
 
 
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    checksum = hashlib.sha256()
+    with path.open("rb") as file:
+        for block in iter(lambda: file.read(1024 * 1024), b""):
+            checksum.update(block)
+    return checksum.hexdigest()
+
+
+def relay_log(folder, *, final=False):
+    path = folder / "relay.log"
+    lines = []
+    if path.is_file():
+        with path.open() as log:
+            # The relay writes on a separate thread. Ignore a partial last
+            # line during monitoring, but validate the whole log at export.
+            lines = [row.rstrip("\n") for row in log if final or row.endswith("\n")]
+    for line in lines:
+        if line.startswith(
+            (
+                "HTTPS captions unavailable:",
+                "relay transmission exceeded",
+                "relay PCM buffer reached",
+                "Audio relay",
+            )
+        ):
+            raise RelayInterrupted("Relay interrupted")
+        if line.startswith("relay summary "):
+            try:
+                summary = json.loads(line.removeprefix("relay summary "))
+            except ValueError as error:
+                raise RelayInterrupted("Invalid relay summary") from error
+            if (
+                not isinstance(summary, dict)
+                or summary.get("failure") is not None
+                or summary.get("dropped") != 0
+                or summary.get("endpoint_exit") != 0
+                or summary.get("unacknowledged_bytes") != 0
+            ):
+                raise RelayInterrupted("Relay interrupted")
+    return lines
 
 
 def verify_capture(folder, *, longer=False, item=BANK[0]):
+    log = relay_log(folder, final=True)
     events = rows(folder)
     require(
         events
@@ -144,24 +207,13 @@ def verify_capture(folder, *, longer=False, item=BANK[0]):
         and events[-1]["text"] == "Session ended",
         "Speech recognition did not shut down cleanly",
     )
-    log = (folder / "relay.log").read_text().splitlines()
-    require(
-        "transport https" in log
-        and "endpoint exit 0" in log
-        and "dropped 0" in log
-        and "reconnecting" not in log
-        and not any(
-            line.startswith(
-                (
-                    "HTTPS captions unavailable:",
-                    "relay transmission exceeded",
-                    "Audio relay",
-                )
-            )
-            for line in log
-        ),
-        "Relay interrupted",
-    )
+    if (
+        "transport https" not in log
+        or "endpoint exit 0" not in log
+        or "dropped 0" not in log
+        or "reconnecting" in log
+    ):
+        raise RelayInterrupted("Relay interrupted")
     if not longer and not heard(events, item):
         raise MissingReply("Live reply not recognized in the completed transcript")
     video = folder / f"Roleplay-{folder.name}.mp4"
@@ -311,7 +363,7 @@ def real(sid, data):
                     e["role"] == "STATUS" and e["text"].startswith("Listening")
                     for e in rows(HOME / active)
                 ),
-                18,
+                LISTEN_SECONDS,
                 "Speech not ready",
             )
             send_profile(active, meta)
@@ -342,6 +394,7 @@ class Check:
         def tick():
             require(not self.cancelled.is_set(), "Cancelled")
             require(state() == ("REC", self.sid), "Capture changed")
+            relay_log(HOME / self.sid)
             return fn(rows(HOME / self.sid))
 
         return wait_for(tick, seconds, reason)
@@ -397,14 +450,17 @@ class Check:
             (HOME / ".latest-check").write_text("")
             self.sid = start()
             try:
-                self.poll(
-                    lambda events: any(
-                        e["role"] == "STATUS" and e["text"].startswith("Listening")
-                        for e in events
-                    ),
-                    12,
-                    "STT not ready",
-                )
+                try:
+                    self.poll(
+                        lambda events: any(
+                            e["role"] == "STATUS" and e["text"].startswith("Listening")
+                            for e in events
+                        ),
+                        LISTEN_SECONDS,
+                        "STT not ready",
+                    )
+                except PollTimeout as error:
+                    raise RelayInterrupted("Strix did not start in time") from error
                 try:
                     self.poll(
                         lambda _: mic_ready(self.sid), 6, "No live microphone frames"
@@ -431,6 +487,10 @@ class Check:
         ) as exc:
             if isinstance(exc, MissingReply):
                 self.issue = "reply"
+            elif isinstance(exc, PermissionBlocked):
+                self.issue = "permissions"
+            elif isinstance(exc, RelayInterrupted):
+                self.issue = "connection"
             self.phase = "failed"
             print("FAILED", exc, flush=True)
 
@@ -442,24 +502,26 @@ class Check:
             require(not self.cancelled.is_set(), "Cancelled")
             mode, sid = state()
             require(sid == self.sid and mode != "Starting", "Capture changed")
+            relay_log(folder)
             return mode == "Ready" and video.exists()
 
-        wait_for(exported, 45, "Export timeout")
+        # Drain queued audio before the local two-track encode and decode.
+        wait_for(exported, 120 if self.mode == "longer" else 105, "Export timeout")
         checksum = verify_capture(folder, longer=self.mode == "longer", item=self.item)
         require(exported(), "Capture changed")
         require(not (folder / "check.json").exists(), "Check already saved")
-        save(
-            folder / "check.json",
-            {
-                "session": self.sid,
-                "phase": "captured",
-                "mode": self.mode,
-                "question_id": self.item["id"] if self.mode == "short" else None,
-                "transport": "https",
-                "targets": self.targets,
-                "sha256": checksum,
-            },
-        )
+        record = {
+            "session": self.sid,
+            "phase": "captured",
+            "mode": self.mode,
+            "question_id": self.item["id"] if self.mode == "short" else None,
+            "transport": "https",
+            "targets": self.targets,
+            "sha256": checksum,
+        }
+        if self.mode == "longer":
+            record["turn_types"] = self.turn_types
+        save(folder / "check.json", record)
         (HOME / ".latest-check").write_text(self.sid)
         self.phase = "captured"
         print("CAPTURED", video, checksum, flush=True)
@@ -468,7 +530,10 @@ class Check:
         result = {"phase": self.status()}
         if result["phase"] == "failed" and self.issue:
             result["issue"] = self.issue
-        if result["phase"] == "answer" and self.answer_deadline is not None:
+        if (
+            result["phase"] in ("answer", "listening")
+            and self.answer_deadline is not None
+        ):
             result["seconds_left"] = max(
                 0, math.ceil(self.answer_deadline - time.monotonic())
             )
@@ -483,7 +548,7 @@ class Check:
 
 
 class Longer(Check):
-    """Two linked edits, each with a spoken answer and a manual operator reply."""
+    """Two linked questions with spoken answers and optional code."""
 
     def __init__(self, data):
         super().__init__(["drive", "slack"])
@@ -507,28 +572,69 @@ class Longer(Check):
             }
         )
         self.turn = 0
+        self.turn_types = []
         self.offset = 0
         self.previous = None
         self.reason = ""
 
     def interview(self):
-        self.poll(lambda _: self.turn == 2, 480, "Two-question practice timed out")
+        self.answer_deadline = time.monotonic() + PRACTICE_SECONDS
+        self.poll(
+            lambda _: self.turn == 2,
+            PRACTICE_SECONDS,
+            "Two-question practice timed out",
+        )
         self.highlight = ""
 
-    def advance(self, turn, solution):
+    def suggestion(self, at):
+        ctx = json.loads(command("context"))
+        if (
+            ctx["session"] == self.sid
+            and ctx["question_at"].split("~")[0] == str(at)
+            and ctx["response"].get("phase") == "ready"
+            and ctx.get("status") != "Session ended"
+        ):
+            return ctx["response"].get("text") or ""
+        return ""
+
+    def editor_example(self):
+        """Read the current suggestion on demand. Never send a draft to Strix."""
+        turn = self.turn
+        if self.phase != "listening" or turn >= 2 or self.cancelled.is_set():
+            return ""
+        current = rows(HOME / self.sid)[self.offset :]
+        for event in reversed(current):
+            if event["role"] == "INTERVIEWER" and event.get("source") == 0:
+                code = example(self.suggestion(event["at"]), turn)
+                if (
+                    self.phase == "listening"
+                    and self.turn == turn
+                    and not self.cancelled.is_set()
+                ):
+                    return code
+                break
+        return ""
+
+    def advance(self, turn, solution=None, *, skip_code=False):
         self.reason = "This question has already changed. Check the current turn."
         if (
             self.phase != "listening"
+            or self.cancelled.is_set()
             or self.turn >= 2
             or type(turn) is not int
             or self.turn != turn
+            or type(skip_code) is not bool
+            or (skip_code and solution is not None)
         ):
             return False
-        try:
-            value = validate_exercise(solution, turn, self.previous)
-        except ValueError as error:
-            self.reason = str(error)
-            return False
+        if skip_code:
+            value = None
+        else:
+            try:
+                value = validate_exercise(solution, turn, self.previous)
+            except ValueError as error:
+                self.reason = str(error)
+                return False
         self.reason = "Waiting for the spoken question, your microphone answer and the completed suggestion on Strix."
         events = rows(HOME / self.sid)
         current = events[self.offset :]
@@ -552,17 +658,16 @@ class Longer(Check):
             for e in current
         ):
             return False
-        ctx = json.loads(command("context"))
-        if not (
-            ctx["session"] == self.sid
-            and ctx["question_at"].split("~")[0] == str(at)
-            and ctx["response"].get("phase") == "ready"
-            and ctx["response"].get("text")
+        if (
+            not self.suggestion(at)
+            or self.cancelled.is_set()
+            or self.phase != "listening"
         ):
             return False
         # Keep only the recognized expression shape until the second turn.
         # Never write the contents of the user's editor to disk or send them to Strix.
-        self.previous = value if turn == 0 else None
+        self.previous = value if turn == 0 and not skip_code else None
+        self.turn_types.append("spoken" if skip_code else "code")
         self.reason = ""
         self.turn += 1
         self.offset = len(events)
@@ -643,7 +748,11 @@ def web_server(check):
                         return self.send_error(409)
                     check.phase = "starting"
                     threading.Thread(target=check.run).start()
-                wait_for(lambda: check.phase != "starting", 44, "Startup timeout")
+                wait_for(
+                    lambda: check.phase != "starting",
+                    LISTEN_SECONDS + 28,
+                    "Startup timeout",
+                )
             elif (
                 self.path == "/played"
                 and check.mode == "short"
@@ -651,6 +760,18 @@ def web_server(check):
             ):
                 check.played.set()
                 wait_for(lambda: check.phase != "listening", 30, "Answer timeout")
+            elif self.path == "/example" and isinstance(check, Longer):
+                if (
+                    self.headers.get("Transfer-Encoding")
+                    or self.headers.get("Content-Length", "0") != "0"
+                ):
+                    return self.send_error(400)
+                turn = check.turn
+                try:
+                    code = check.editor_example()
+                except (KeyError, ValueError, OSError, subprocess.SubprocessError):
+                    code = ""
+                return self.send(json.dumps({"turn": turn, "code": code}).encode())
             elif self.path == "/advance" and isinstance(check, Longer):
                 try:
                     size = int(self.headers.get("Content-Length", "0"))
@@ -658,13 +779,28 @@ def web_server(check):
                         return self.send_error(400)
                     self.connection.settimeout(3)
                     body = json.loads(self.rfile.read(size))
-                    if not isinstance(body, dict) or set(body) != {"turn", "solution"}:
+                    if (
+                        not isinstance(body, dict)
+                        or type(body.get("turn")) is not int
+                        or body["turn"] not in (0, 1)
+                    ):
+                        return self.send_error(400)
+                    typed = set(body) == {"turn", "solution"}
+                    spoken = (
+                        set(body) == {"turn", "skip_code"}
+                        and type(body["skip_code"]) is bool
+                        and body["skip_code"] is True
+                    )
+                    if not typed and not spoken:
                         return self.send_error(400)
                 except (ValueError, OSError, RecursionError):
                     return self.send_error(400)
                 with check.lock:
                     try:
-                        accepted = check.advance(body["turn"], body["solution"])
+                        if spoken:
+                            accepted = check.advance(body["turn"], skip_code=True)
+                        else:
+                            accepted = check.advance(body["turn"], body["solution"])
                         reason = check.reason
                     except (KeyError, ValueError, OSError, subprocess.SubprocessError):
                         accepted = False
@@ -673,7 +809,7 @@ def web_server(check):
                         json.dumps(
                             {
                                 "accepted": accepted,
-                                "phase": check.status(),
+                                **check.public_status(),
                                 "reason": reason,
                             }
                         ).encode()
@@ -695,13 +831,23 @@ def serve(check):
     with web_server(check) as http:
         print(f"http://127.0.0.1:{http.server_port}/", flush=True)
         http.timeout = 0.5
-        deadline = time.monotonic() + 600
+
+        def deadline_for_phase():
+            # A live practice must outlast all ten minutes plus recorder shutdown.
+            duration = (
+                SERVE_SECONDS
+                if check.mode == "longer" and check.phase == "listening"
+                else 600
+            )
+            return time.monotonic() + duration
+
+        deadline = deadline_for_phase()
         previous = check.phase
         while time.monotonic() < deadline:
             http.handle_request()
             if check.phase != previous:
                 previous = check.phase
-                deadline = time.monotonic() + 600
+                deadline = deadline_for_phase()
             # Background tabs can pause timers. Wait for the page to acknowledge
             # the displayed result instead of exiting immediately after confirm.
             if check.status() == "failed" or check.shown.is_set():

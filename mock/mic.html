@@ -19,7 +19,27 @@
           <pre id="given" hidden></pre>
         </div>
         <div id="answer-box" hidden>
-          <label for="solution">Your Python answer</label>
+          <div class="editor-tools">
+            <label for="solution">Python answer <span>Optional</span></label>
+            <div>
+              <button
+                type="button"
+                id="copy-example"
+                aria-keyshortcuts="Control+Alt+C"
+                disabled
+              >
+                Copy example
+              </button>
+              <button
+                type="button"
+                id="insert-example"
+                aria-keyshortcuts="Control+Alt+V"
+                disabled
+              >
+                Insert example
+              </button>
+            </div>
+          </div>
           <textarea
             id="solution"
             name="solution"
@@ -28,6 +48,8 @@
             autocomplete="off"
             autocapitalize="off"
             autocorrect="off"
+            aria-describedby="answer-help shortcut-help"
+            aria-keyshortcuts="Control+Alt+N Control+Alt+M Control+Alt+V"
             placeholder="Write your check here…"
           ></textarea>
           <p id="answer-help">
@@ -35,8 +57,10 @@
             check. After the question, explain how you would test it aloud.
           </p>
           <p id="shortcut-help">
-            Copy a Desk snippet with ⌃⌥C, then use ⌃⌥N to insert or ⌃⌥M to edit.
+            <kbd>⌃⌥C</kbd> copy · <kbd>⌘V</kbd> paste · <kbd>⌃⌥V</kbd> insert
+            example · <kbd>⌃⌥N</kbd> next word · <kbd>⌃⌥M</kbd> edit selection
           </p>
+          <p id="edit-feedback" role="status"></p>
         </div>
       </div>
       <p id="hint">
@@ -47,9 +71,15 @@
     <footer>
       <div>
         <button class="primary" id="begin" disabled>Start mic check</button>
+        <button id="skip-code" hidden disabled>
+          Next question without code
+        </button>
         <button id="cancel" hidden>End early</button>
       </div>
-      <small id="state">CONNECTING</small>
+      <div class="progress">
+        <small id="state">CONNECTING</small>
+        <time id="time-left" aria-label="Time remaining" hidden></time>
+      </div>
     </footer>
   </main>
   <script src="mic.js"></script>
