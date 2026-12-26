@@ -1,14 +1,16 @@
 """Inspect the unpacked release with the client Mac's system interpreter."""
 
+import argparse
 import hashlib
 import json
 import plistlib
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 
-def check(app):
+def check(app, *, offline=False):
     resources = app / "Contents/Resources"
     package = plistlib.loads((app / "Contents/Info.plist").read_bytes())
     version = (resources / "VERSION").read_text().strip()
@@ -40,6 +42,8 @@ def check(app):
     sys.path.insert(0, str(resources))
     from scripts import companion, preflight
 
+    assert not any(resources.rglob("*.eml"))
+
     assert companion.ROOT == resources / "panel"
     for name in companion.assets(companion.ROOT):
         assert (resources / "panel" / name).read_bytes() == (
@@ -59,19 +63,39 @@ def check(app):
     assert len(preflight.BANK) == 100
     for item in preflight.BANK:
         assert preflight.Check(["drive", "slack"], item["id"]).item == item
-    status = json.loads(
-        subprocess.check_output(
-            [str(resources / "scripts/desk"), "health"], text=True, timeout=30
+    with TemporaryDirectory() as directory:
+        pdf = subprocess.check_output(
+            [
+                str(resources / "scripts/desk"),
+                "report",
+                "--directory",
+                directory,
+                "daily",
+                "2026-12-26",
+                "--timezone",
+                "UTC",
+            ],
+            text=True,
+            timeout=30,
+        ).strip()
+        assert Path(pdf).parent == Path(directory)
+        assert Path(pdf).read_bytes().startswith(b"%PDF-")
+        assert (Path(directory) / "practice.sqlite3").is_file()
+    if not offline:
+        status = json.loads(
+            subprocess.check_output(
+                [str(resources / "scripts/desk"), "health"], text=True, timeout=30
+            )
         )
-    )
-    assert (
-        status["version"] == version
-        and status["transport"] == "https"
-        and not status["busy"]
-    )
+        assert (
+            status["version"] == version
+            and status["transport"] == "https"
+            and not status["busy"]
+        )
+        print("Verified the idle HTTPS service.")
     subprocess.run(["codesign", "--verify", "--strict", str(app)], check=True)
     print(
-        "Verified menu bar app, bundled skill, 100 prompts, certificate, HTTPS service and signature."
+        "Verified menu bar app, bundled skill, 100 prompts, certificate and signature."
     )
     print(
         "Public trust file SHA-256",
@@ -80,4 +104,10 @@ def check(app):
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]).resolve())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("app", type=Path)
+    parser.add_argument(
+        "--offline", action="store_true", help="Skip the Strix health request"
+    )
+    args = parser.parse_args()
+    check(args.app.resolve(), offline=args.offline)

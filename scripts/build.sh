@@ -31,6 +31,8 @@ cp src/profile_schema.py src/steps.py src/web_assets.py "$resources/src/"
 npm ci --prefix panel --ignore-scripts --no-audit --no-fund
 npm run build --prefix panel
 /usr/bin/python3 -B scripts/companion.py --pack "$resources/panel"
+cp scripts/{practice_report,practice_history,practice_metrics,practice_review,practice_pdf,practice_session}.py "$resources/scripts/"
+scripts/report-deps.sh "$resources/report-deps"
 # Copy only the intended inputs. No untracked files, sessions, caches or local settings.
 while IFS= read -r path; do
   mkdir -p "$resources/$(dirname "$path")"

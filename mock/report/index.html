@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Daily practice · Roleplay Desk</title>
+    <link rel="stylesheet" href="report.css" />
+    <script src="report.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap mast">
+        <span class="brand"
+          ><span class="mark" aria-hidden="true"
+            ><i></i><i></i><i></i><i></i><i></i></span
+          >Roleplay Desk</span
+        >
+        <span>Local practice · Microphone off</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="title">
+        <div>
+          <p class="eyebrow" id="step">Question bank</p>
+          <h1 tabindex="-1" id="heading">Daily practice</h1>
+        </div>
+        <div id="clock" hidden>Elapsed <strong id="elapsed">00:00</strong></div>
+      </div>
+      <p role="alert" id="error" hidden></p>
+      <section id="pick" class="card" hidden>
+        <label
+          >Choose a prompt
+          <select id="bank"></select
+        ></label>
+        <p class="hint">
+          Time each speaker by hand. You can add more questions and check your
+          timing before you save a daily PDF.
+        </p>
+        <div class="actions">
+          <button id="start" class="primary">Start practice</button>
+          <button id="early" hidden>Review session</button>
+        </div>
+      </section>
+      <section id="exercise" hidden>
+        <div class="card">
+          <p id="topic" class="eyebrow"></p>
+          <h2 id="question"></h2>
+          <div class="script">
+            <strong>Reference answer</strong>
+            <p id="answer"></p>
+          </div>
+          <div id="controls">
+            <div class="title timer">
+              <strong id="speaker" role="status">Timer stopped</strong>
+              <span id="span">00:00</span>
+            </div>
+            <div class="actions">
+              <button id="interviewer" aria-pressed="false">
+                Time interviewer
+              </button>
+              <button id="candidate" aria-pressed="false">
+                Time my answer
+              </button>
+              <button id="pause" aria-pressed="false">Pause</button>
+            </div>
+            <p class="hint">
+              Switch speakers or press the active timer to stop. Only marked
+              speaking intervals count toward active practice.
+            </p>
+            <button id="done" class="primary">Review question</button>
+          </div>
+          <form id="decide" hidden autocomplete="off">
+            <label
+              >Question decision
+              <select id="choice" required>
+                <option value="">Choose what to do</option>
+                <option value="keep">Keep</option>
+                <option value="discard">
+                  Discard without a change request
+                </option>
+                <option value="wording">Request new wording</option>
+                <option value="difficulty">Request a difficulty change</option>
+                <option value="follow_up">Request a follow-up</option>
+                <option value="scrap">Request removal and discard</option>
+              </select>
+            </label>
+            <label id="reasonLabel" hidden
+              >Why change this question?
+              <input
+                id="reason"
+                maxlength="240"
+                placeholder="Use a brief, non-sensitive reason"
+              />
+            </label>
+            <p class="hint">
+              Requested edits are recorded in your report. The question bank
+              stays unchanged.
+            </p>
+            <div class="actions">
+              <button type="submit" id="finish" class="primary">
+                Review session
+              </button>
+              <button type="submit" id="next">Add another question</button>
+              <button type="button" id="resume">Back to timing</button>
+            </div>
+          </form>
+        </div>
+      </section>
+      <form id="review" autocomplete="off" hidden>
+        <fieldset id="editor">
+          <section class="card">
+            <h2>Check time intervals</h2>
+            <p class="hint" id="duration"></p>
+            <div id="intervals"></div>
+            <button type="button" id="add">Add interval</button>
+          </section>
+          <section class="card">
+            <h2>Review answers</h2>
+            <p class="hint">
+              To score a retained scripted answer, enter a transcript you
+              checked against the spoken reply. You can leave it blank. Desk
+              keeps the scores and discards the transcript after processing.
+            </p>
+            <div id="turns"></div>
+          </section>
+          <section class="card">
+            <label class="check"
+              ><input type="checkbox" required id="confirm" />I reviewed the
+              timing, question decisions and requested changes.</label
+            >
+            <button class="primary" type="submit" disabled id="save">
+              Save and create daily PDF
+            </button>
+          </section>
+        </fieldset>
+      </form>
+      <section id="result" class="card" hidden>
+        <h2>Daily report saved</h2>
+        <p id="file"></p>
+        <div class="actions">
+          <a id="open" class="primary" target="_blank" rel="noopener"
+            >Open daily PDF</a
+          >
+          <button id="restart">Start another session</button>
+        </div>
+      </section>
+      <footer>
+        Only confirmed sessions enter your local history. Nothing here records
+        audio, checks a microphone or uploads a report.
+      </footer>
+    </main>
+  </body>
+</html>

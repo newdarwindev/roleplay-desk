@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added opt-in daily practice PDFs, seven-day charts and local SQLite history. Review speaker timing, question decisions and requested changes. Compare retained scripted answers with reviewed targets using word accuracy and word error rate. The new browser timer uses the existing 100 prompts without recording audio.
+
 ## [1.1.4](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.4) · 25 December 2026
 
 - The Mac relay holds a temporary power assertion through capture, caption shutdown and video export. It releases the assertion when the relay exits, including after a failed take.
