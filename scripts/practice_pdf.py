@@ -418,8 +418,13 @@ class Report:
         self.pdf.showPage()
         self.header()
 
-    def table(self, title, headings, widths, rows, empty):
+    def table(self, title, headings, widths, rows, empty, *, with_guide=False):
         """Keep rows together and repeat the heading when the section continues."""
+        # A combined day needs space for session IDs and review decisions.
+        # Reduce whitespace only, retaining the same type and line spacing.
+        compact = len(self.data["evidence"]["sessions"]) > 1
+        padding, gap = (8, 18) if compact else (12, 27)
+        guide = 89 if with_guide else 0
 
         def heading(continued=False):
             self.text(
@@ -440,7 +445,7 @@ class Report:
                 self.y += 23
 
         if not rows:
-            if self.y > HEIGHT - 112:
+            if self.y + guide > HEIGHT - 112:
                 self.next_page()
             heading()
             self.text(LEFT, self.y + 10, empty, 10, MUTED)
@@ -448,8 +453,12 @@ class Report:
             return
         for i, values in enumerate(rows):
             cells = [lines(v, w - 11, 9) for v, w in zip(values, widths)]
-            height = 12 + 12 * max(map(len, cells))
-            if self.y + height + (43 if i == 0 else 0) > HEIGHT - 59:
+            height = padding + 12 * max(map(len, cells))
+            # Keep the last request and the reading guide on the same page.
+            bottom = HEIGHT - 59
+            if guide and i == len(rows) - 1:
+                bottom = HEIGHT - 52 - gap - guide
+            if self.y + height + (43 if i == 0 else 0) > bottom:
                 self.next_page()
                 heading(i != 0)
             elif i == 0:
@@ -460,11 +469,11 @@ class Report:
             x = LEFT + 6
             for width, cell in zip(widths, cells):
                 for j, line in enumerate(cell):
-                    self.text(x, self.y + 15 + 12 * j, line, 9, INK)
+                    self.text(x, self.y + padding / 2 + 9 + 12 * j, line, 9, INK)
                 x += width
             self.y += height
         self.rule(LEFT, self.y, RIGHT)
-        self.y += 27
+        self.y += gap
 
     def details(self):
         self.next_page()
@@ -550,15 +559,36 @@ class Report:
             attempts,
             "No attempts were recorded.",
         )
+
+        def revision(change):
+            old = change["old_revision"]
+            review = change.get("review")
+            if review:
+                ids = "#" + str(review["suggestion"])
+                if review["owner"] != review["suggestion"]:
+                    ids += " via #" + str(review["owner"])
+                lines = [old + " · " + ids, review["status"].capitalize()]
+                if review["status"] == "approved":
+                    version = review["result_revision"]
+                    lines.append(f"r{version - 1} to r{version}")
+                    if review["edited_part"]:
+                        lines.append("Follow-up " + str(review["edited_part"]))
+                if review["decided_at"]:
+                    stamp = datetime.fromisoformat(review["decided_at"] + "+00:00")
+                    lines.append(stamp.astimezone(self.zone).strftime("%d %b %Y %H:%M"))
+                return "\n".join(lines)
+            if (change["input_id"], change["question_id"]) in requests and change[
+                "new_revision"
+            ] == "requested":
+                return old + " (request)"
+            return old + " to " + (change["new_revision"] or "discarded")
+
         changes = [
             (
                 local_time(c["requested_at"]),
                 question(c),
                 LABELS[c["kind"]],
-                c["old_revision"] + " (request)"
-                if (c["input_id"], c["question_id"]) in requests
-                and c["new_revision"] == "requested"
-                else c["old_revision"] + " to " + (c["new_revision"] or "discarded"),
+                revision(c),
                 c["reason"],
             )
             for c in evidence["changes"]
@@ -569,9 +599,8 @@ class Report:
             (65, 93, 69, 95, 199),
             changes,
             "No changes were requested.",
+            with_guide=True,
         )
-        if self.y + 89 > HEIGHT - 52:
-            self.next_page()
         self.text(LEFT, self.y + 7, "Reading the evidence", 11, TEAL, True)
         for i, text in enumerate(
             [

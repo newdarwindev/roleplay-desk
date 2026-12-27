@@ -14,6 +14,8 @@ Sessions spanning midnight appear on both dates. The button opens the last date 
 
 The PDF labels a proposed edit **Requested** and shows the original revision. **Revised** identifies a recorded change to a new revision. Re-exporting a date with an older request label preserves the earlier PDF and creates a new report revision.
 
+If a local review has already saved a decision in the day's report, later exports keep it with the same request. The reporting command reads the last saved decision from this history. Refresh the report in the review app first to include a newer decision. A corrected session gets a new input ID, so its requests require a fresh review.
+
 ## Review a completed take
 
 Run from the source checkout or the app's `Contents/Resources`. The app build includes the PDF libraries. A source checkout needs `scripts/report-deps.sh` once for PDF export. The script installs binary wheels in `build/report-deps` for the Mac's system Python. For tests in another Python environment, also run `scripts/report-deps.sh build/report-deps "$(command -v python3)"` in that environment. Draft timing uses the Mac's FFmpeg and FFprobe.

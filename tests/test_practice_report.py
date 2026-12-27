@@ -105,6 +105,73 @@ class ReportTest(unittest.TestCase):
                 self.assertIn(label, text)
             self.assertNotIn(TARGET, text)
 
+    def test_reexport_retains_recorded_decisions_only_for_unchanged_events(self):
+        # A local reviewer can record a decision on a saved report. A plain
+        # re-export has the history but no access to the review application.
+        original = week()[-1]
+        self.ingest(original)
+        with history.database(self.root) as db:
+            recorded = history.snapshot(db, DAY)
+        event = recorded["evidence"]["changes"][0]
+        event["review"] = {
+            "suggestion": 3,
+            "owner": 4,
+            "status": "approved",
+            "result_revision": 2,
+            "edited_part": 1,
+            "decided_at": "2026-12-26 18:00:00",
+        }
+        with patch.object(history, "snapshot", return_value=recorded):
+            first, _ = reports.daily(self.root, DAY)
+        before = first.read_bytes()
+        self.assertEqual(Path(self.command("daily", DAY.isoformat())), first)
+
+        # Different sessions can reuse the same question and event IDs.
+        self.ingest(original | {"session_id": "another-take"})
+        expanded, data = reports.daily(self.root, DAY)
+        self.assertNotEqual(first, expanded)
+        self.assertEqual(
+            [c for c in data["evidence"]["changes"] if "review" in c], [event]
+        )
+        self.assertEqual(data["days"][-1]["correct"], 30)
+        if shutil.which("pdftotext"):
+            text = subprocess.check_output(["pdftotext", str(expanded), "-"], text=True)
+            for label in ("Approved", "#3 via #4", "r1 to r2", "Follow-up 1"):
+                self.assertIn(label, text)
+
+        self.ingest(
+            original
+            | {
+                "intervals": [["candidate", 0, 40]],
+                "correction": {"replaces": 1, "reason": "Reviewed timing."},
+            }
+        )
+        _, corrected = reports.daily(self.root, DAY)
+        self.assertFalse(any("review" in c for c in corrected["evidence"]["changes"]))
+        self.assertEqual(first.read_bytes(), before)
+
+    def test_latest_decision_wins_and_different_requests_are_not_matched(self):
+        self.ingest(week()[-1])
+        with history.database(self.root) as db:
+            data = history.snapshot(db, DAY)
+        event = data["evidence"]["changes"][0]
+        event["review"] = {
+            "suggestion": 7,
+            "owner": 7,
+            "status": "pending",
+            "decided_at": None,
+        }
+        latest = {"metrics_json": history.encode(data)}
+        changed = dict(event, reason="Different request")
+        del changed["review"]
+        event["review"]["status"] = "rejected"
+        unreviewed = dict(changed)
+        reports._retain_reviews([event, changed], latest)
+        self.assertEqual(event["review"]["status"], "rejected")
+        self.assertEqual(changed, unreviewed)
+        reports._retain_reviews([unreviewed], {"metrics_json": "{}"})
+        self.assertNotIn("review", unreviewed)
+
     def test_daily_idempotency_and_correction_preserve_previous_metrics_and_file(self):
         self.ingest(session())
         first, data = reports.daily(self.root, DAY)

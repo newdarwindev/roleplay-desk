@@ -70,6 +70,27 @@ def _write_pdf(root, data, metadata):
         path.unlink(missing_ok=True)
 
 
+def _retain_reviews(changes, latest):
+    """Keep saved decisions when exporting without the local review application."""
+    if not changes or latest is None:
+        return
+    # The last report can carry review outcomes that are not session inputs.
+    # Never copy its measurements or consult another application's files.
+    saved = json.loads(latest["metrics_json"])
+    previous = saved.get("evidence", {}).get("changes", [])
+    by_event = {
+        (row["input_id"], row["event_id"]): row for row in previous if "review" in row
+    }
+    for change in changes:
+        if "review" in change:
+            continue
+        prior = by_event.get((change["input_id"], change["event_id"]))
+        # Input IDs are immutable across re-exports and change on correction.
+        # Also require every original event field to agree.
+        if prior and prior == (change | {"review": prior["review"]}):
+            change["review"] = prior["review"]
+
+
 def daily(root, day=None, timezone=None, *, reviewed=None):
     """Optionally save a reviewed session and publish its PDF in one transaction."""
     root = Path(root)
@@ -81,11 +102,12 @@ def daily(root, day=None, timezone=None, *, reviewed=None):
             zone = history.history_zone(db, timezone)
             day = day or datetime.now(zone).date()
             data = history.snapshot(db, day)
-            metrics = history.encode(data)
             latest = db.execute(
                 "SELECT * FROM daily_reports WHERE day=? ORDER BY report_revision DESC LIMIT 1",
                 (day.isoformat(),),
             ).fetchone()
+            _retain_reviews(data["evidence"]["changes"], latest)
+            metrics = history.encode(data)
             if latest and latest["metrics_json"] == metrics:
                 existing = root / latest["file_ref"]
                 if (
