@@ -6,6 +6,7 @@
   --accent: #006558;
   --mint: #9fe8c9;
   --dark: #081821;
+  --menu-background: #e2ebe9;
   font-family:
     Inter,
     -apple-system,
@@ -367,7 +368,7 @@ figcaption {
 }
 .shots.menus .screen,
 .choice .screen {
-  background: #e2ebe9;
+  background: var(--menu-background);
   padding: 1rem;
   border: 0;
 }
@@ -610,6 +611,8 @@ dialog img {
   max-width: 100%;
   max-height: 79dvh;
   margin: auto;
+  /* AppKit menu PNGs have transparent backgrounds and dark labels. */
+  background: var(--menu-background);
 }
 dialog div {
   display: flex;
