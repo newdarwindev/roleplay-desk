@@ -70,6 +70,40 @@ def _write_pdf(root, data, metadata):
         path.unlink(missing_ok=True)
 
 
+def _link_reviews(db, root, data):
+    """Enrich a new export without editing a past PDF or inferring approval from text."""
+    changes = data["evidence"]["changes"]
+    path = root.parent / "scenarios.sqlite3"
+    if (
+        root.name != "Reports"
+        or not any(c["session_id"].startswith("library-") for c in changes)
+        or not path.is_file()
+    ):
+        return
+    if path.is_symlink():
+        raise ValueError("Use the original local practice library.")
+    db.execute("ATTACH DATABASE ? AS catalog", (str(path),))
+    if not db.execute(
+        "SELECT 1 FROM catalog.sqlite_master WHERE type='table' AND name='report_requests'"
+    ).fetchone():
+        return
+    linked = db.execute(
+        """SELECT c.input_id, c.event_id, r.suggestion, r.owner, r.decided_at,
+                  r.edited_part, s.status, s.result, s.result_revision
+           FROM main.change_events c JOIN main.current_sessions h USING(input_id)
+           JOIN catalog.report_requests r ON r.session_id=h.session_id
+             AND r.signature=h.signature AND r.event_id=c.event_id
+           JOIN catalog.suggestions s ON s.id=r.owner AND s.scenario=h.scenario_id
+           WHERE c.day=? AND h.mode='practice'""",
+        (data["day"],),
+    )
+    by_event = {(row["input_id"], row["event_id"]): dict(row) for row in linked}
+    for change in changes:
+        review = by_event.get((change["input_id"], change["event_id"]))
+        if review:
+            change["review"] = review
+
+
 def _retain_reviews(changes, latest):
     """Keep saved decisions when exporting without the local review application."""
     if not changes or latest is None:
@@ -91,17 +125,29 @@ def _retain_reviews(changes, latest):
             change["review"] = prior["review"]
 
 
-def daily(root, day=None, timezone=None, *, reviewed=None):
+def daily(root, day=None, timezone=None, *, reviewed=None, source_event=None):
     """Optionally save a reviewed session and publish its PDF in one transaction."""
     root = Path(root)
     published = None
     try:
         with history.database(root) as db:
+            if source_event is not None:
+                event = db.execute(
+                    """SELECT day FROM current_sessions JOIN change_events USING(input_id)
+                       WHERE session_id=? AND signature=? AND event_id=?""",
+                    source_event,
+                ).fetchone()
+                if not event:
+                    raise ValueError(
+                        "This request no longer matches the current session."
+                    )
+                day = date.fromisoformat(event["day"])
             if reviewed is not None:
                 history.store_session(db, reviewed)
             zone = history.history_zone(db, timezone)
             day = day or datetime.now(zone).date()
             data = history.snapshot(db, day)
+            _link_reviews(db, root, data)
             latest = db.execute(
                 "SELECT * FROM daily_reports WHERE day=? ORDER BY report_revision DESC LIMIT 1",
                 (day.isoformat(),),

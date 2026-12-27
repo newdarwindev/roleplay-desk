@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Practice library · Roleplay Desk</title>
+    <link rel="stylesheet" href="practice.css" />
+    <link rel="stylesheet" href="board.css" />
+    <link rel="stylesheet" href="visible-prompt.css" />
+    <link rel="stylesheet" href="composer.css" />
+    <link rel="stylesheet" href="compare.css" />
+    <link rel="stylesheet" href="insights.css" />
+    <script defer src="practice.js"></script>
+    <script defer src="board.js"></script>
+    <script defer src="visible-prompt.js"></script>
+    <script defer src="outlines.js"></script>
+    <script defer src="session.js"></script>
+    <script defer src="report.js"></script>
+    <script defer src="review.js"></script>
+    <script defer src="composer.js"></script>
+    <script defer src="practice-display.js"></script>
+    <script defer src="insights.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap row">
+        <div class="brand">
+          <span aria-hidden="true">❙❚❙</span> Roleplay Desk
+        </div>
+        <nav aria-label="Practice">
+          <button id="library-tab" aria-current="page">Library</button>
+          <button id="review-tab">
+            Review queue <span id="pending"></span>
+          </button>
+          <button id="insights-tab" hidden>Progress</button>
+        </nav>
+        <div id="clock" class="actions" hidden>
+          <span id="remaining" role="timer"></span>
+          <button id="pause">Pause timer</button>
+          <button id="leave">End session</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <p id="error" role="alert" hidden></p>
+      <p id="notice" role="status"></p>
+      <section id="library" hidden>
+        <div class="row intro">
+          <div>
+            <span class="label">Offline practice</span>
+            <h1>Practice library</h1>
+            <p>
+              Rehearse aloud or answer independently. No recording or uploads.
+            </p>
+          </div>
+          <button id="compose-start" type="button">Create interview</button>
+        </div>
+        <div class="layout">
+          <div id="choices"></div>
+          <form id="setup" class="surface">
+            <div class="row">
+              <span id="kind" class="label"></span>
+              <select id="revision" aria-label="Scenario revision"></select>
+            </div>
+            <h2 id="title"></h2>
+            <p id="summary"></p>
+            <details id="outline">
+              <summary id="question-count"></summary>
+              <ol id="topics"></ol>
+            </details>
+            <fieldset>
+              <legend>Practice mode</legend>
+              <label class="option"
+                ><input
+                  type="radio"
+                  name="mode"
+                  value="rehearsal"
+                  checked
+                /><span
+                  >Candidate rehearsal<small
+                    >Read a model answer, then repeat it from memory.</small
+                  ></span
+                ></label
+              >
+              <label class="option"
+                ><input type="radio" name="mode" value="interviewer" /><span
+                  >Interviewer<small
+                    >Answer questions and follow-ups before seeing hints.</small
+                  ></span
+                ></label
+              >
+            </fieldset>
+            <label class="option" id="report-option" hidden>
+              <input type="checkbox" id="report-enable" autocomplete="off" />
+              <span
+                >Review for a daily PDF<small
+                  >Time each speaker manually. Save only after review. No
+                  microphone access.</small
+                ></span
+              >
+            </label>
+            <fieldset>
+              <legend>Session length</legend>
+              <div class="durations">
+                <label
+                  ><input type="radio" name="minutes" value="30" />30 min</label
+                >
+                <label
+                  ><input type="radio" name="minutes" value="45" checked />45
+                  min</label
+                >
+                <label
+                  ><input type="radio" name="minutes" value="60" />60 min</label
+                >
+              </div>
+              <small id="plan"></small>
+            </fieldset>
+            <label id="narration-option" hidden
+              ><input type="checkbox" name="narration" /><span
+                id="narration-label"
+                >Read aloud with a local voice</span
+              ></label
+            >
+            <button class="primary" id="start">
+              Start practice <span aria-hidden="true">→</span>
+            </button>
+          </form>
+        </div>
+      </section>
+      <section id="compose" hidden><div id="composer-root"></div></section>
+      <section id="insights" hidden aria-labelledby="insights-heading">
+        <div class="row intro">
+          <div>
+            <span class="label">Practice history</span>
+            <h1 id="insights-heading">Your progress</h1>
+            <p id="insights-range"></p>
+          </div>
+          <label id="insights-picker" hidden
+            >Week ending
+            <select id="insights-day"></select
+          ></label>
+        </div>
+        <div id="insights-body" aria-live="polite"></div>
+      </section>
+      <section id="training" hidden>
+        <div class="row intro">
+          <div>
+            <span class="label" id="mode"></span>
+            <h1 id="track"></h1>
+          </div>
+          <div class="actions">
+            <a
+              id="display-open"
+              target="_blank"
+              rel="noopener noreferrer"
+              hidden
+              >Open answer window</a
+            >
+            <button id="display-close" hidden>Close answer window</button>
+            <button id="draw" aria-haspopup="dialog">Open whiteboard</button>
+            <button id="suggest" aria-controls="proposal" aria-expanded="false">
+              Suggest a change
+            </button>
+          </div>
+        </div>
+        <div class="workbench">
+          <div>
+            <div class="row meta">
+              <span id="position"></span><span id="pace"></span>
+            </div>
+            <progress id="progress" aria-label="Question progress"></progress>
+            <div class="row">
+              <span class="label" id="topic"></span
+              ><button class="subtle" id="alternate">
+                Alternate follow-up
+              </button>
+            </div>
+            <h2 id="prompt" tabindex="-1"></h2>
+            <div id="visible-pilot" hidden></div>
+            <p id="cue" aria-live="polite"></p>
+            <div id="report-controls" hidden>
+              <div class="actions">
+                <button id="time-interviewer" aria-pressed="false">
+                  Time interviewer
+                </button>
+                <button id="time-candidate" aria-pressed="false">
+                  Time my answer
+                </button>
+                <span id="report-clock" role="timer"></span>
+              </div>
+              <small
+                >Press again to stop. Pausing or advancing ends the current
+                interval.</small
+              >
+            </div>
+            <div id="model">
+              <h3>Model answer</h3>
+              <section id="answer-outline" aria-label="Answer outline" hidden>
+                <h4 id="outline-heading">Answer outline</h4>
+                <ul id="outline-points"></ul>
+                <p id="outline-citation"></p>
+              </section>
+              <p id="answer"></p>
+            </div>
+            <div class="actions" id="turn-actions">
+              <button id="advance" class="primary"></button
+              ><button id="reveal" hidden></button>
+              <button id="speak" hidden>Read aloud</button
+              ><button type="button" id="visible-select" hidden>
+                Select question area
+              </button>
+            </div>
+          </div>
+          <aside>
+            <form id="proposal" class="surface" hidden>
+              <h3>Suggest a change</h3>
+              <small id="captured"></small>
+              <label
+                >Request<textarea
+                  name="request"
+                  required
+                  maxlength="800"
+                  rows="3"
+                  placeholder="What would you like to practise?"
+                ></textarea>
+              </label>
+              <label
+                >Topic <span>optional</span><input name="topic" maxlength="100"
+              /></label>
+              <label
+                >Rationale <span>optional</span
+                ><textarea
+                  rows="2"
+                  name="rationale"
+                  maxlength="1200"
+                ></textarea>
+              </label>
+              <small
+                >Saved on this computer. Leave out personal or confidential
+                material.</small
+              >
+              <div class="actions">
+                <button class="primary">Save for review</button
+                ><button type="button" id="discard">Discard</button>
+              </div>
+            </form>
+            <div id="context" class="surface">
+              <h3 id="context-heading"></h3>
+              <p id="evidence"></p>
+              <div id="citations"></div>
+            </div>
+            <div id="assessment" class="surface" hidden>
+              <h3>Self-check</h3>
+              <p>Mark the points you covered this round.</p>
+              <div id="rubric"></div>
+              <div id="report-request" hidden>
+                <label for="report-change">Requested change</label>
+                <select id="report-change">
+                  <option value="">No request</option>
+                  <option value="wording">Rewrite wording</option>
+                  <option value="difficulty">Change difficulty</option>
+                  <option value="follow_up">Change follow-up</option>
+                  <option value="scrap">Scrap this question</option>
+                </select>
+                <label id="report-note" hidden
+                  >Reason for the change<input
+                    id="report-reason"
+                    maxlength="240"
+                    autocomplete="off"
+                /></label>
+                <small
+                  >Save a reason in the report. You can send it to the local
+                  review queue after saving.</small
+                >
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+      <dialog id="end">
+        <h2>End this practice?</h2>
+        <p>
+          Saved suggestions stay in the review queue. Drawings and unsaved
+          drafts will be cleared.
+        </p>
+        <form method="dialog" class="actions">
+          <button value="cancel" autofocus>Continue practice</button
+          ><button value="end">End now</button>
+        </form>
+      </dialog>
+      <section id="complete" hidden>
+        <div class="intro">
+          <span class="label" id="finished-title"></span>
+          <h1 id="finished"></h1>
+          <p id="totals"></p>
+        </div>
+        <div id="recap" class="surface"></div>
+        <form id="report-review" class="surface" hidden>
+          <span class="label">Local daily report</span>
+          <h2>Review this session</h2>
+          <p id="report-length"></p>
+          <fieldset>
+            <legend>Timed intervals</legend>
+            <small
+              >Start and end are seconds from session start. Overlap counts
+              once. Pauses are excluded.</small
+            >
+            <div id="report-intervals"></div>
+            <button type="button" id="report-add">Add interval</button>
+          </fieldset>
+          <fieldset>
+            <legend>Question decisions</legend>
+            <small
+              >Free-form answers have no word score. Self-checks stay in this
+              tab. Only approval changes a question.</small
+            >
+            <div id="report-questions"></div>
+          </fieldset>
+          <label class="option"
+            ><input id="report-confirm" type="checkbox" required /><span
+              >I reviewed these times and decisions.<small
+                >Save the session, change reasons and PDF on this
+                computer.</small
+              ></span
+            ></label
+          >
+          <button id="report-save" class="primary" disabled>
+            Save and create daily PDF
+          </button>
+        </form>
+        <div id="report-result" class="surface" hidden>
+          <span class="label">Saved on this computer</span>
+          <h2>
+            <a id="report-open" target="_blank" rel="noopener noreferrer"
+              >Open daily PDF ↗</a
+            >
+          </h2>
+          <p id="report-saved" role="status"></p>
+          <div id="report-changes" hidden>
+            <h3>Requested changes</h3>
+            <p>
+              Send individual requests now or find them later in Saved requests.
+              Only an approved edit creates a library revision.
+            </p>
+            <div id="report-actions"></div>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="back" class="primary">Back to library</button
+          ><button id="review-now">Review suggestions</button>
+        </div>
+      </section>
+      <section id="review" hidden>
+        <div class="intro">
+          <span class="label">Local to this computer</span>
+          <div class="row">
+            <h1 id="queue-title">Review queue</h1>
+            <button id="saved-toggle" type="button" aria-pressed="false" hidden>
+              Saved requests
+            </button>
+          </div>
+          <p id="queue-intro">
+            Review a requested edit or turn a suggestion into a hypothetical
+            exercise. Earlier revisions stay available.
+          </p>
+          <p id="saved-intro" hidden>
+            These requests were saved in a practice report. Choose one to send
+            to local review.
+          </p>
+        </div>
+        <div class="layout">
+          <div>
+            <label for="filter" class="visually-hidden">Suggestion status</label
+            ><select id="filter">
+              <option value="open">Pending and deferred</option>
+              <option value="resolved">Reviewed</option>
+            </select>
+            <label id="saved-dates" hidden
+              >Report date
+              <select id="saved-day"></select
+            ></label>
+            <div id="queue"></div>
+          </div>
+          <div id="detail" class="surface" hidden>
+            <div id="suggestion"></div>
+            <form id="decision">
+              <label
+                >Decision<select name="action" required>
+                  <option value="">Choose a decision</option>
+                  <option value="new">Approve as a new scenario</option>
+                  <option value="revise">Approve as a new revision</option>
+                  <option value="edit" hidden disabled>Approve an edit</option>
+                  <option value="merge">Merge into another suggestion</option>
+                  <option value="defer">Defer for later</option>
+                  <option value="reject">Reject</option>
+                </select></label
+              >
+              <fieldset id="edit-fields" hidden disabled>
+                <legend id="edit-base">Edit question</legend>
+                <label>Turn<select name="part" required></select></label
+                ><label
+                  >Revised question<textarea
+                    name="replacement"
+                    rows="4"
+                    required
+                  ></textarea></label
+                ><label
+                  >Model answer<textarea
+                    name="example"
+                    rows="5"
+                    required
+                  ></textarea></label
+                ><small
+                  >Adjust the rubric for this round. Approval creates a new
+                  revision.</small
+                ><label
+                  >Round rubric <span>2 to 6 points, one per line</span
+                  ><textarea
+                    name="criteria"
+                    required
+                    rows="4"
+                    maxlength="1930"
+                  ></textarea>
+                </label>
+              </fieldset>
+              <fieldset id="merge-fields" hidden disabled>
+                <label>Merge into<select name="target" required></select></label
+                ><small
+                  >The original request stays linked to the open
+                  suggestion.</small
+                >
+              </fieldset>
+              <fieldset id="revision-fields" hidden disabled>
+                <label>Add to<select name="scenario" required></select></label
+                ><small
+                  >The question will be appended to a copy of the latest
+                  revision.</small
+                >
+              </fieldset>
+              <fieldset id="new-fields" hidden disabled>
+                <label
+                  >Scenario title<input
+                    name="title"
+                    required
+                    maxlength="100" /></label
+                ><label
+                  >Short description<input
+                    name="summary"
+                    required
+                    maxlength="350"
+                /></label>
+              </fieldset>
+              <fieldset id="exercise-fields" hidden disabled>
+                <legend>Practice exercise</legend>
+                <label
+                  >Topic<input name="topic" required maxlength="100" /></label
+                ><label
+                  >Question<textarea
+                    name="prompt"
+                    required
+                    maxlength="800"
+                    rows="3"
+                  ></textarea></label
+                ><label
+                  >Model answer<textarea
+                    name="answer"
+                    required
+                    maxlength="2400"
+                    rows="4"
+                  ></textarea></label
+                ><label
+                  >Follow-up<input
+                    name="follow1"
+                    required
+                    maxlength="600" /></label
+                ><label
+                  >Sample reply<textarea
+                    name="reply1"
+                    required
+                    maxlength="1600"
+                  ></textarea></label
+                ><label
+                  >Alternate follow-up<input
+                    name="follow2"
+                    required
+                    maxlength="600" /></label
+                ><label
+                  >Alternate reply<textarea
+                    name="reply2"
+                    required
+                    maxlength="1600"
+                  ></textarea></label
+                ><label
+                  >Rubric <span>2 to 6 points, one per line</span
+                  ><textarea
+                    name="rubric"
+                    required
+                    rows="3"
+                    maxlength="1930"
+                  ></textarea>
+                </label>
+              </fieldset>
+              <button class="primary" id="apply">Apply decision</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

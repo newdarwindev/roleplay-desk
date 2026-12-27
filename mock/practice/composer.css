@@ -1,0 +1,80 @@
+.composer-form,
+.composer-rounds,
+.composer-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+.composer-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  font-weight: 650;
+}
+.composer-field small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.composer-round {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin: 0;
+  padding: clamp(12px, 2vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.composer-round legend,
+.composer-review-round h3 {
+  font-size: 1.25rem;
+  color: var(--mint);
+}
+.composer-round legend {
+  margin: 0;
+  padding: 0 0.5rem;
+}
+.composer-review-round {
+  border-top: 1px solid var(--line);
+  padding-top: 1.25rem;
+}
+.composer-review-round h4 {
+  color: var(--muted);
+  margin: 1rem 0 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.composer-review-round ul {
+  padding-left: 1.25rem;
+  margin: 0;
+}
+.composer-review p {
+  white-space: pre-wrap;
+}
+.composer-actions,
+.composer-round-actions {
+  justify-content: flex-end;
+}
+.composer-round-actions button:last-child {
+  margin-right: auto;
+  order: -1;
+}
+.composer-basics,
+.composer-pair,
+.composer-follow-up {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 1.25rem;
+}
+.composer-basics,
+.composer-follow-up {
+  row-gap: 1rem;
+}
+@media (min-width: 760px) {
+  .composer-basics {
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 25%);
+  }
+  .composer-pair,
+  .composer-follow-up {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  }
+}

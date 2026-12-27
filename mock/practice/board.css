@@ -1,0 +1,200 @@
+.pb-dialog {
+  width: min(980px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  color: var(--ink, #eff6f5);
+  background: var(--panel, #11242d);
+  border: 1px solid var(--line, #2e454e);
+  border-radius: 18px;
+  box-shadow: 0 24px 90px #000a;
+  overflow: auto;
+}
+.pb-dialog::backdrop {
+  background: #031016d9;
+  backdrop-filter: blur(3px);
+}
+.pb-shell {
+  display: grid;
+  gap: 14px;
+  padding: clamp(14px, 2.5vw, 24px);
+}
+.pb-header,
+.pb-title-wrap,
+.pb-toolbar,
+.pb-history {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.pb-header {
+  justify-content: space-between;
+}
+.pb-title-wrap {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.pb-header h2 {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 30px);
+}
+.pb-round {
+  color: var(--mint, #b3f6ce);
+  font:
+    650 12px/1.4 ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pb-dialog button {
+  min-height: 40px;
+  padding: 7px 12px;
+  border: 1px solid var(--line, #2e454e);
+  border-radius: 9px;
+  color: var(--ink, #eff6f5);
+  background: #0a171e;
+  font:
+    600 14px/1.25 system-ui,
+    sans-serif;
+}
+.pb-dialog button:hover,
+.pb-dialog button[aria-pressed="true"] {
+  color: var(--mint, #b3f6ce);
+  border-color: var(--mint, #b3f6ce);
+  background: #16352f;
+}
+.pb-dialog button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.pb-dialog button:focus-visible,
+.pb-label-input:focus-visible {
+  outline: 3px solid var(--peach, #ffcca0);
+  outline-offset: 2px;
+}
+.pb-question {
+  height: calc(1.5em * 4);
+  margin: 0;
+  overflow: auto;
+  color: var(--muted, #a5bbc3);
+  line-height: 1.5;
+}
+.pb-toolbar {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pb-toolbar > button[data-tool] {
+  min-width: 68px;
+}
+.pb-label-input {
+  width: min(180px, 100%);
+  min-width: 110px;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid #425d68;
+  border-radius: 9px;
+  color: var(--ink, #eff6f5);
+  background: var(--bg, #0a171e);
+  font:
+    14px system-ui,
+    sans-serif;
+}
+.pb-history {
+  margin-left: auto;
+}
+.pb-canvas-wrap {
+  width: 100%;
+  height: min(54dvh, calc((100vw - 48px) * 0.62), 560px);
+  min-height: 210px;
+  overflow: hidden;
+  border: 1px solid #36505b;
+  border-radius: 12px;
+  background-color: #0b1a21;
+  background-image: radial-gradient(#44616a 0.8px, transparent 0.8px);
+  background-size: 18px 18px;
+}
+.pb-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--mint, #b3f6ce);
+  touch-action: none;
+  cursor: crosshair;
+}
+.pb-shape {
+  pointer-events: none;
+  color: var(--mint, #b3f6ce);
+  stroke: currentColor;
+}
+.pb-pen {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 5px;
+}
+.pb-arrow {
+  stroke-width: 4px;
+}
+.pb-block {
+  stroke-width: 3px;
+  fill: #183b36cc;
+}
+.pb-label {
+  fill: var(--ink, #eff6f5);
+  font-weight: 650;
+  font-size: 36px;
+  paint-order: stroke;
+  stroke: #0b1a21;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.pb-status {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--muted, #a5bbc3);
+  font-size: 13px;
+}
+@media (max-width: 560px) {
+  .pb-dialog {
+    width: calc(100vw - 12px);
+    max-height: calc(100dvh - 12px);
+    border-radius: 14px;
+  }
+  .pb-shell {
+    gap: 10px;
+    padding: 12px;
+  }
+  .pb-toolbar {
+    gap: 6px;
+  }
+  .pb-toolbar > button[data-tool] {
+    min-width: 0;
+    flex: 1 1 62px;
+  }
+  .pb-history {
+    width: 100%;
+    margin-left: 0;
+  }
+  .pb-history button {
+    flex: 1;
+  }
+  .pb-canvas-wrap {
+    height: min(48dvh, calc((100vw - 48px) * 0.62), 410px);
+    min-height: 210px;
+  }
+}
+@media (max-height: 520px) {
+  .pb-shell {
+    gap: 8px;
+    padding: 10px;
+  }
+  .pb-question {
+    height: calc(1.5em * 3);
+  }
+  .pb-canvas-wrap {
+    height: 42dvh;
+    min-height: 150px;
+  }
+}

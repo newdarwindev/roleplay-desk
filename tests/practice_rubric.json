@@ -1,0 +1,57 @@
+{
+  "mode": "practice",
+  "session_id": "fictional-design-review",
+  "scenario_id": "fictional-support-assistant",
+  "timezone": "Asia/Tbilisi",
+  "started_at": "2026-12-27T08:30:00+04:00",
+  "stopped_at": "2026-12-27T08:35:00+04:00",
+  "timing_reviewed": true,
+  "intervals": [
+    ["interviewer", 0, 25],
+    ["candidate", 25, 135],
+    ["interviewer", 150, 170],
+    ["candidate", 170, 275]
+  ],
+  "questions": [
+    {
+      "question_id": "retrieval",
+      "disposition": "keep",
+      "revisions": [
+        {
+          "revision_id": "r1",
+          "kind": "free-form",
+          "source_ref": "fixture/retrieval/r1",
+          "rubric_version": "design-v1",
+          "reviewed": true
+        }
+      ],
+      "attempts": [
+        {
+          "attempt_id": "fictional-reviewed",
+          "revision_id": "r1",
+          "at": 25,
+          "rubric_result": "partial"
+        }
+      ]
+    },
+    {
+      "question_id": "fallback",
+      "disposition": "keep",
+      "revisions": [
+        {
+          "revision_id": "r1",
+          "kind": "free-form",
+          "source_ref": "fixture/fallback/r1",
+          "rubric_version": "design-v1"
+        }
+      ],
+      "attempts": [
+        {
+          "attempt_id": "fictional-unrated",
+          "revision_id": "r1",
+          "at": 170
+        }
+      ]
+    }
+  ]
+}

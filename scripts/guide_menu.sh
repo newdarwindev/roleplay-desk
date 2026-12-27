@@ -26,6 +26,7 @@ final class MenuDelegate: NSObject, NSApplicationDelegate {
   @objc func resetProblem() {}
   @objc func copyRequest(_ item: NSMenuItem) {}
   @objc func openGuide() {}
+  @objc func openPractice() {}
   @objc func check() {}
   @objc func editing() {}
   @objc func trustBrowser() {}

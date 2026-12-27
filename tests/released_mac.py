@@ -21,7 +21,7 @@ sys.dont_write_bytecode = True
 
 DEFAULT_RESOURCES = Path.home() / "Applications/Roleplay Desk.app/Contents/Resources"
 EXPECTED_ID = "dev.newdarwin.RoleplayDesk"
-EXPECTED_VERSION = "1.1.5"
+EXPECTED_VERSION = "1.2.0"
 PROMPT_ID = "017"
 
 
@@ -54,6 +54,7 @@ def verify_bundle(resources):
     for rel in (
         "panel/index.html",
         "panel/panel.js",
+        "panel/answer-layout.js",
         "panel/panel.css",
         "panel/token-count.js",
         "panel/companion.js",
@@ -62,6 +63,12 @@ def verify_bundle(resources):
         "scripts/browser_link.py",
         "scripts/browser_trust.py",
         "src/web_assets.py",
+        "src/practice_library.py",
+        "scripts/practice.py",
+        "scripts/practice_form.py",
+        "scripts/practice_insights.py",
+        "mock/practice/index.html",
+        "mock/practice/ai-system-design.json",
         "src/steps.py",
         "mock/questions.json",
         "mock/audio/short/017.mp3",

@@ -11,6 +11,14 @@ python tests/mock_speech.py
 python tests/browser.py
 python tests/linked_mock.py
 python tests/report_browser.py
+python tests/practice_pilot.py
+python tests/practice_matrix.py
+python tests/practice_composer.py
+python tests/practice_board.py
+python tests/practice_compare.py
+python tests/practice_progress.py
+python tests/practice_visible_prompt.py
+python tests/practice_display.py
 python tests/panel.py --desktop
 python tests/companion_view.py
 python - <<'PYTHON'

@@ -27,14 +27,18 @@ plutil -lint "$app/Contents/Info.plist"
 cp build/server.pem VERSION "$resources/"
 printf '%s\n' "$revision" >"$resources/REVISION"
 cp scripts/{desk,client.py,companion.py,browser_link.py,browser_trust.py,exercise.py,compress.py,preflight.py,questions.py,relay.py} "$resources/scripts/"
-cp src/profile_schema.py src/steps.py src/web_assets.py "$resources/src/"
+cp src/practice_library.py src/profile_schema.py src/steps.py src/web_assets.py "$resources/src/"
 npm ci --prefix panel --ignore-scripts --no-audit --no-fund
 npm run build --prefix panel
 /usr/bin/python3 -B scripts/companion.py --pack "$resources/panel"
-cp scripts/{practice_report,practice_history,practice_metrics,practice_review,practice_pdf,practice_session}.py "$resources/scripts/"
+cp scripts/{practice,practice_form,practice_insights,practice_report,practice_history,practice_metrics,practice_review,practice_pdf,practice_session}.py "$resources/scripts/"
 scripts/report-deps.sh "$resources/report-deps"
 # Copy only the intended inputs. No untracked files, sessions, caches or local settings.
 while IFS= read -r path; do
+  case "$path" in
+    mock/practice/ai-system-design.json|mock/practice/*.html|mock/practice/*.css|mock/practice/*.js) ;;
+    mock/practice/*) echo "Unexpected practice asset" >&2; exit 1 ;;
+  esac
   mkdir -p "$resources/$(dirname "$path")"
   cp "$path" "$resources/$path"
 done < <(git ls-files -- mock .agents/skills/roleplay-desk)

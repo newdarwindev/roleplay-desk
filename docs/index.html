@@ -33,7 +33,7 @@
         <div class="wrap hero">
           <div>
             <div class="eyebrow">
-              <span class="status"></span>Mac + Strix &nbsp; / &nbsp; v1.1.5
+              <span class="status"></span>Mac + Strix &nbsp; / &nbsp; v1.2.0
             </div>
             <h1>Your first<br /><em>mic check.</em></h1>
             <p>
@@ -42,9 +42,11 @@
             </p>
             <div class="actions">
               <a class="primary" href="#start">Set up the Mac ↓</a
+              ><a class="replay-link" href="#test-recordings"
+                >Watch the tests ↓</a
               ><a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.5/Roleplay-Desk-1.1.5-macos-arm64.zip"
-                >Download 1.1.5 ↗</a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.2.0/Roleplay-Desk-1.2.0-macos-arm64.zip"
+                >Download 1.2.0 ↗</a
               >
             </div>
           </div>
@@ -69,6 +71,7 @@
           <a href="#problem">Continue or reset</a>
           <a href="#delivery">Verify delivery</a>
           <a href="#history">Privacy &amp; history</a>
+          <a href="#test-recordings">Test recordings</a>
           <a href="#trouble">Troubleshooting</a>
           <a href="#changes">Release notes</a>
         </nav>
@@ -85,11 +88,11 @@
               <li>
                 <strong>Install the app.</strong> Download
                 <a
-                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.5/Roleplay-Desk-1.1.5-macos-arm64.zip"
-                  >Roleplay Desk 1.1.5 for Apple Silicon</a
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.2.0/Roleplay-Desk-1.2.0-macos-arm64.zip"
+                  >Roleplay Desk 1.2.0 for Apple Silicon</a
                 >. Compare the ZIP with
                 <a
-                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.5/SHA256SUMS"
+                  href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.2.0/SHA256SUMS"
                   >SHA256SUMS</a
                 >, extract it, move the app to Applications and open it. This
                 build is ad hoc signed. An update may require you to grant Mac
@@ -400,8 +403,8 @@ shasum -a 256 -c SHA256SUMS</code></pre>
             <div class="eyebrow">Strix &nbsp; / &nbsp; The workspace</div>
             <h2>Read the answer at the bottom</h2>
             <p>
-              The dedicated <strong>🎙 Roleplay Desk</strong> workspace starts at
-              login. The maximized window leaves the XFCE panel visible. The
+              The dedicated <strong>🎙 Roleplay Desk</strong> workspace starts
+              at login. The maximized window leaves the XFCE panel visible. The
               first row counts the active Mac stream, attached Codex readers and
               upload operators. A zero means that client has no recent
               connection. The session timer and speech state remain in fixed
@@ -794,6 +797,170 @@ shasum -a 256 -c SHA256SUMS</code></pre>
               transcript or receipt belongs in this public repository.
             </p>
           </section>
+          <section id="test-recordings" class="recordings">
+            <div class="eyebrow">
+              Synthetic browser runs &nbsp; / &nbsp; Silent video
+            </div>
+            <h2>Watch the browser tests</h2>
+            <p class="prominent">
+              These silent recordings show synthetic test data from browser
+              checks on the self-hosted Strix runner. They contain no real
+              résumés, interviews, audio or people.
+            </p>
+            <p>
+              Use the player controls to pause, seek or enter full screen. You
+              can also download each test separately.
+            </p>
+            <div class="recording-grid">
+              <figure class="recording-card">
+                <video
+                  data-replay="daily-report"
+                  controls
+                  playsinline
+                  preload="metadata"
+                  aria-label="Silent browser recording of the daily report test"
+                >
+                  <p>
+                    Your browser cannot play this video. Download the MP4 to
+                    view it in a media player.
+                  </p>
+                </video>
+                <figcaption>
+                  <strong>Daily report flow</strong>
+                  <span
+                    >Time both speakers, request a shorter prompt and choose
+                    which answers to keep.</span
+                  >
+                  <span class="recording-steps"
+                    >Review the timing and transcripts before saving the daily
+                    PDF. The test checks the preview against the saved
+                    file.</span
+                  >
+                  <a
+                    class="recording-download"
+                    href="./replays/daily-report.mp4"
+                    download
+                    >Download this MP4</a
+                  >
+                </figcaption>
+              </figure>
+              <figure class="recording-card">
+                <video
+                  data-replay="linked-mock"
+                  controls
+                  playsinline
+                  preload="metadata"
+                  aria-label="Silent browser recording of the linked mock test"
+                >
+                  <p>
+                    Your browser cannot play this video. Download the MP4 to
+                    view it in a media player.
+                  </p>
+                </video>
+                <figcaption>
+                  <strong>Linked mock flow</strong>
+                  <span
+                    >Check whether a schema change breaks existing
+                    clients.</span
+                  >
+                  <span class="recording-steps"
+                    >Submit a Python answer, then revise it to count missing
+                    fields on the second turn.</span
+                  >
+                  <a
+                    class="recording-download"
+                    href="./replays/linked-mock.mp4"
+                    download
+                    >Download this MP4</a
+                  >
+                </figcaption>
+              </figure>
+              <figure class="recording-card">
+                <video
+                  data-replay="practice-library"
+                  controls
+                  playsinline
+                  preload="metadata"
+                  aria-label="Silent browser recording of the practice library test"
+                >
+                  <p>
+                    Your browser cannot play this video. Download the MP4 to
+                    view it in a media player.
+                  </p>
+                </video>
+                <figcaption>
+                  <strong>Practice library</strong>
+                  <span
+                    >Rehearse a design for a fictional support assistant and
+                    check your progress.</span
+                  >
+                  <span class="recording-steps"
+                    >Choose Desk → Open practice library. Start with the mock or
+                    compose your own interview.</span
+                  >
+                  <a
+                    class="recording-download"
+                    href="./replays/practice-library.mp4"
+                    download
+                    >Download this MP4</a
+                  >
+                </figcaption>
+              </figure>
+            </div>
+            <p
+              class="recording-status"
+              id="replay-status"
+              role="status"
+              aria-live="polite"
+            >
+              Videos are not staged in a source preview. See the
+              <a
+                href="https://newdarwindev.github.io/roleplay-desk/#test-recordings"
+                >published recordings</a
+              >.
+            </p>
+            <div class="recording-actions">
+              <a href="./replays/test-recordings.zip" download
+                >Download all three recordings (.zip)</a
+              >
+              <a href="./replays/test-recordings.zip.sha256" download
+                >SHA-256</a
+              >
+              <a
+                id="replay-run"
+                href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml"
+                target="_blank"
+                rel="noopener"
+                >Strix CI run ↗</a
+              >
+              <a
+                id="replay-artifact"
+                href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml"
+                target="_blank"
+                rel="noopener"
+                >Actions artifact ↗</a
+              >
+            </div>
+            <p class="fine">
+              The Actions artifact requires GitHub sign-in and expires after 90
+              days. You can download the same ZIP here or from the
+              <a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.2.0"
+                >release</a
+              >
+              without signing in.
+            </p>
+            <dl class="replay-meta" aria-label="Replay build information">
+              <div>
+                <dt>Runner</dt>
+                <dd id="replay-runner">Available after a successful run</dd>
+              </div>
+              <div>
+                <dt>Commit</dt>
+                <dd id="replay-commit">Available after a successful run</dd>
+              </div>
+            </dl>
+          </section>
           <section id="trouble">
             <div class="eyebrow">Checks &amp; recovery</div>
             <h2>When a step stalls</h2>
@@ -909,22 +1076,38 @@ scripts/desk context</code></pre>
           </section>
           <section id="changes">
             <div class="eyebrow">Release notes</div>
-            <h2>Version 1.1.5</h2>
+            <h2>Version 1.2.0</h2>
             <p>
-              Time a practice session, review each question and save a daily
-              PDF with seven days of trends. The timer uses no microphone.
-              Reports and history stay on your Mac. Follow the
-              <a href="https://github.com/newdarwindev/roleplay-desk/blob/v1.1.5/README.md#daily-practice-reports">practice report instructions</a>
+              Choose <strong>Desk → Open practice library</strong> for an
+              offline system-design interview. Rehearse each question with an
+              outline, hide answers for a timed run or compose a new interview.
+              The Progress tab shows seven days of activity and saved PDFs.
+              <a href="#test-recordings">Watch the Strix tests</a>.
+            </p>
+            <h3>Version 1.1.5</h3>
+            <p>
+              Time a practice session, review each question and save a daily PDF
+              with seven days of trends. The timer uses no microphone. Reports
+              and history stay on your Mac. Follow the
+              <a
+                href="https://github.com/newdarwindev/roleplay-desk/blob/v1.2.0/README.md#daily-practice-reports"
+                >practice report instructions</a
+              >
               to start a session.
             </p>
             <p>
               On XFCE, the Strix operator can opt in to keeping the display and
               system awake during an active session. Both requests end when the
-              session stops. Check manual locking and screen visibility in person.
+              session stops. Check manual locking and screen visibility in
+              person.
             </p>
             <p>
-              <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.4">Version 1.1.4</a>
-              added the option to answer either question aloud without submitting code. Use
+              <a
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.4"
+                >Version 1.1.4</a
+              >
+              added the option to answer either question aloud without
+              submitting code. Use
               <strong>Insert example</strong> for the current Python example.
               The focused editor supports word and edit shortcuts without
               Accessibility permission. Strix tracks the Desk window to avoid
@@ -971,7 +1154,7 @@ scripts/desk context</code></pre>
             </p>
             <div class="actions">
               <a
-                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.5"
+                href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.2.0"
                 >Release &amp; assets ↗</a
               ><a
                 href="https://github.com/newdarwindev/roleplay-desk/blob/main/CHANGELOG.md"
@@ -997,7 +1180,7 @@ scripts/desk context</code></pre>
       </div>
     </main>
     <footer class="wrap">
-      <p>Roleplay Desk · 1.1.5</p>
+      <p>Roleplay Desk · 1.2.0</p>
       <a href="#top">Back to top ↑</a>
     </footer>
     <dialog id="lightbox" aria-labelledby="caption">

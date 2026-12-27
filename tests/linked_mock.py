@@ -22,7 +22,7 @@ GIVEN = "old_fields = {'id', 'name'}\nnew_fields = {'id', 'status'}\n"
 
 
 @contextmanager
-def practice(browser, home):
+def practice(browser, home, *, video_dir=None):
     check = gate.Longer(
         {
             "fictional": False,
@@ -95,7 +95,13 @@ def practice(browser, home):
     ):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
-        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        viewport = {"width": 1280, "height": 720 if video_dir else 800}
+        capture = (
+            {"record_video_dir": str(video_dir), "record_video_size": viewport}
+            if video_dir
+            else {}
+        )
+        page = browser.new_page(viewport=viewport, **capture)
         errors, bodies = [], []
         page.on("pageerror", lambda error: errors.append(str(error)))
         base = f"http://127.0.0.1:{server.server_port}/"
@@ -145,13 +151,20 @@ def practice(browser, home):
             thread.join(timeout=2)
 
 
-def typed(page, check, reply, bodies):
+def typed(page, check, reply, bodies, checkpoint=None):
     field = page.locator("#solution")
     hint = page.locator("#hint")
+
+    def pause(name):
+        if checkpoint:
+            checkpoint(page, name)
+
+    pause("first-question")
     field.fill("result = old_fields == new_fields")
     page.click("#begin")
     expect(hint).to_contain_text("Assign result a subset test")
     assert check.turn == 0
+    pause("feedback")
     first = reply(0)
     field.fill("")
     field.press("Control+Alt+c")
@@ -165,12 +178,14 @@ def typed(page, check, reply, bodies):
     field.select_text()
     field.press("Control+Alt+v")
     expect(field).to_have_value(first)
+    pause("first-answer")
     page.click("#begin")
     expect(page.locator("#line")).to_contain_text(
         "Now change the check to count missing fields"
     )
     expect(page.locator("#skip-code")).to_have_text("Finish without code")
     expect(field).to_have_value(first)
+    pause("follow-up")
     page.click("#begin")
     expect(hint).to_contain_text("Change the code meaningfully")
     assert check.turn == 1
@@ -192,6 +207,7 @@ def typed(page, check, reply, bodies):
             break
         field.press("Control+Alt+m")
     expect(field).to_have_value(second)
+    pause("final-answer")
     assert check.turn == 1
     page.click("#begin")
     expect(page.locator("#state")).to_have_text("SAVING")
@@ -199,6 +215,7 @@ def typed(page, check, reply, bodies):
     assert check.turn == 2 and check.previous is None
     assert check.turn_types == ["code", "code"]
     assert all(not data for action, data in bodies if action == "example")
+    pause("submitted")
 
 
 def spoken(page, check, reply, bodies):

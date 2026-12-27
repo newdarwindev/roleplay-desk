@@ -9,6 +9,8 @@ Resolve this skill's symlink first. Work three directories above the physical sk
 
 ## Daily practice reports
 
+For offline system-design practice, use **Desk → Open practice library** while idle or run `scripts/desk practice --open`. The fictional starter and user-created interviews run on loopback. Choose **Review for a daily PDF** before starting if a report is wanted. Keep the launch link private. No microphone, recording pass, live controller or delivery is needed.
+
 For a private timed rehearsal, a completed practice take or a past report, follow the [review and export guide](references/reports.md) and skip the recording workflow. Start the manual timer with `scripts/desk report session --open` only on request. Review timing and question decisions before saving. Score only retained scripts with a reviewed target and reliable transcript. Exclude real interviews. Never upload history or raw speech. Sharing a particular PDF requires owner approval.
 
 ## Recover the assignment

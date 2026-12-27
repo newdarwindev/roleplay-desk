@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.0](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.2.0) · 27 December 2026
+
+- Open an offline practice library from the idle Desk menu. Rehearse a fictional AI support assistant interview, work through four rounds and eight follow-ups, sketch an answer and compose your own interviews.
+- Review suggestions, compare changes and save new revisions. Optional daily reports include manually timed turns, reviewed question decisions and separate rubric ratings. Progress shows seven days of activity and verifies saved PDFs before opening them.
+- Watch [three synthetic browser tests](https://newdarwindev.github.io/roleplay-desk/#test-recordings) recorded on the self-hosted Strix runner. GitHub Actions, the release and the guide use the same ZIP. All recordings are silent and use temporary practice data.
+
 ## [1.1.5](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.5) · 27 December 2026
 
 - Added opt-in daily practice PDFs, seven-day charts and local SQLite history. Review speaker timing, question decisions and requested changes. Compare retained scripted answers with reviewed targets using word accuracy and word error rate. The new browser timer uses the existing 100 prompts without recording audio.

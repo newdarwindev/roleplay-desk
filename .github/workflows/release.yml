@@ -16,7 +16,7 @@ jobs:
   deploy:
     if: github.repository == 'newdarwindev/roleplay-desk' && github.ref == 'refs/heads/main' && inputs.revision == github.sha
     runs-on: [self-hosted, linux, x64, strix]
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

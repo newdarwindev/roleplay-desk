@@ -3,6 +3,8 @@
 import argparse
 import re
 import shutil
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -11,15 +13,27 @@ MEDIA = "https://raw.githubusercontent.com/newdarwindev/roleplay-desk/guide-medi
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 
-def verify(page, url, side=None, shots=None):
+def verify(page, url, side=None, shots=None, playback=False, preview=False):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    if side:
+    if side or preview:
         # Validate the PNGs produced on this OS. Other images are verified by the
-        # peer job. Block all external fetches during a local render.
+        # peer job. Block all external fetches during a local render. Preview
+        # mode uses a dimensioned placeholder for the remote screenshot gallery.
         def capture(route):
             address = route.request.url
-            if address.startswith(MEDIA + side + "/"):
+            if preview and address.startswith("http://127.0.0.1:"):
+                route.continue_()
+            elif preview and address.startswith(MEDIA):
+                route.fulfill(
+                    body=(
+                        '<svg xmlns="http://www.w3.org/2000/svg" width="640" '
+                        'height="360"><rect width="100%" height="100%" fill="#18343d"/>'
+                        "</svg>"
+                    ),
+                    content_type="image/svg+xml",
+                )
+            elif side and address.startswith(MEDIA + side + "/"):
                 path = shots / address.rsplit("/", 1)[1]
                 route.fulfill(path=path, content_type="image/png")
             else:
@@ -50,6 +64,58 @@ def verify(page, url, side=None, shots=None):
             assert width >= 150 and height >= 45, (src, width, height)
     assert page.evaluate("""Array.from(document.links).every(a =>
         !a.getAttribute("href").startsWith("#") || !!document.querySelector(a.hash))""")
+    expect(page.locator("#test-recordings")).to_be_visible()
+    expect(
+        page.locator("#test-recordings video[controls][playsinline][preload=metadata]")
+    ).to_have_count(3)
+    expect(page.locator("#test-recordings video[autoplay]")).to_have_count(0)
+    expect(page.locator(".recording-download")).to_have_count(3)
+    expect(
+        page.locator("a[download][href='./replays/test-recordings.zip']")
+    ).to_have_count(1)
+    expect(page.locator("#replay-run")).to_have_attribute("target", "_blank")
+    expect(page.locator("#replay-artifact")).to_have_attribute("rel", "noopener")
+    expect(page.locator(".recording-card figcaption strong")).to_have_text(
+        ["Daily report flow", "Linked mock flow", "Practice library"]
+    )
+    if preview and not playback:
+        expect(page.locator("#replay-status")).to_contain_text("not staged")
+        expect(page.locator("video[src]")).to_have_count(0)
+    if playback:
+        manifest = page.evaluate("""async () => {
+          const response = await fetch('./replays/manifest.json');
+          return response.json();
+        }""")
+        assert manifest["runner"] == "strix-roleplay", manifest
+        expect(page.locator("#replay-run")).to_have_attribute(
+            "href", manifest["run_url"]
+        )
+        if not preview or "artifact_url" in manifest:
+            expect(page.locator("#replay-artifact")).to_have_attribute(
+                "href", manifest["artifact_url"]
+            )
+        expect(page.locator("#replay-commit")).to_have_text(manifest["commit"])
+        for replay in page.locator("video[data-replay]").all():
+            name = replay.get_attribute("data-replay")
+            expect(replay).to_have_attribute("src", f"./replays/{name}.mp4")
+            expect(replay).to_have_attribute("poster", f"./replays/{name}.jpg")
+            assert replay.evaluate("""async video => {
+              const poster = new Image();
+              poster.src = video.poster;
+              await poster.decode();
+              return poster.naturalWidth > 0 && poster.naturalHeight > 0;
+            }""")
+            replay.evaluate("video => { video.muted = true; return video.play(); }")
+            page.wait_for_function(
+                "video => video.currentTime > 0.2",
+                arg=replay.element_handle(),
+                timeout=15000,
+            )
+            assert replay.evaluate("""video => {
+              video.pause();
+              return !video.error && video.videoWidth === 1280 &&
+                video.videoHeight === 720 && video.duration >= 15 && video.duration <= 45;
+            }"""), name
     for width in [1440, 1024, 850, 390, 320]:
         page.set_viewport_size({"width": width, "height": 860})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (
@@ -74,8 +140,8 @@ def verify(page, url, side=None, shots=None):
     assert not errors, errors
     print(
         "Verified",
-        side or "live",
-        "screenshots, anchors, responsive layout, gallery and keyboard controls.",
+        side or ("preview" if preview else "live"),
+        "screenshots, anchors, responsive layout, gallery, three recordings and keyboard controls.",
     )
 
 
@@ -84,22 +150,58 @@ if __name__ == "__main__":
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--side", choices=["mac", "strix"])
     target.add_argument("--live", action="store_true")
+    target.add_argument("--preview", action="store_true")
     parser.add_argument("--root", type=Path, default=Path("docs"))
     parser.add_argument("--shots", type=Path, default=Path("build/shots"))
+    parser.add_argument(
+        "--playback",
+        action="store_true",
+        help="also load and play staged videos over HTTP or on the live site",
+    )
     args = parser.parse_args()
     with sync_playwright() as playwright:
         executable = shutil.which("chromium") or CHROME
         browser = playwright.chromium.launch(
             executable_path=executable if Path(executable).is_file() else None
         )
+        server = None
+        server_thread = None
         try:
+            if args.playback and not args.live:
+                root = args.root.resolve()
+
+                class GuideHandler(SimpleHTTPRequestHandler):
+                    def __init__(self, *handler_args, **handler_kwargs):
+                        super().__init__(
+                            *handler_args, directory=str(root), **handler_kwargs
+                        )
+
+                    def log_message(self, format, *handler_args):
+                        pass
+
+                server = ThreadingHTTPServer(("127.0.0.1", 0), GuideHandler)
+                server_thread = threading.Thread(
+                    target=server.serve_forever, daemon=True
+                )
+                server_thread.start()
+                target_url = f"http://127.0.0.1:{server.server_port}/index.html"
+            else:
+                target_url = (
+                    "https://newdarwindev.github.io/roleplay-desk/"
+                    if args.live
+                    else (args.root / "index.html").resolve().as_uri()
+                )
             verify(
                 browser.new_page(),
-                "https://newdarwindev.github.io/roleplay-desk/"
-                if args.live
-                else (args.root / "index.html").resolve().as_uri(),
+                target_url,
                 args.side,
                 args.shots / args.side if args.side else None,
+                args.playback,
+                args.preview,
             )
         finally:
+            if server:
+                server.shutdown()
+                server.server_close()
+                server_thread.join(timeout=2)
             browser.close()

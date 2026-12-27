@@ -14,13 +14,13 @@ import shutil
 import sys
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts import browser_link, browser_trust, client
-from src.web_assets import assets
+from src.web_assets import LocalAssetServer, assets
 
 ROOT = Path(__file__).resolve().parents[1] / "panel"
 UNAVAILABLE = (
@@ -283,13 +283,12 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, result)
 
 
-class LocalServer(ThreadingHTTPServer):
+class LocalServer(LocalAssetServer):
     def __init__(self, bridge, root=ROOT):
         self.bridge = bridge
         self.root = root
         self.paths = assets(root)
-        super().__init__(("127.0.0.1", 0), Handler)
-        self.host = "127.0.0.1:" + str(self.server_port)
+        super().__init__(Handler)
 
     def url(self):
         return "http://" + self.host + "/#" + self.bridge.issue()

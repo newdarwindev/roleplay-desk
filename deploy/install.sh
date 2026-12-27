@@ -69,6 +69,8 @@ deploy/probe.sh build/server.pem / build/start-page.html
 cmp "$dest/panel/index.html" build/start-page.html
 deploy/probe.sh build/server.pem /companion.js build/desk-browser.js
 cmp "$dest/panel/companion.js" build/desk-browser.js
+deploy/probe.sh build/server.pem /answer-layout.js build/answer-layout.js
+cmp "$dest/panel/answer-layout.js" build/answer-layout.js
 "$HOME/.roleplay-venv/bin/python" tests/live_http.py "$HOME/roleplay-desk/reference.wav"
 systemctl --user is-active --quiet roleplay-panel.service
 "$HOME/.roleplay-venv/bin/python" tests/read_along.py
