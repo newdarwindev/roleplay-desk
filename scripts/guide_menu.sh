@@ -41,6 +41,8 @@ final class MenuDelegate: NSObject, NSApplicationDelegate {
   }
 }
 let app = NSApplication.shared
+// The guide displays transparent menu captures on a light background.
+app.appearance = NSAppearance(named: .aqua)
 let delegate = MenuDelegate()
 app.delegate = delegate
 app.run()

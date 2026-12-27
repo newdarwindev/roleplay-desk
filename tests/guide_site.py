@@ -133,6 +133,21 @@ def verify(page, url, side=None, shots=None, playback=False, preview=False):
     expect(page.locator("dialog img")).to_have_attribute("src", images[position][0])
     page.keyboard.press("Escape")
     expect(page.locator("dialog")).to_be_hidden()
+    # AppKit captures dark menu text on transparent pixels. Opening a menu
+    # must keep the light backing that makes its thumbnail readable.
+    if side != "strix":
+        for menu in ("permissions", "menu", "modes"):
+            thumbnail = page.locator(f'[data-shot="mac/{menu}"] button.screen')
+            surface = thumbnail.evaluate("el => getComputedStyle(el).backgroundColor")
+            assert (
+                surface.startswith("rgb(")
+                and min(map(int, re.findall(r"\d+", surface))) >= 200
+            )
+            thumbnail.click()
+            enlarged = page.locator("dialog img")
+            expect(enlarged).to_have_attribute("src", f"{MEDIA}mac/{menu}.png")
+            expect(enlarged).to_have_css("background-color", surface)
+            page.keyboard.press("Escape")
     page.locator("a.primary").click()
     assert page.url.endswith("#start")
     page.locator("summary").first.click()
