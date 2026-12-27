@@ -1,5 +1,7 @@
 """Cover all built-in AI design turns, timed review, and local progress."""
 
+from __future__ import annotations
+
 import argparse
 import tempfile
 from pathlib import Path

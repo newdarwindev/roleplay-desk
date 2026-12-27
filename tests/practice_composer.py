@@ -1,5 +1,7 @@
 """Compose, review, save, and reopen a fictional two-round AI practice set."""
 
+from __future__ import annotations
+
 import argparse
 import tempfile
 from pathlib import Path

@@ -1,5 +1,7 @@
 """Review a synthetic wording request and compare its saved revisions."""
 
+from __future__ import annotations
+
 import argparse
 import tempfile
 from pathlib import Path

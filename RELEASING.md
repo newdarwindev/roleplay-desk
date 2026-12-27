@@ -60,6 +60,14 @@ The first four commands exercise the client without launching the recording rela
 
 The load replay compares every frame in four accelerated 15-minute streams, including a simulated 115-second queue and legacy uncompressed transport. The queue simulation does not model an actual 115-second network outage. The optional `--live` step sends a 42-second prerecorded backlog to idle Strix. Require six correctly labelled speech turns, an empty queue and a clean stop. A second replay ends without trailing silence and checks that the final microphone-channel caption arrives with the stop response.
 
+Check the practice features against the same extracted candidate with `ROLEPLAY_TEST_RESOURCES` set as above. Use the Mac system Python 3.9 interpreter with a compatible Playwright package and Chrome. The bundle includes the PDF wheels for that interpreter. The tests run in temporary directories and start no recorder.
+
+~~~sh
+for check in report_browser practice_pilot practice_matrix practice_board practice_composer practice_compare practice_progress practice_visible_prompt practice_display; do
+  /usr/bin/python3 -B "tests/$check.py" || exit 1
+done
+~~~
+
 Run `scripts/guide_menu.sh --compile-only` for the synthetic capture policy checks and `python tests/linked_mock.py` for typed answers, spoken replies, interruptions, reloading and cancellation.
 
 For the focused editor check, use a Mac with Google Chrome, Playwright and Accessibility enabled for the test host. Ask the operator to pause typing. Run `python tests/mac_editor.py --foreground`. Its temporary window checks actual input events for the two linked answers, selection inside Unicode text, password and read-only rejection. It closes its own browser and never uses the clipboard. Also verify the app's own Accessibility permission after installation.

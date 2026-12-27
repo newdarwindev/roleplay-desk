@@ -1,5 +1,7 @@
 """Check read-only seven-day progress and preview of one saved synthetic PDF."""
 
+from __future__ import annotations
+
 import argparse
 import json
 import tempfile
