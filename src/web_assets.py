@@ -1,6 +1,7 @@
-"""Allow-listed static files for the local panel browser view."""
+"""Allow-listed static files for the panel and the practice library."""
 
 import re
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 MIME = {
@@ -22,6 +23,16 @@ SECURITY_HEADERS = {
         "form-action 'none'; frame-src 'none'; frame-ancestors 'none'"
     ),
 }
+
+
+class LocalAssetServer(ThreadingHTTPServer):
+    # macOS can reset stylesheet or script requests when the browser opens
+    # more connections at once than the system Python default backlog of five.
+    request_queue_size = max(32, ThreadingHTTPServer.request_queue_size)
+
+    def __init__(self, handler):
+        super().__init__(("127.0.0.1", 0), handler)
+        self.host = f"127.0.0.1:{self.server_port}"
 
 
 def assets(root):

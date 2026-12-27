@@ -1,0 +1,129 @@
+#suggestion > #compare-revisions {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+#compare-revisions-dialog {
+  width: min(1040px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(88vh, 900px);
+  overflow: auto;
+  padding: clamp(16px, 3vw, 30px);
+}
+.compare-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+.compare-head h2 {
+  margin: 0 0 12px;
+}
+.compare-head button {
+  flex: 0 0 auto;
+}
+.compare-turn {
+  color: var(--mint);
+  font-weight: 650;
+  margin: 0 0 18px;
+}
+.compare-editions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.compare-edition {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.compare-shared {
+  margin-top: 16px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.compare-edition > h3 {
+  font-size: 18px;
+  color: var(--mint);
+  margin-bottom: 14px;
+}
+.compare-change,
+.compare-same {
+  min-width: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.compare-change {
+  border-left: 3px solid var(--peach);
+  padding-left: 12px;
+  background: linear-gradient(90deg, #ffcca00d, transparent 65%);
+}
+.compare-change h4,
+.compare-same h4 {
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+.compare-change p,
+.compare-same p,
+.compare-change li,
+.compare-same li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.compare-label {
+  display: block;
+  color: var(--peach);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+}
+.compare-note {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 8px !important;
+}
+.compare-same ul,
+.compare-change ul {
+  padding-left: 20px;
+}
+.compare-same li + li,
+.compare-change li + li {
+  margin-top: 6px;
+}
+@supports (grid-template-rows: subgrid) {
+  @media (min-width: 701px) {
+    .compare-edition {
+      display: grid;
+      grid-row: 1 / span 4;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+    .compare-editions {
+      row-gap: 0;
+    }
+  }
+}
+@media (max-width: 700px) {
+  #compare-revisions-dialog {
+    width: calc(100vw - 20px);
+    max-height: 92vh;
+    padding: 16px;
+  }
+  .compare-editions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .compare-head {
+    align-items: center;
+  }
+  .compare-head h2 {
+    font-size: 21px;
+    margin: 0;
+  }
+}

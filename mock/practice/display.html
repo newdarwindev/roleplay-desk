@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Practice answer window · Roleplay Desk</title>
+    <link rel="stylesheet" href="practice.css" />
+    <link rel="stylesheet" href="display.css" />
+    <script defer src="answer-layout.js"></script>
+    <script defer src="display.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="row">
+        <div class="brand">
+          <span aria-hidden="true">❙❚❙</span
+          ><span id="display-title">Roleplay Desk</span>
+        </div>
+        <span class="label" id="position">Offline practice</span>
+      </div>
+      <div id="topic"></div>
+      <section id="history" aria-label="Practice question"></section>
+    </header>
+    <main>
+      <span class="label" id="phase" role="status">Answer window</span>
+      <article
+        id="answer"
+        tabindex="0"
+        aria-label="Practice answer"
+        aria-live="polite"
+      >
+        <p class="placeholder">
+          Open this window from the active practice session.
+        </p>
+      </article>
+    </main>
+    <footer>Use the practice window to reveal an answer or advance.</footer>
+  </body>
+</html>

@@ -1,0 +1,78 @@
+body {
+  display: grid;
+  height: 100vh;
+  height: 100dvh;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  --gutter: clamp(18px, 4vw, 58px);
+}
+header,
+main,
+footer {
+  padding: clamp(16px, 2.8vh, 30px) var(--gutter);
+}
+header {
+  max-height: 43vh;
+  overflow: auto;
+  background: var(--panel);
+}
+header .brand #display-title {
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+#topic {
+  margin: 14px 0 6px;
+  color: var(--muted);
+  font-size: clamp(15px, 1.6vw, 20px);
+}
+.turn {
+  font-size: clamp(18px, 2.5vw, 34px);
+  line-height: 1.32;
+  font-weight: 620;
+  letter-spacing: -0.018em;
+}
+.turn time,
+.turn .who {
+  display: none;
+}
+main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 15px;
+}
+#answer {
+  flex: 1;
+  margin: 0;
+  overflow: auto;
+  line-height: 1.36;
+  color: var(--ink);
+  font-weight: 500;
+  font-size: clamp(21px, 3vw, 33px);
+}
+#answer p {
+  line-height: inherit;
+  color: inherit;
+  white-space: pre-wrap;
+}
+#answer .placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}
+footer {
+  padding-block: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+  font-size: 14px;
+  border-top: 1px solid var(--line);
+}
+@media (max-height: 480px) {
+  footer {
+    display: none;
+  }
+  .row {
+    gap: 4px;
+  }
+  #topic {
+    margin-top: 5px;
+  }
+}

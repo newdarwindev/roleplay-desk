@@ -3,8 +3,12 @@
 import io
 import tempfile
 import unittest
+from contextlib import ExitStack
+from http.client import HTTPConnection
 from pathlib import Path
 
+from scripts.companion import LocalServer
+from scripts.practice import web_server
 from src.web_assets import PanelFiles, assets
 
 
@@ -56,6 +60,38 @@ class PanelFilesTests(unittest.TestCase):
                 "vendor/font.woff2",
             },
         )
+
+    def test_local_views_accept_a_burst_of_initial_asset_requests(self):
+        # Two tabs can request their styles and scripts before the first
+        # iteration of the server loop. A dropped stylesheet breaks the view.
+        with (
+            LocalServer(None, self.root) as panel,
+            web_server(self.root / "db") as practice,
+        ):
+            for server, paths in [
+                (
+                    panel,
+                    ["/", "/vendor/site.css", "/vendor/app.js", "/vendor/font.woff2"],
+                ),
+                (
+                    practice,
+                    ["/practice.css", "/practice.js", "/review.js", "/session.js"],
+                ),
+            ]:
+                with self.subTest(view=type(server).__name__), ExitStack() as cleanup:
+                    self.assertEqual(server.server_address[0], "127.0.0.1")
+                    server.timeout = 2
+                    pending = []
+                    for path in paths * 2:
+                        client = HTTPConnection(server.host, timeout=3)
+                        cleanup.callback(client.close)
+                        client.request("GET", path)
+                        pending.append(client)
+                    for client in pending:
+                        server.handle_request()
+                        with client.getresponse() as response:
+                            self.assertEqual(response.status, 200)
+                            self.assertTrue(response.read())
 
     def test_root_and_allow_listed_assets_have_explicit_headers(self):
         expected = {

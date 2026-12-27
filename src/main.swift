@@ -34,6 +34,8 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
   var activeFilter: SCContentFilter?
   var activeDisplaySize: CGSize?
   var bridge: Process?
+  var practice: Process?
+  var practiceURL: URL?
   var pipe: Pipe?
   var frameStream: SCStream?
   var state = "Ready"
@@ -51,6 +53,8 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
   }
   let resetItem = NSMenuItem(
     title: "Reset problem context    ⌃⌥P", action: #selector(resetProblem), keyEquivalent: "")
+  let practiceItem = NSMenuItem(
+    title: "Open practice library", action: #selector(openPractice), keyEquivalent: "")
   let feedback = NSMenuItem(
     title: "Paste with ⌘V · Insert in the mock with ⌃⌥V", action: nil, keyEquivalent: "")
   var entries = [NSMenuItem]()
@@ -87,6 +91,8 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     }
     let copy = menu.addItem(withTitle: "Copy Codex request", action: nil, keyEquivalent: "")
     copy.submenu = requests
+    practiceItem.target = self
+    menu.addItem(practiceItem)
     for (title, action) in [
       ("Open usage guide", #selector(openGuide)), ("Check permissions", #selector(check)),
       ("Check Strix", #selector(health)), ("Show recordings", #selector(show)),
@@ -138,6 +144,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
       menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
     }
     let symbols: [Selector: String] = [
+      #selector(openPractice): "books.vertical",
       #selector(openGuide): "book", #selector(check): "lock.shield", #selector(health): "network",
       #selector(resetProblem): "arrow.counterclockwise", #selector(show): "folder",
       #selector(toggle): "record.circle", #selector(quit): "power",
@@ -223,6 +230,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     health()
   }
   func applicationWillTerminate(_ notification: Notification) {
+    if let practice, practice.isRunning { practice.terminate() }
     companion.reset()
     companion.stop()
     for ref in shortcuts.values { UnregisterEventHotKey(ref) }
@@ -296,6 +304,44 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
     do { try task.run() } catch { log("Problem reset unavailable") }
   }
   @objc func openGuide() { NSWorkspace.shared.open(guide) }
+  @objc func openPractice() {
+    guard state == "Ready" else { return }
+    if let practice, practice.isRunning {
+      if let practiceURL { NSWorkspace.shared.open(practiceURL) }
+      return
+    }
+    let task = Process()
+    let output = Pipe()
+    task.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+    task.arguments = ["-B", resources.appendingPathComponent("scripts/practice.py").path]
+    task.standardOutput = output
+    task.standardError = FileHandle.nullDevice
+    practiceURL = nil
+    practice = task
+    do {
+      try task.run()
+    } catch {
+      feedback.title = "Practice library could not start"
+      return
+    }
+    // Read the one launch URL off the main thread. Never write it to the status log.
+    DispatchQueue.global().async {
+      let data = output.fileHandleForReading.availableData
+      let address = String(decoding: data, as: UTF8.self).trimmingCharacters(
+        in: .whitespacesAndNewlines)
+      DispatchQueue.main.async {
+        guard self.practice === task else { return }
+        guard let url = URL(string: address), url.scheme == "http", url.host == "127.0.0.1",
+          url.port != nil, url.fragment != nil, task.isRunning
+        else {
+          self.feedback.title = "Practice library unavailable"
+          return
+        }
+        self.practiceURL = url
+        if self.state == "Ready" { NSWorkspace.shared.open(url) }
+      }
+    }
+  }
   @objc func copyRequest(_ item: NSMenuItem) {
     let tasks = [
       "Run mode 1, the one-question website mic check with fictional context.",
@@ -383,6 +429,7 @@ class Desk: NSObject, NSApplicationDelegate, SCStreamOutput, SCRecordingOutputDe
   }
   func set(_ newState: String) {
     state = newState
+    practiceItem.isEnabled = newState == "Ready"
     resetItem.isEnabled = newState == "REC"
     let symbol =
       newState == "REC" ? "record.circle" : (newState == "Ready" ? "waveform" : "hourglass")

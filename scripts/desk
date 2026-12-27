@@ -2,12 +2,14 @@
 # Manual session controls for the local operator.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
-if [[ "${1:-}" == report ]]; then
+if [[ "${1:-}" == report || "${1:-}" == practice ]]; then
+  script=practice_report.py
+  if [[ "$1" == practice ]]; then script=practice.py; fi
   shift
   # Use the interpreter that the app build or the Linux test environment uses.
   interpreter=/usr/bin/python3
   if [[ "$OSTYPE" == linux* ]]; then interpreter=python3; fi
-  exec "$interpreter" "$(dirname "$0")/practice_report.py" "$@"
+  exec "$interpreter" "$(dirname "$0")/$script" "$@"
 fi
 base="$HOME/Movies/Roleplay Desk"
 mkdir -p -m 700 "$base"
@@ -36,5 +38,5 @@ case "${1:-status}" in
   listen|delivery|problem|reset|health|context|answer|example|stream|snapshot|profile|activity)
     exec /usr/bin/python3 "$(dirname "$0")/client.py" "$@"
     ;;
-  *) echo "desk report [--directory PATH] {session|draft|import|daily} | preflight {drive [slack]|local} | longer | confirm CHECK_ID | result CHECK_ID | real CHECK_ID | browser | trust-browser | overlay | start | stop | check | editing | snapshot | activity SESSION JOB PHASE [BYTES] | quit | status | listen [SESSION] | delivery SESSION | problem SESSION | reset SESSION [QUESTION_AT] | health | context | answer SESSION [QUESTION_AT] | stream SESSION QUESTION_AT" >&2; exit 2 ;;
+  *) echo "desk practice [--open] [--question-ratings] | report [--directory PATH] {session|draft|import|daily} | preflight {drive [slack]|local} | longer | confirm CHECK_ID | result CHECK_ID | real CHECK_ID | browser | trust-browser | overlay | start | stop | check | editing | snapshot | activity SESSION JOB PHASE [BYTES] | quit | status | listen [SESSION] | delivery SESSION | problem SESSION | reset SESSION [QUESTION_AT] | health | context | answer SESSION [QUESTION_AT] | stream SESSION QUESTION_AT" >&2; exit 2 ;;
 esac

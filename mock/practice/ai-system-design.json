@@ -1,0 +1,112 @@
+{
+  "id": "ai-system-design",
+  "revision": 1,
+  "title": "AI System Design: Mock",
+  "summary": "Design a support assistant that cites the right manual, escalates difficult cases and stays within a serving budget.",
+  "questions": [
+    {
+      "topic": "Retrieval and ingestion",
+      "prompt": "A support assistant must cite the current manual for the customer’s product version. Two editions give conflicting instructions. Draw the path from an edit to a cited answer. How would you trace a wrong answer to the index, ranking or final context?",
+      "answer": "Give each passage a stable document ID, version, section and access scope. Parse by heading and build keyword and vector indexes for the same snapshot. Filter by access and product version before combining results. Rerank the candidates, then fit distinct passages into the context budget. Check each claim against its cited span. For a missed answer, trace the expected span through ingestion, retrieval, reranking and the final prompt. Ask for clarification if the version is unknown.",
+      "followUps": [
+        {
+          "prompt": "Traffic triples during a manual update. An embedding worker falls behind. What can you serve safely while the index catches up?",
+          "answer": "Keep a consistent snapshot for unchanged sections. For newly superseded text, use version-filtered keyword search over the current edition or abstain. Coalesce repeated ingestion jobs by version and monitor the age of the oldest unindexed change."
+        },
+        {
+          "prompt": "Retrieval recall improves, yet more citations point to a passage that only mentions the topic. What would you measure?",
+          "answer": "Sample individual answer claims and check whether their cited spans actually support them. Measure citation precision and coverage separately, then replay the same candidates with different reranking and context limits."
+        }
+      ],
+      "rubric": [
+        "Traces one versioned passage from parsing to a verifiable citation",
+        "Separates retrieval recall from context selection and citation support",
+        "Keeps stale or inaccessible text out of answers during overload"
+      ],
+      "sketch": [
+        "Versioned passages",
+        "Hybrid retrieval",
+        "Rerank and trim",
+        "Verify cited spans"
+      ]
+    },
+    {
+      "topic": "Agents and orchestration",
+      "prompt": "A customer now wants a replacement part. The assistant can look up an order, prepare a request or hand the case to an agent. Which decisions can the model propose, which checks belong in a deterministic workflow, and what happens when a tool times out after accepting a request?",
+      "answer": "Let the model classify intent and propose a tool with structured arguments. The workflow checks identity, eligibility and the order state. A person reviews ambiguous or costly replacements before any write. Persist the approved operation, its idempotency key and its status. If a call times out, look up that operation before retrying with the same key. Hand off unresolved cases with the last verified state and the customer’s question so the human can resume without repeating an action.",
+      "followUps": [
+        {
+          "prompt": "The parts service cannot deduplicate requests. A timeout leaves the outcome unknown. How should the workflow recover?",
+          "answer": "Record the uncertain outcome and stop automatic writes. Reconcile against order history or ask an operator to verify fulfillment. Resume only when the previous attempt has a known result."
+        },
+        {
+          "prompt": "A replacement was approved yesterday. The customer edited the address this morning. Can the workflow resume from approval?",
+          "answer": "Bind approval to the exact request and order version. Recheck them before dispatch. An address change invalidates that approval, so return to review and preserve the earlier decision for audit."
+        }
+      ],
+      "rubric": [
+        "Separates model proposals from deterministic permissions and review",
+        "Explains recovery when a timed-out write may have succeeded",
+        "Preserves enough state for a human handoff without a duplicate action"
+      ],
+      "sketch": [
+        "Propose an action",
+        "Check eligibility",
+        "Review and authorize",
+        "Write once and reconcile"
+      ]
+    },
+    {
+      "topic": "Evaluation and inference",
+      "prompt": "A smaller model cuts token prices but sometimes omits a required condition. Design a release gate for this assistant. How will you calibrate a model judge, compare changes fairly and decide whether savings justify the quality and latency trade-offs?",
+      "answer": "Freeze a golden set covering product versions, unanswered questions and risky requests. Keep it separate from training. Have humans label correctness, citation support and escalation independently, then resolve disagreements. Compare the judge with those labels by slice, especially false approvals. Replay each model against the same retrieval snapshot and tool fixtures. Block regressions on critical actions. Measure tail latency, tokens and total cost per resolved case, including retries and human review, before a limited rollout.",
+      "followUps": [
+        {
+          "prompt": "In a fictional trial, the baseline costs $60 for 90 resolved cases. The alternative costs $48 for 60. Which is cheaper per resolution?",
+          "answer": "The baseline costs about 67 cents per resolution. The alternative costs 80 cents. Compare like-for-like case mixes and include unresolved work before treating a lower model bill as a saving."
+        },
+        {
+          "prompt": "The judge prefers longer answers and a new model is more verbose. How would you check whether the apparent gain is real?",
+          "answer": "Blind the model names and swap answer order. Ask humans to judge the same pairs against required facts. Compare the judge’s false approvals across length bands, and keep a separate holdout for recalibration."
+        }
+      ],
+      "rubric": [
+        "Defines a held-out regression set with human labels and slice-level gates",
+        "Checks the judge for false approvals, bias and disagreements",
+        "Compares quality, tail latency and total cost per successful resolution"
+      ],
+      "sketch": [
+        "Freeze test cases",
+        "Adjudicate labels",
+        "Calibrate the judge",
+        "Compare quality and cost"
+      ]
+    },
+    {
+      "topic": "Platforms and delivery",
+      "prompt": "The assistant must handle short interactive questions alongside long manual imports and human reviews. Sketch the API boundaries, queues, durable storage and deployment plan. Where would you enforce resource budgets, and how could you restore service after a worker or model rollout fails?",
+      "answer": "Keep interactive requests on a bounded path with a deadline and token cap. Return a job ID for imports and reviews, persist state in a database and put large artifacts in versioned storage. Use separate queues and worker limits so bulk indexing cannot exhaust inference capacity. Trace each request across model and index versions. Watch queue age, failures, latency and cost. Roll out compatible versions to a small share of traffic first and keep the previous model and index pair ready for rollback.",
+      "followUps": [
+        {
+          "prompt": "Assume imports arrive at six jobs per second and each worker completes two per second. What happens with three workers if one goes offline for a minute?",
+          "answer": "Three workers only match average demand. With two, the backlog grows by two jobs per second, or 120 in a minute. Restoring the third stops growth. A fourth adds capacity to drain the backlog in another minute under those assumptions."
+        },
+        {
+          "prompt": "A new index format reaches storage before all readers are upgraded. How do you avoid an outage?",
+          "answer": "Write a new version alongside the old one and test both with representative queries. Deploy compatible readers first, then gradually switch the active pointer. Preserve the old snapshot until rollback and in-flight reads are complete."
+        }
+      ],
+      "rubric": [
+        "Draws a clear boundary between synchronous replies and durable asynchronous jobs",
+        "Explains queue growth, resource isolation and recovery capacity",
+        "Names actionable telemetry and a reversible model and index rollout"
+      ],
+      "sketch": [
+        "Accept the job",
+        "Persist state",
+        "Queue work by priority",
+        "Report status and latency"
+      ]
+    }
+  ]
+}

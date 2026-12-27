@@ -227,6 +227,12 @@ def _attempt(row, revision, discarded):
         not revision.get("rubric_version") or rubric not in ("met", "partial", "unmet")
     ):
         raise ValueError("A rubric result needs an agreed rubric version and rating")
+    if (
+        rubric is not None
+        and revision.get("rubric_version") == "design-v1"
+        and not revision.get("reviewed")
+    ):
+        raise ValueError("A design-v1 rating requires a reviewed revision")
     transcript = row.get("transcript")
     if transcript is not None and not isinstance(transcript, str):
         raise ValueError("Invalid transcript")
@@ -605,17 +611,28 @@ def snapshot(db, day):
         ("attempts", "attempts", "attempted_at, attempt_id"),
         ("change_events", "changes", "requested_at, event_id"),
     ):
+        rubric = ", v.rubric_version" if table == "attempts" else ""
+        join = (
+            """JOIN question_revisions v ON v.input_id=r.input_id
+               AND v.question_id=r.question_id AND v.revision_id=r.revision_id"""
+            if table == "attempts"
+            else ""
+        )
         for row in db.execute(
             f"""
-            SELECT r.*, s.session_id, q.disposition AS decision, q.final_revision
+            SELECT r.*, s.session_id, q.disposition AS decision, q.final_revision {rubric}
             FROM {table} r JOIN current_sessions s USING(input_id)
             JOIN questions q USING(input_id, question_id)
+            {join}
             WHERE r.day BETWEEN ? AND ? ORDER BY r.{order}, s.session_id
         """,
             (dates[0], dates[-1]),
         ):
             target_day = days[row["day"]]
-            target_day[target].append(dict(row))
+            item = dict(row)
+            if not item.get("rubric_result"):
+                item.pop("rubric_version", None)
+            target_day[target].append(item)
             key = row["input_id"], row["question_id"]
             if key not in target_day["questions"]:
                 target_day["questions"][key] = {

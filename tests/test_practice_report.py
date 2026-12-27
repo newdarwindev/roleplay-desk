@@ -105,6 +105,42 @@ class ReportTest(unittest.TestCase):
                 self.assertIn(label, text)
             self.assertNotIn(TARGET, text)
 
+    def test_design_rubric_is_reviewed_optional_and_never_a_word_score(self):
+        fixture = Path(__file__).with_name("practice_rubric.json")
+        record = json.loads(fixture.read_text())
+        rated, unrated = record["questions"]
+        self.ingest(record)
+        pdf, data = reports.daily(self.root, date(2026, 12, 27))
+        first, second = data["evidence"]["attempts"]
+        self.assertEqual(first["rubric_result"], "partial")
+        self.assertEqual(first["rubric_version"], "design-v1")
+        self.assertIsNone(second["rubric_result"])
+        for attempt in (first, second):
+            self.assertEqual(attempt["exclusion"], "free_form")
+            for key in ("ref_words", "correct", "accuracy", "wer"):
+                self.assertIsNone(attempt[key])
+        self.assertEqual(data["week"]["scored"], 0)
+        self.assertIsNone(data["week"]["accuracy"])
+        if shutil.which("pdftotext"):
+            text = subprocess.check_output(
+                ["pdftotext", "-layout", str(pdf), "-"], text=True
+            )
+            self.assertEqual(text.count("Rubric rating"), 1)
+            self.assertIn("design-v1", text)
+            self.assertIn("partial", text)
+        for rating in ("met", "partial", "unmet"):
+            rated["attempts"][0]["rubric_result"] = rating
+            results = {
+                a["attempt_id"]: a["rubric_result"]
+                for a in history.prepare(record)[1]["attempts"]
+            }
+            self.assertEqual(
+                results, {"fictional-reviewed": rating, "fictional-unrated": None}
+            )
+        unrated["attempts"][0]["rubric_result"] = "met"
+        with self.assertRaisesRegex(ValueError, "requires a reviewed revision"):
+            history.prepare(record)
+
     def test_reexport_retains_recorded_decisions_only_for_unchanged_events(self):
         # A local reviewer can record a decision on a saved report. A plain
         # re-export has the history but no access to the review application.

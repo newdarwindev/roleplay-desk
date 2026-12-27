@@ -7,11 +7,14 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+# Decode and play every real clip to Chromium's silent output. A headless Mac
+# can otherwise stall playback indefinitely while its hardware output is idle.
 with sync_playwright() as pw:
     browser = pw.chromium.launch(
         executable_path=shutil.which("chromium")
         or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
         headless=True,
+        args=["--disable-audio-output"],
     )
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     errors = []
@@ -62,6 +65,7 @@ with sync_playwright() as pw:
         executable_path=shutil.which("chromium")
         or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
         headless=True,
+        args=["--disable-audio-output"],
     )
     page = browser.new_page()
     root = Path(__file__).resolve().parents[1] / "mock"

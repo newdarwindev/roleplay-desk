@@ -423,7 +423,7 @@ class Report:
         # A combined day needs space for session IDs and review decisions.
         # Reduce whitespace only, retaining the same type and line spacing.
         compact = len(self.data["evidence"]["sessions"]) > 1
-        padding, gap = (8, 18) if compact else (12, 27)
+        padding, gap = (8, 18) if compact else (12, 20)
         guide = 89 if with_guide else 0
 
         def heading(continued=False):
@@ -524,6 +524,8 @@ class Report:
                 result = REASONS[a["exclusion"]]
                 if a["rubric_result"]:
                     result += "\nRubric rating " + a["rubric_result"]
+                    if a.get("rubric_version") == "design-v1":
+                        result += "\n" + a["rubric_version"]
             attempts.append(
                 (
                     question(a) + "\n" + a["attempt_id"] + " / " + a["revision_id"],

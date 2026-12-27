@@ -2,6 +2,14 @@
 
 Use this workflow for a daily PDF or a review of completed practice. It never starts a recording, connects to Strix, scans the recordings folder, verifies delivery or posts a report. Real and manual interviews are ineligible. Keep the report and history local. Share a particular report only with separate owner approval.
 
+## Rehearse an interview
+
+Open **Desk → Open practice library** while idle. Select the fictional system-design mock or use **Create interview**. Candidate rehearsal shows answer outlines. Interviewer mode holds the answer back until review. Whiteboard sketches are temporary. The local catalog at `Practice/scenarios.sqlite3` saves new interviews, suggestions and revisions.
+
+Enable **Review for a daily PDF** before starting to track practice time. Mark the start and end of each speaker's intervals. Review the timing and retained questions in the recap. Saving adds the session to the local reporting history. Free-form answers have no word score. For question-specific ratings, start with `scripts/desk practice --open --question-ratings`. A self-check by itself stays out of the report.
+
+Use **Send to review** on a saved change or open **Saved requests** for its date. In **Review queue**, compare proposed changes, approve a new version, reject or merge a duplicate. Refresh the daily PDF after a decision. Earlier versions remain available in **Progress**, along with seven days of timing and topics to revisit.
+
 ## Time a practice session
 
 1. From a Mac checkout, run `scripts/report-deps.sh` once, then `scripts/desk report session --open`. The app built from this source includes the dependencies in `Contents/Resources`. Keep the printed loopback URL private. Choose a prompt and select **Start practice**.
