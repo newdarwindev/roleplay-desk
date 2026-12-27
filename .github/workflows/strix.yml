@@ -9,10 +9,47 @@ jobs:
   test:
     if: github.repository == 'newdarwindev/roleplay-desk' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, linux, x64, strix]
-    timeout-minutes: 6
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Verify HTTPS, operator, speech recognition and browser
         run: scripts/ci.sh
+      - name: Record the passing synthetic practice and mock tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/.roleplay-venv/bin/activate"
+          python -m playwright install ffmpeg
+          python -m pip install --disable-pip-version-check --no-input --require-hashes \
+            --only-binary=:all: --target build/replay-deps -r scripts/replay-requirements.txt
+          PYTHONPATH="$PWD/build/replay-deps" python -B tests/record_replays.py build/capture
+          python -B scripts/replay_assets.py package build/capture build/test-recordings
+      - name: Play every clip in a local copy of the guide
+        run: |
+          set -euo pipefail
+          mkdir build/guide-preview
+          cp docs/{index.html,icon.png,guide.js,guide.css} build/guide-preview/
+          cp -R build/test-recordings build/guide-preview/replays
+          "$HOME/.roleplay-venv/bin/python" -B tests/guide_site.py --preview --playback --root build/guide-preview
+      - name: Upload verified browser recordings and their manifest
+        id: recordings
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-recordings-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/test-recordings/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+      - name: Link the test recordings from the run summary
+        env:
+          ARTIFACT_URL: ${{ steps.recordings.outputs.artifact-url }}
+          DIGEST: ${{ steps.recordings.outputs.artifact-digest }}
+        run: |
+          {
+            echo '### Synthetic browser tests'
+            printf 'Recorded on %s at `%s`.\n' "$RUNNER_NAME" "$GITHUB_SHA"
+            echo "[Download silent MP4s, posters and manifest]($ARTIFACT_URL)."
+            printf 'ZIP SHA-256 `%s`\n' "$DIGEST"
+          } >> "$GITHUB_STEP_SUMMARY"

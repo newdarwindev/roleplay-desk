@@ -1,0 +1,2 @@
+# CI only. This Linux x86-64 wheel supplies the encoder for silent browser videos.
+imageio-ffmpeg==0.8.2 --hash=sha256:4749aa8d7c46c0c194373e97d0dba0b8cee66cd1c4fcea84a91ac37d46f79dc1

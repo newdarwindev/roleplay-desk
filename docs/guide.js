@@ -30,7 +30,9 @@ figures.forEach((fig, i) => {
   button.className = "screen";
   button.setAttribute("aria-label", "Enlarge screenshot. " + title);
   const tag = document.createElement("span");
-  tag.textContent = fig.dataset.shot.startsWith("mac/") ? "Mac  ↗" : "Strix  ↗";
+  tag.textContent = fig.dataset.shot.startsWith("mac/")
+    ? "Mac  ↗"
+    : "Strix  ↗";
   button.append(img, tag);
   button.onclick = () => preview(i);
   fig.prepend(button);
@@ -58,3 +60,33 @@ function spy() {
 addEventListener("scroll", spy, { passive: true });
 addEventListener("resize", spy);
 spy();
+
+async function loadRecordings() {
+  if (location.protocol === "file:") return;
+  const status = document.querySelector("#replay-status");
+  try {
+    const response = await fetch("./replays/manifest.json", {
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error("Missing recording manifest");
+    const { run_url, artifact_url, runner, commit } = await response.json();
+    if (!run_url || !runner || !commit)
+      throw new Error("Incomplete recording manifest");
+    for (const video of document.querySelectorAll("video[data-replay]")) {
+      const path = "./replays/" + video.dataset.replay;
+      video.poster = path + ".jpg";
+      video.src = path + ".mp4";
+    }
+    document.querySelector("#replay-run").href = run_url;
+    if (artifact_url)
+      document.querySelector("#replay-artifact").href = artifact_url;
+    document.querySelector("#replay-runner").textContent = runner;
+    document.querySelector("#replay-commit").textContent = commit;
+    status.textContent = "Three silent recordings. Select a video to play it.";
+    status.classList.add("is-ready");
+  } catch {
+    status.textContent =
+      "The recording details are unavailable. Try the download links below.";
+  }
+}
+loadRecordings();

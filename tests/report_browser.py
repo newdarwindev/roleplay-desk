@@ -26,9 +26,14 @@ def snapshot(page, step):
         page.screenshot(path=path / f"{step}.png", full_page=True)
 
 
-def exercise(page, url, home):
+def exercise(page, url, home, checkpoint=None):
     errors, sent, external = [], [], []
     origin = url.split("/#")[0]
+
+    def pause(name):
+        if checkpoint:
+            checkpoint(page, name)
+
     page.on("pageerror", lambda e: errors.append(str(e)))
 
     def observe(request):
@@ -52,6 +57,7 @@ def exercise(page, url, home):
     page.goto(url)
     expect(page.locator("#bank option")).to_have_count(100)
     snapshot(page, "start")
+    pause("start")
     assert not folder.exists()
     act(0, "start")
     expect(page.locator("#answer")).to_have_text(BANK[0]["answer"])
@@ -62,9 +68,11 @@ def exercise(page, url, home):
     act(60, "pause")
     act(62, "candidate")
     snapshot(page, "timing")
+    pause("timing")
     act(72, "done")
     page.locator("#choice").select_option("wording")
     page.locator("#reason").fill("Use a shorter prompt.")
+    pause("requested")
     act(75, "next")
     expect(page.locator("#bank option")).to_have_count(99)
     act(80, "start")
@@ -72,6 +80,7 @@ def exercise(page, url, home):
     act(95, "done")
     page.locator("#choice").select_option("scrap")
     page.locator("#reason").fill("Duplicate question.")
+    pause("discard")
     act(100, "next")
     act(110, "start")
     act(115, "candidate")
@@ -91,6 +100,7 @@ def exercise(page, url, home):
     first.fill(BANK[0]["answer"] + " extra")
     expect(page.locator("#turns input").first).not_to_be_checked()
     page.locator("#turns input").first.check()
+    pause("retained")
     page.locator("#confirm").check()
     first_end = page.locator("#intervals .interval").first.locator("input").last
     first_end.fill("19")
@@ -101,6 +111,7 @@ def exercise(page, url, home):
     snapshot(page, "review")
     page.set_viewport_size({"width": 360, "height": 780})
     snapshot(page, "mobile")
+    pause("review")
     page.locator("#confirm").check()
     with page.expect_response(origin + "/report", timeout=60000) as pending:
         act(160, "save")
@@ -109,6 +120,7 @@ def exercise(page, url, home):
     assert response.headers["content-type"] == "application/pdf"
     expect(page.locator("#open")).to_have_attribute("target", "_blank")
     expect(page.locator("#result")).to_be_visible(timeout=15000)
+    pause("report-saved")
     assert page.locator("#open").get_attribute("href").startswith("blob:")
     # Some Chromium builds return an empty DevTools response body after
     # fetch consumes a PDF as a blob. Read the actual preview the user gets.

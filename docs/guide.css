@@ -192,6 +192,11 @@ a.primary:hover {
   color: #0c2b2a;
   background: #c5f9df;
 }
+.replay-link {
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
 .lead .screen {
   box-shadow:
     0 18px 66px #0006,
@@ -493,6 +498,90 @@ th {
 #changes figure {
   margin-block: 1.65em;
 }
+.recordings {
+  scroll-margin-top: 5.5rem;
+}
+.recording-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1rem, 2.4vw, 2rem);
+  margin-block: 1.8rem;
+}
+.recording-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 0.8rem;
+  background: #fff;
+  box-shadow: 0 8px 26px #102b340a;
+}
+.recording-card:first-child {
+  grid-column: 1 / -1;
+}
+.recording-card video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #091721;
+  color: white;
+  object-fit: contain;
+}
+.recording-card figcaption {
+  display: grid;
+  gap: 0.55rem;
+  padding: 1.1rem 1.2rem 1.25rem;
+  margin: 0;
+  font-size: 0.94rem;
+}
+.recording-card figcaption strong {
+  color: var(--ink);
+  font-size: 1.1rem;
+}
+.recording-steps {
+  color: #31545c;
+}
+.recording-download {
+  width: fit-content;
+  margin-top: 0.2rem;
+  font-weight: 650;
+}
+.recording-status {
+  border-left: 3px solid #7b9194;
+  padding: 0.8rem 1rem;
+  background: #e9efed;
+  color: #29444a;
+  font-size: 0.95rem;
+}
+.recording-status.is-ready {
+  border-color: #25806c;
+  background: #e4f2eb;
+}
+.recording-actions {
+  display: flex;
+  gap: 0.7rem 1.4rem;
+  flex-wrap: wrap;
+  margin-block: 1.2rem;
+  font-weight: 640;
+}
+.replay-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 2rem;
+  margin: 1rem 0 0;
+  font-size: 0.9rem;
+}
+.replay-meta div {
+  display: flex;
+  gap: 0.55rem;
+}
+.replay-meta dt {
+  color: var(--soft);
+  font-weight: 650;
+}
+.replay-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 p.fine,
 footer {
   font-size: 0.88rem;
@@ -607,6 +696,9 @@ html:has(dialog[open]) {
     margin-top: 1rem;
   }
   .shots {
+    grid-template-columns: 1fr;
+  }
+  .recording-grid {
     grid-template-columns: 1fr;
   }
   .shots.menus {

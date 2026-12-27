@@ -8,6 +8,7 @@ The Strix runner runs under the signed-in XFCE user on a private LAN. Use the tr
 
 - Install the Linux distribution packages providing Python with venv, system NumPy, SciPy, pandas and python3-xlib, Python GI bindings for AT-SPI 2 and GTK 3, the AT-SPI bus and ATK bridge, Git, OpenSSL, curl, avahi-utils, iproute2, systemd user services, X11, XFCE with Xfconf, wmctrl, xprop, Chromium, Xvfb, xdotool, D-Bus, xclip, bubblewrap, prlimit, Node and npm, GCC, G++ and SQLite.
 - Run `scripts/strix.sh` on that account once to create the speech environment, cache English recognition and verify the reference speech fixture. The optional CUDA setup requires a compatible GPU, matching runtime libraries and a locally cached model. Keep the CPU model for fallback.
+- Keep the project runner named `strix-roleplay` with the `self-hosted`, `linux`, `x64` and `strix` labels. Use the existing account. The recording step downloads Playwright's video helper and a hash-pinned Linux x86-64 encoder to the build area. It needs Chromium with H.264 playback and Poppler’s `pdftoppm` to show the exact verified PDF preview. Select **GitHub Actions** as the Pages source and make sure the `github-pages` environment permits deployment from main.
 - Use an Apple Silicon Mac with macOS 27 or later, Xcode, GitHub CLI, Node, npm, the system Python 3.9 interpreter, FFmpeg and FFprobe in `/opt/homebrew/bin`. Check the Mac and Strix share the intended private LAN.
 - Bump `VERSION`, `src/Info.plist` and `EXPECTED_VERSION` in `tests/released_mac.py`, update the display package and lockfile version, document changes in [CHANGELOG.md](CHANGELOG.md) and prepare `releases/vVERSION.md`. Include signing status, compatibility, instructions and known limitations.
 
@@ -88,23 +89,32 @@ For acceptance of an installed build, complete one live short website check with
 
 ## 4. Publish and check the download
 
-Review the tracked tree, Git history, releases and workflow logs for private material before public distribution. The publish command creates a draft, attaches the already tested ZIP and checksum, and publishes it as latest. Keep the tag immutable.
+Review the tracked tree, Git history, release files, recordings and workflow logs for private material before public distribution. Preparation downloads the successful Strix run's original test ZIP. It checks the runner, commit, workflow, attempt, exact file list and SHA-256 digests. Open each clip and confirm that it shows only synthetic browser content. The publish command attaches both tested ZIPs and their checksums to the release, publishes it and dispatches the Pages workflow on main. Keep the tag immutable.
 
 ~~~sh
 scripts/release.sh publish
 version=$(cat VERSION)
 mkdir -p build/download
 gh release download "v$version" --dir build/download
-(cd build/download && shasum -a 256 -c SHA256SUMS)
+(cd build/download && shasum -a 256 -c SHA256SUMS test-recordings.zip.sha256)
 ~~~
 
 Check the public release links, verify the downloaded app on another compatible Mac and confirm the Strix connection. Update the README and the guide under `docs/`, including changes, links and compatibility. Verify the public site from the second Mac.
 
 ### Check the illustrated guide
 
+[Strix CI](https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml) runs the suite on the self-hosted runner, then records the daily PDF flow, two-question mock and offline library. Playwright captures only fresh browser contexts. Raw WebM files stay in temporary storage. The runner checks each silent H.264 MP4, JPEG poster and the guide's playback before uploading `test-recordings-COMMIT-ATTEMPT` for 90 days. The job summary links the artifact. Do not upload the workspace, session directories, logs or source recordings.
+
+The [Publish guide workflow](https://github.com/newdarwindev/roleplay-desk/actions/workflows/pages.yml) verifies that the tagged release, current main and Strix artifact agree, then stages the four static guide files, approved media, manifest and original ZIP. Publishing runs separately from the tests. A failed check leaves the last successful site in place. To retry publication of the same release during artifact retention, dispatch it with the original successful **Strix CI** run ID.
+
+~~~sh
+gh workflow run pages.yml --ref main -f run_id="$(cat "build/release-$(git rev-parse HEAD)/ci-run")"
+gh run list --workflow pages.yml --commit "$(git rev-parse HEAD)"
+~~~
+
 The [Guide screenshots workflow](https://github.com/newdarwindev/roleplay-desk/actions/workflows/guide.yml) runs on trusted main changes to the UI, fixtures and guide. Strix renders the workspace in an isolated virtual display. A disposable hosted Mac builds the AppKit menu and floating panel fixtures and runs the two practice pages. If the hosted pool is unavailable, dispatch the workflow on main and select the alternate architecture. The Mac job also exercises the packaged browser control path and captures a WebKit snapshot of the floating panel with fictional data. The recorder release always targets Apple Silicon.
 
-Verify both `revision.txt` files on the [guide-media branch](https://github.com/newdarwindev/roleplay-desk/tree/guide-media) match the screenshot run and commit. That branch contains only generated PNGs and their revision stamps. Never substitute images from the personal desktop. Once Pages and both capture jobs succeed, run `python tests/guide_site.py --live` with Playwright and Chromium or Google Chrome installed. This checks all 37 unique screenshots, mobile layout, internal links and keyboard navigation.
+Verify both `revision.txt` files on the [guide-media branch](https://github.com/newdarwindev/roleplay-desk/tree/guide-media) match the screenshot run and commit. That branch contains only generated PNGs and their revision stamps. Never substitute images from the personal desktop. Once Pages and both capture jobs succeed, run `python tests/guide_site.py --live --playback` with Playwright and Chromium or Google Chrome installed. This checks the 37 unique screenshots, mobile layout, internal links, keyboard navigation, manifest, posters and playback of all three MP4s.
 
 ## Recovery
 
