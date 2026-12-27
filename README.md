@@ -6,16 +6,22 @@
 <p align="center"><strong>Record from the Mac menu bar. Follow live answers on Mac and Strix.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.4"><img alt="Release 1.1.4" src="https://img.shields.io/badge/1.1.4-Apple%20Silicon-163847?style=flat-square"></a>
+  <a href="https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.5"><img alt="Release 1.1.5" src="https://img.shields.io/badge/1.1.5-Apple%20Silicon-163847?style=flat-square"></a>
   <a href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml"><img alt="Strix CI" src="https://github.com/newdarwindev/roleplay-desk/actions/workflows/strix.yml/badge.svg"></a>
   <a href="https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml"><img alt="Release deployment" src="https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml/badge.svg"></a>
 </p>
 
-<p align="center"><a href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.4/Roleplay-Desk-1.1.4-macos-arm64.zip"><strong>Download for Mac ↓</strong></a> · <a href="https://newdarwindev.github.io/roleplay-desk/"><strong>Illustrated guide</strong></a> · <a href="https://github.com/newdarwindev/roleplay-desk/releases/latest">Release notes</a> · <a href="CHANGELOG.md">Changelog</a></p>
+<p align="center"><a href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.5/Roleplay-Desk-1.1.5-macos-arm64.zip"><strong>Download for Mac ↓</strong></a> · <a href="https://newdarwindev.github.io/roleplay-desk/"><strong>Illustrated guide</strong></a> · <a href="https://github.com/newdarwindev/roleplay-desk/releases/latest">Release notes</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
 ## Daily practice reports
 
-The source build includes a private practice timer for the 100 technical prompts. From a Mac checkout, run these commands to install the local PDF libraries and open a session.
+The Mac app includes a timer for 100 technical prompts and a local PDF exporter. To start a session from the installed app, run this command in Terminal.
+
+```sh
+"$HOME/Applications/Roleplay Desk.app/Contents/Resources/scripts/desk" report session --open
+```
+
+From a source checkout, install the PDF libraries once before opening a session.
 
 ```sh
 scripts/report-deps.sh
@@ -24,11 +30,13 @@ scripts/desk report session --open
 
 Choose a prompt, time each speaker and mark any requested change. At the end, review your intervals, keep or discard each question and optionally supply verified transcripts for retained scripts. Save to compare the day with yesterday and the past week. The PDF shows elapsed, active and speaking time, question decisions, word accuracy and word error rate (WER). The timer uses no microphone or network service.
 
-The local history and PDFs live in `~/Library/Application Support/Roleplay Desk/Practice/Reports/`. The [review and export guide](.agents/skills/roleplay-desk/references/reports.md) also covers completed short or two-question practice takes, corrections, SQLite queries and a synthetic seven-day demo. Existing recordings, delivery receipts and interview passes are unchanged. This feature is available from source and is not in the 1.1.4 download.
+The local history and PDFs live in `~/Library/Application Support/Roleplay Desk/Practice/Reports/`. The [review and export guide](.agents/skills/roleplay-desk/references/reports.md) also covers completed short or two-question practice takes, corrections, SQLite queries and a synthetic seven-day demo. Existing recordings, delivery receipts and interview passes are unchanged.
 
-## Version 1.1.4
+## Version 1.1.5
 
-**25 December 2026** · Incremental maintenance release · [Deployment checks](https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml) · [Source at v1.1.4](https://github.com/newdarwindev/roleplay-desk/tree/v1.1.4) · [Checksum](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.4/SHA256SUMS)
+**27 December 2026** · Daily practice reports and optional Strix display protection · [Deployment checks](https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml) · [Source at v1.1.5](https://github.com/newdarwindev/roleplay-desk/tree/v1.1.5) · [Checksum](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.5/SHA256SUMS)
+
+**Strix display during a session** · The controller can ask XFCE to keep the display awake and Linux to prevent idle sleep during a session. The feature is off by default. To opt in, set `ROLEPLAY_DESK_KEEP_AWAKE=1` for the controller service and restart it while idle. If the service lacks a desktop name, set `ROLEPLAY_DESK_AWAKE_DESKTOP=XFCE` only after confirming the signed-in desktop is XFCE. Check both `session_awake.system` and `session_awake.display` in the health response during a session. A partial result means only one request succeeded. Ending the session releases the requests. Remove the opt-in and restart while idle to turn it off. Confirm visibility and manual locking in person before relying on this feature.
 
 **Two-question practice** · You can answer aloud on either turn without submitting code. Use **Insert example** or **⌃ ⌥ V** to bring the current Python example into the editor. The mock supports word and edit shortcuts without Accessibility permission. [See the exercise →](https://newdarwindev.github.io/roleplay-desk/#practice)
 
@@ -47,7 +55,7 @@ The local history and PDFs live in `~/Library/Application Support/Roleplay Desk/
 | **Saving → Pending** | Keep the page open. Desk checks the video and the operator verifies delivery. |
 | **Passed** | The recording and requested delivery have been verified. |
 
-[See the mic check in pictures →](https://newdarwindev.github.io/roleplay-desk/#short) · [Previous release](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.3)
+[See the mic check in pictures →](https://newdarwindev.github.io/roleplay-desk/#short) · [Previous release](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.4)
 
 The Mac and Strix retain the lossless audio compression, two-minute buffer and playback echo filtering from 1.1.2. A prolonged network interruption can still disrupt captions.
 
@@ -61,7 +69,7 @@ If the certificate is not trusted, Desk asks you to choose **Trust Strix for Saf
 
 ## First run
 
-1. On an Apple Silicon Mac running macOS 27 or later, [download the ZIP](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.4/Roleplay-Desk-1.1.4-macos-arm64.zip), verify its [SHA-256](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.4/SHA256SUMS), unzip and move **Roleplay Desk** to Applications. This build is ad hoc signed and has no Apple notarization. macOS may ask you to grant the app's permissions again after an update. See [Apple's first-open guidance](https://support.apple.com/en-us/102445).
+1. On an Apple Silicon Mac running macOS 27 or later, [download the ZIP](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.5/Roleplay-Desk-1.1.5-macos-arm64.zip), verify its [SHA-256](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.5/SHA256SUMS), unzip and move **Roleplay Desk** to Applications. This build is ad hoc signed and has no Apple notarization. macOS may ask you to grant the app's permissions again after an update. See [Apple's first-open guidance](https://support.apple.com/en-us/102445).
 2. Open the app. Choose **Desk → Check permissions**, allow microphone and screen/system audio recording, then choose **Check Strix**. The Mac and the configured Strix host must share the private network.
 3. Choose **Copy Codex request → 1 Short mock + upload**. Paste it into a persistent Codex session on this Mac. Confirm the restricted Drive folder and Slack destination. Keep unrelated content off the main display.
 4. On the Mac loopback practice site, press **Start mic check**. Read the line once when **SPEAK NOW** appears. Wait for **PASSED**. A pending result still needs review and delivery verification.

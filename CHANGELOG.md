@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## [1.1.5](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.5) · 27 December 2026
 
 - Added opt-in daily practice PDFs, seven-day charts and local SQLite history. Review speaker timing, question decisions and requested changes. Compare retained scripted answers with reviewed targets using word accuracy and word error rate. The new browser timer uses the existing 100 prompts without recording audio.
+- The Mac download includes the report command and its PDF libraries. The browser preview and downloaded report use the same reviewed content.
+- The Strix controller can request XFCE display and Linux sleep protection for the active session. This is off by default. The health response reports each request separately when enabled. Stopping or expiring a session releases its requests. An unavailable desktop service leaves the session usable.
 
 ## [1.1.4](https://github.com/newdarwindev/roleplay-desk/releases/tag/v1.1.4) · 25 December 2026
 

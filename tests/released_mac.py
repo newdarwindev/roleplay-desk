@@ -21,7 +21,7 @@ sys.dont_write_bytecode = True
 
 DEFAULT_RESOURCES = Path.home() / "Applications/Roleplay Desk.app/Contents/Resources"
 EXPECTED_ID = "dev.newdarwin.RoleplayDesk"
-EXPECTED_VERSION = "1.1.4"
+EXPECTED_VERSION = "1.1.5"
 PROMPT_ID = "017"
 
 
