@@ -1,11 +1,15 @@
 ---
 name: roleplay-desk
-description: Run or resume Roleplay Desk (Roleplay Deck) on a Mac with Strix captions and verified Drive and Slack delivery. Use for a one-question mic test, a two-question mock tailored to a real résumé, or an authorized real interview on a site the user opens after the mic check.
+description: Generate a local daily practice report or run Roleplay Desk (Roleplay Deck) on a Mac with Strix captions and verified Drive and Slack delivery. Use for a one-question mic test, a two-question mock tailored to a real résumé, or an authorized real interview on a site the user opens after the mic check.
 ---
 
 # Roleplay Desk
 
 Resolve this skill's symlink first. Work three directories above the physical skill folder, either in the checkout or the installed app's Contents/Resources. Keep the Codex turn open through recording, delivery and verification. Codex operates the session and supplies responses. Strix runs speech recognition and the display.
+
+## Daily practice reports
+
+For a private timed rehearsal, a completed practice take or a past report, follow the [review and export guide](references/reports.md) and skip the recording workflow. Start the manual timer with `scripts/desk report session --open` only on request. Review timing and question decisions before saving. Score only retained scripts with a reviewed target and reliable transcript. Exclude real interviews. Never upload history or raw speech. Sharing a particular PDF requires owner approval.
 
 ## Recover the assignment
 

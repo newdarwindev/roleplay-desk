@@ -13,6 +13,19 @@
 
 <p align="center"><a href="https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.4/Roleplay-Desk-1.1.4-macos-arm64.zip"><strong>Download for Mac ↓</strong></a> · <a href="https://newdarwindev.github.io/roleplay-desk/"><strong>Illustrated guide</strong></a> · <a href="https://github.com/newdarwindev/roleplay-desk/releases/latest">Release notes</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
+## Daily practice reports
+
+The source build includes a private practice timer for the 100 technical prompts. From a Mac checkout, run these commands to install the local PDF libraries and open a session.
+
+```sh
+scripts/report-deps.sh
+scripts/desk report session --open
+```
+
+Choose a prompt, time each speaker and mark any requested change. At the end, review your intervals, keep or discard each question and optionally supply verified transcripts for retained scripts. Save to compare the day with yesterday and the past week. The PDF shows elapsed, active and speaking time, question decisions, word accuracy and word error rate (WER). The timer uses no microphone or network service.
+
+The local history and PDFs live in `~/Library/Application Support/Roleplay Desk/Practice/Reports/`. The [review and export guide](.agents/skills/roleplay-desk/references/reports.md) also covers completed short or two-question practice takes, corrections, SQLite queries and a synthetic seven-day demo. Existing recordings, delivery receipts and interview passes are unchanged. This feature is available from source and is not in the 1.1.4 download.
+
 ## Version 1.1.4
 
 **25 December 2026** · Incremental maintenance release · [Deployment checks](https://github.com/newdarwindev/roleplay-desk/actions/workflows/release.yml) · [Source at v1.1.4](https://github.com/newdarwindev/roleplay-desk/tree/v1.1.4) · [Checksum](https://github.com/newdarwindev/roleplay-desk/releases/download/v1.1.4/SHA256SUMS)
@@ -93,6 +106,8 @@ The website checks the Python structure locally without executing your submissio
 Follow-ups retain the problem and previous answer. Reset clears the working problem and terminals. It preserves the ongoing recording, résumé, vacancy and interview history. Use the guided workflow for checked interviews.
 
 ## Local checks
+
+Run `python3 -m unittest discover -s tests -p 'test_practice*.py'` after installing the PDF dependencies for that interpreter. Test the private session page with `python3 tests/report_browser.py` using Playwright and Chrome or Chromium. Both checks use temporary storage and synthetic sessions.
 
 The system audio track carries the interviewer and the microphone carries your reply. For solo roleplay, begin a turn with “Interviewer” or “Candidate” to switch the microphone label. Use headphones if the room produces echo.
 
