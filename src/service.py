@@ -16,17 +16,27 @@ import sys
 import threading
 import time
 import zlib
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import browser_views, controls, desk, logbook, telemetry, web_assets
+    from . import (
+        browser_views,
+        controls,
+        desk,
+        logbook,
+        session_awake,
+        telemetry,
+        web_assets,
+    )
     from .endpoint import read_frames
 else:
     import browser_views
     import controls
     import desk
     import logbook
+    import session_awake
     import telemetry
     import web_assets
     from endpoint import read_frames
@@ -199,12 +209,13 @@ class Take:
 
 
 class Controller:
-    def __init__(self, worker=launch, idle=IDLE, panel=None):
+    def __init__(self, worker=launch, idle=IDLE, panel=None, awake=None):
         self.current = None
         self.lock = threading.Lock()
         self.worker = worker
         self.idle = idle
         self.panel = panel
+        self.awake = awake if awake is not None else session_awake.from_environment()
         self.views = browser_views.BrowserViews()
         self.delivery = None
 
@@ -217,7 +228,10 @@ class Controller:
                 or take.child.poll() is not None
             ):
                 self.current = None
-                take.close()
+                try:
+                    take.close()
+                finally:
+                    self._stop_awake(take.sid)
             self.views.expire(self.current.sid if self.current else "")
 
     def web_panel(self, sid):
@@ -241,16 +255,28 @@ class Controller:
             return reply.result
         return reply
 
+    def _start_awake(self, sid):
+        # Desktop integration is optional. A failed hold cannot cancel a take.
+        with suppress(OSError, RuntimeError, subprocess.SubprocessError):
+            self.awake.start(sid)
+
+    def _stop_awake(self, sid):
+        with suppress(OSError, RuntimeError, subprocess.SubprocessError):
+            self.awake.stop(sid)
+
     def dispatch(self, path, headers, body):
         with self.lock:
             take = self.current
             if path == "/v1/health":
-                return {
+                health = {
                     "version": VERSION,
                     "busy": take is not None,
                     "transport": "https",
                     "idle_seconds": self.idle,
                 }
+                if getattr(self.awake, "enabled", False):
+                    health["session_awake"] = self.awake.status
+                return health
             if path == "/v1/browser":
                 self.views.expire(take.sid if take else "")
                 sid = ""
@@ -284,6 +310,7 @@ class Controller:
                             raise Error(503, "Display not ready") from None
                     take = self.current = Take(sid, self.worker, nonce)
                     self.delivery = None
+                    self._start_awake(take.sid)
                 else:
                     require(
                         sid == take.sid and hmac.compare_digest(nonce, take.request_id),
@@ -335,9 +362,12 @@ class Controller:
             if path == "/v1/stop":
                 cursor = int(headers["X-Cursor"])
                 require(cursor >= 0, 400, "Bad cursor")
-                code = take.close()
-                self.current = None
-                self.views.expire("")
+                try:
+                    code = take.close()
+                finally:
+                    self.current = None
+                    self.views.expire("")
+                    self._stop_awake(take.sid)
                 result = take.events(cursor)
                 result["exit"] = code
                 if desk.session() == take.sid:
