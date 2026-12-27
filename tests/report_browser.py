@@ -106,10 +106,23 @@ def exercise(page, url, home):
         act(160, "save")
     response = pending.value
     assert response.ok, (response.status, response.text()[:200])
-    assert response.body().startswith(b"%PDF-")
+    assert response.headers["content-type"] == "application/pdf"
     expect(page.locator("#open")).to_have_attribute("target", "_blank")
     expect(page.locator("#result")).to_be_visible(timeout=15000)
     assert page.locator("#open").get_attribute("href").startswith("blob:")
+    # Some Chromium builds return an empty DevTools response body after
+    # fetch consumes a PDF as a blob. Read the actual preview the user gets.
+    with page.expect_download(timeout=15000) as preview:
+        page.locator("#open").evaluate("""link => {
+            const download = document.createElement("a");
+            download.href = link.href;
+            download.download = "preview.pdf";
+            download.click();
+        }""")
+    preview.value.save_as(home / "preview.pdf")
+    content = (home / "preview.pdf").read_bytes()
+    assert len(content) == int(response.headers["content-length"])
+    assert content.startswith(b"%PDF-") and content.rstrip().endswith(b"%%EOF")
     expect(page.locator("#turns textarea")).to_have_count(0)
     assert not external and not errors, (errors, external)
     assert len(sent) == 1
@@ -131,7 +144,7 @@ def exercise(page, url, home):
     assert all("transcript" not in turn for turn in data["turns"][1:])
     assert not (home / "Movies").exists()
     pdf = folder / "practice-2026-12-26-r001.pdf"
-    assert pdf.read_bytes() == response.body()
+    assert pdf.read_bytes() == content
     with sqlite3.connect(f"file:{folder}/practice.sqlite3?mode=ro", uri=True) as db:
         metrics = json.loads(
             db.execute("SELECT metrics_json FROM daily_reports").fetchone()[0]
