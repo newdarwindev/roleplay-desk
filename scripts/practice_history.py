@@ -544,6 +544,32 @@ def _durations(db, label, zone, sessions):
     return totals
 
 
+def _mark_requests(db, questions, day):
+    """Distinguish a form's proposed edit from a completed reviewed revision."""
+    # The request and the attempt can straddle midnight. Check the source pair
+    # too, since a reviewed import can legitimately name a revision "requested".
+    for input_id, qid, previous in db.execute(
+        """SELECT c.input_id, c.question_id, c.old_revision
+           FROM session_days d JOIN change_events c USING(input_id)
+           JOIN question_revisions old ON old.input_id=c.input_id
+             AND old.question_id=c.question_id AND old.revision_id=c.old_revision
+           JOIN question_revisions new ON new.input_id=c.input_id
+             AND new.question_id=c.question_id AND new.revision_id=c.new_revision
+           WHERE d.day=? AND c.new_revision='requested'
+             AND new.source_ref=old.source_ref || '/request'
+             AND new.reviewed=0 AND new.reference_hash IS NULL
+             AND new.rubric_version IS NULL""",
+        (day,),
+    ):
+        row = questions.get((input_id, qid))
+        if (
+            row
+            and row["disposition"] == "revise"
+            and row["final_revision"] == "requested"
+        ):
+            row["request_from"] = previous
+
+
 def snapshot(db, day):
     """Recompute from latest session revisions, including six prior local dates."""
     if type(day) is not date:
@@ -643,6 +669,7 @@ def snapshot(db, day):
         {s["input_id"] for d in days.values() for s in d["sessions"]}
     )
     today = days[dates[-1]]
+    _mark_requests(db, today["questions"], dates[-1])
     today["questions"] = list(today["questions"].values())
     return {
         "timezone": zone.key,

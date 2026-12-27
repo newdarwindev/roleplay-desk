@@ -500,10 +500,16 @@ class Report:
             "No reviewed practice sessions on this date.",
         )
         decisions = {"keep": "Kept", "revise": "Revised", "scrap": "Discarded"}
+        requests = {
+            (row["input_id"], row["question_id"]): row["request_from"]
+            for row in evidence["questions"]
+            if "request_from" in row
+        }
         attempts = []
         present = set()
         for a in evidence["attempts"]:
-            present.add((a["input_id"], a["question_id"]))
+            key = a["input_id"], a["question_id"]
+            present.add(key)
             result = words(a)
             if not a["scorable"]:
                 result = REASONS[a["exclusion"]]
@@ -512,7 +518,7 @@ class Report:
             attempts.append(
                 (
                     question(a) + "\n" + a["attempt_id"] + " / " + a["revision_id"],
-                    decisions[a["decision"]],
+                    "Requested" if key in requests else decisions[a["decision"]],
                     result,
                     f"{a['substitutions']} / {a['deletions']} / {a['insertions']}"
                     if a["scorable"]
@@ -525,8 +531,12 @@ class Report:
             if (row["input_id"], row["question_id"]) not in present:
                 attempts.append(
                     (
-                        question(row) + "\n" + row["final_revision"],
-                        decisions[row["disposition"]],
+                        question(row)
+                        + "\n"
+                        + row.get("request_from", row["final_revision"]),
+                        "Requested"
+                        if "request_from" in row
+                        else decisions[row["disposition"]],
                         "No attempt",
                         "-",
                         "N/A",
@@ -545,7 +555,10 @@ class Report:
                 local_time(c["requested_at"]),
                 question(c),
                 LABELS[c["kind"]],
-                c["old_revision"] + " to " + (c["new_revision"] or "discarded"),
+                c["old_revision"] + " (request)"
+                if (c["input_id"], c["question_id"]) in requests
+                and c["new_revision"] == "requested"
+                else c["old_revision"] + " to " + (c["new_revision"] or "discarded"),
                 c["reason"],
             )
             for c in evidence["changes"]

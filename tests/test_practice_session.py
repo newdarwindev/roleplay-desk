@@ -1,11 +1,14 @@
 """Local browser practice accepts only a reviewed, explicitly selected session."""
 
 import json
+import shutil
 import sqlite3
+import subprocess
 import tempfile
 import threading
 import unittest
 from copy import deepcopy
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -125,6 +128,34 @@ class FormTest(unittest.TestCase):
                 [10, 40],
             )
             self.assertNotIn(BANK[0]["answer"], "\n".join(db.iterdump()))
+
+    def test_request_is_not_a_completed_edit_even_across_midnight(self):
+        data = review()
+        data["turns"][0].update(
+            disposition="revise",
+            change={"at": 70, "kind": "wording", "reason": "Use shorter wording."},
+        )
+        pdf = session.save(self.folder, data)
+        self.assertEqual(session.save(self.folder, data), pdf)
+        earlier, first = session.daily(self.folder, date(2026, 12, 25))
+        self.assertEqual(first["evidence"]["questions"][0]["request_from"], "bank")
+        self.assertEqual(first["days"][-1]["changes"]["wording"], 0)
+        with session.history.database(self.folder) as db:
+            day = session.history.snapshot(db, date(2026, 12, 26))
+            markers = {
+                row["question_id"]: row.get("request_from")
+                for row in day["evidence"]["questions"]
+            }
+            self.assertEqual(markers, {"001": "bank", "002": "bank", "003": None})
+            self.assertEqual(day["days"][-1]["changes"]["wording"], 1)
+            self.assertEqual(day["week"]["scored"], 1)
+        if shutil.which("pdftotext"):
+            for path in (earlier, pdf):
+                text = subprocess.check_output(["pdftotext", str(path), "-"], text=True)
+                self.assertIn("Requested", text)
+                self.assertNotIn("Revised", text)
+            self.assertIn("bank (request)", text)
+            self.assertNotIn("bank to requested", text)
 
 
 class BrowserServerTest(unittest.TestCase):

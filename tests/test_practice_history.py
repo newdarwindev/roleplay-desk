@@ -68,6 +68,21 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(total["excluded"], 3)
         self.assertEqual(len(report["evidence"]["changes"]), 4)
 
+    def test_reviewed_revision_named_requested_is_not_a_form_placeholder(self):
+        record = session()
+        question = record["questions"][0]
+        question.update(
+            disposition="revise",
+            changes=[request("edit", 120, "wording", "v1", "requested", "Clarify.")],
+        )
+        revision = script("requested")
+        revision["source_ref"] = "lesson/v1/request"
+        question["revisions"].append(revision)
+        self.ingest(record)
+        row = self.snapshot()["evidence"]["questions"][0]
+        self.assertEqual(row["final_revision"], "requested")
+        self.assertNotIn("request_from", row)
+
     def test_revisions_preserve_original_and_exclude_all_scrapped_attempts(self):
         record = week()[-1]
         self.ingest(record)

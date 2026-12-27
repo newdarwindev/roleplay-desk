@@ -12,6 +12,8 @@ Use this workflow for a daily PDF or a review of completed practice. It never st
 
 Sessions spanning midnight appear on both dates. The button opens the last date of practice. Use the daily command for an earlier date. The timer cannot issue a recording, delivery or microphone receipt.
 
+The PDF labels a proposed edit **Requested** and shows the original revision. **Revised** identifies a recorded change to a new revision. Re-exporting a date with an older request label preserves the earlier PDF and creates a new report revision.
+
 ## Review a completed take
 
 Run from the source checkout or the app's `Contents/Resources`. The app build includes the PDF libraries. A source checkout needs `scripts/report-deps.sh` once for PDF export. The script installs binary wheels in `build/report-deps` for the Mac's system Python. For tests in another Python environment, also run `scripts/report-deps.sh build/report-deps "$(command -v python3)"` in that environment. Draft timing uses the Mac's FFmpeg and FFprobe.
