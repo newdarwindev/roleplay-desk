@@ -146,3 +146,18 @@ The release client includes the public trust certificate for the configured LAN 
 [Operator skill](.agents/skills/roleplay-desk/SKILL.md) · [Release procedure](RELEASING.md) · [Public changes](CHANGELOG.md) · [Release archive](https://github.com/newdarwindev/roleplay-desk/releases)
 
 [Guide screenshots](https://github.com/newdarwindev/roleplay-desk/actions/workflows/guide.yml) are generated from fictional sessions on disposable macOS and virtual XFCE displays.
+
+## On-device microphone captions
+
+On an Apple Silicon Mac running macOS 27 or later, build the standalone local
+caption panel with `scripts/build-local.sh`. Open the resulting app with
+`open "$(cat build/current-local-app)"`. Choose English or Russian, then select
+**Start microphone captions** and allow microphone and speech recognition access.
+Enable Dictation in System Settings → Keyboard if macOS reports that Dictation
+is disabled.
+
+The panel requires Apple's on-device recognizer for the selected language.
+It displays partial and completed microphone captions with an input level meter.
+Closing the panel stops microphone capture. Transcripts stay in the app's memory.
+This local app captions microphone input only and does not provide the recording,
+system-audio, operator-answer or delivery workflow of the full Desk app.
